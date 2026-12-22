@@ -1,0 +1,21 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);CS1685</NoWarn>
+  </PropertyGroup>
+  <!-- Game assemblies referenced in place (never copied). Game2Dir can be set via env var or Game2Dir.local.props. -->
+  <PropertyGroup>
+    <Game2Dir Condition="'$(Game2Dir)' == ''">D:\SteamLibrary\steamapps\common\SpaceEngineers2\Game2</Game2Dir>
+  </PropertyGroup>
+  <ItemGroup>
+    <GameRef Include="VRage.Library;VRage.DCS;VRage.Core;VRage.Core.Game;VRage.Game;VRage.Game.Client;VRage.Voxels;Game2.Simulation;Game2.Game;Game2.Client" />
+    <Reference Include="@(GameRef)">
+      <HintPath>$(Game2Dir)\%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

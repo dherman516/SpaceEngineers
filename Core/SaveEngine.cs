@@ -1,0 +1,1079 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Keen.VRage.DCS.ObjectBuilders;
+using Keen.VRage.Core.Game.Systems;
+using Keen.VRage.Library.Serialization;
+using Keen.VRage.Library.Serialization.Binary;
+
+namespace SE2SaveEditor.Core;
+
+// ============================================================================
+// SaveEngine - offline SE2 save editing engine shared by the CLI and the GUI.
+// All game-DLL-touching logic lives here. Public methods take plain types
+// (string / Options) and return an exit code; logging goes through CoreEnv so
+// the GUI can capture it. Game-DLL types never appear in the GUI's view models.
+// ============================================================================
+
+public static class SaveEngine
+{
+    public static bool TryResolveSave(string nameOrPath, out string dir, out string err)
+    {
+        dir = ""; err = null;
+        if (Directory.Exists(nameOrPath))
+        {
+            string full = Path.GetFullPath(nameOrPath);
+            if (!File.Exists(Path.Combine(full, "savegame.vrb")))
+            { err = $"no savegame.vrb found in '{full}'"; return false; }
+            dir = full; return true;
+        }
+        string saveGames = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "SpaceEngineers2", "AppData", "SaveGames");
+        string candidate = Path.Combine(saveGames, nameOrPath);
+        if (Directory.Exists(candidate) && File.Exists(Path.Combine(candidate, "savegame.vrb")))
+        { dir = candidate; return true; }
+        err = $"save not found: '{nameOrPath}'. Looked for '{Path.Combine(candidate, "savegame.vrb")}'. " +
+              "Pass a full folder path or an exact save-folder name.";
+        return false;
+    }
+
+    // ========================================================================
+    // Grid enumeration
+    // ========================================================================
+
+    public static List<GridInfo> EnumerateGrids(EntityBundle bundle)
+    {
+        var grids = new List<GridInfo>();
+        // Shared across grids so a block entity reached under one grid is not recounted under
+        // another (mirrors the research walk's dedup). Blocks are never shared in valid saves.
+        var reached = new HashSet<EntityObjectBuilder>();
+        for (int i = 0; i < bundle.Builders.Count; i++)
+        {
+            var eob = bundle.Builders[i];
+            if (eob == null) continue;
+            var comps = ComponentsOf(eob);
+            object grid = null;
+            foreach (var c in comps)
+                if (c != null && c.GetType().Name.EndsWith("CubeGridObjectBuilder")) { grid = c; break; }
+            if (grid == null) continue;
+
+            var g = new GridInfo { Eob = eob, GridOb = grid, Index = i };
+            g.Id = eob.DebugName ?? "?";
+            string name = null;
+            var df = grid.GetType().GetField("DisplayName");
+            if (df != null)
+            {
+                var lt = df.GetValue(grid);
+                if (lt != null) name = lt.GetType().GetProperty("RawText")?.GetValue(lt)?.ToString();
+            }
+            g.Name = string.IsNullOrWhiteSpace(name) ? g.Id : name;
+            g.Position = PositionOf(comps);
+            foreach (var c in comps)
+            {
+                if (c == null) continue;
+                if (c.GetType().Name == "OwnershipObjectBuilder")
+                    g.Owner = c.GetType().GetField("Owner")?.GetValue(c)?.ToString() ?? "?";
+                if (c.GetType().Name.Contains("OreDetector")) g.HasOreDetector = true;
+            }
+            var pf = grid.GetType().GetField("IsTurnedOn");
+            if (pf != null) g.Powered = (bool?)pf.GetValue(grid);
+            g.Blocks = CountBlockDescendants(eob);
+            g.Pcu = SumGridPcu(eob, reached);
+            grids.Add(g);
+        }
+        return grids;
+    }
+
+    public static WorldPos? FindPlayerPosition(EntityBundle bundle)
+    {
+        foreach (var eob in bundle.Builders)
+        {
+            if (eob == null) continue;
+            if (eob.DebugName != null && eob.DebugName.Contains("CompositeCharacterServer"))
+            {
+                var p = PositionOf(ComponentsOf(eob));
+                if (p.HasValue) return p;
+            }
+        }
+        return null;
+    }
+
+    // ========================================================================
+    // Ownership guard
+    //
+    // The player's owner identity is resolved FROM the save (never hardcoded): the
+    // player character entity (CompositeCharacterServer) carries an OwnershipObjectBuilder
+    // whose Owner is the player's IdentityId. Only grids whose Owner equals that identity
+    // may be mutated. If no recognizable player identity exists, mutating operations are
+    // refused outright. There is intentionally NO --force override.
+    // ========================================================================
+
+    public static string ResolvePlayerIdentity(EntityBundle bundle, out string how)
+    {
+        how = null;
+        foreach (var eob in bundle.Builders)
+        {
+            if (eob == null || eob.DebugName == null || !eob.DebugName.Contains("CompositeCharacterServer")) continue;
+            foreach (var c in ComponentsOf(eob))
+            {
+                if (c == null || c.GetType().Name != "OwnershipObjectBuilder") continue;
+                var f = c.GetType().GetField("Owner");
+                if (f == null) continue;
+                var ov = f.GetValue(c);
+                if (ov == null) continue;
+                string s = ov.ToString();
+                if (!string.IsNullOrWhiteSpace(s))
+                {
+                    how = "CompositeCharacterServer OwnershipObjectBuilder.Owner";
+                    return s.Trim();
+                }
+            }
+        }
+        return null;
+    }
+
+    public static bool IsPlayerOwner(string gridOwner, string playerOwner)
+        => playerOwner != null && gridOwner != null && string.Equals(gridOwner.Trim(), playerOwner, StringComparison.Ordinal);
+
+    public sealed class GuardedSelection
+    {
+        public List<GridInfo> Actionable = new();
+        public List<GridInfo> RefusedExplicit = new();
+        public int SkippedNonPlayer;
+        public int DebrisCount;
+        public int MatchedCount;
+        public string Error;
+    }
+
+    public static GuardedSelection SelectGuarded(List<GridInfo> grids, Options o, WorldPos? player, string playerOwner, bool allowDebris)
+    {
+        var r = new GuardedSelection();
+        int debrisThreshold = PcuTable.ResolveDebrisThreshold(o.DebrisPcu);
+        if (o.All)
+        {
+            foreach (var g in grids) Classify(r, g, false, true, playerOwner, allowDebris, debrisThreshold);
+            return r;
+        }
+        bool hasCriteria = o.Names.Count > 0 || o.Ids.Count > 0 || o.BeyondKm.HasValue || o.BelowBlocks.HasValue;
+        if (!hasCriteria)
+        {
+            r.Error = "no selection criteria given; use --name / --id / --beyond <km> / --below-blocks <n> / --all";
+            return r;
+        }
+        if (o.BeyondKm.HasValue && player == null)
+        {
+            r.Error = "--beyond requires the player position, but no CompositeCharacterServer entity was found.";
+            return r;
+        }
+        foreach (var g in grids)
+        {
+            bool byName = false;
+            foreach (var n in o.Names)
+                if (g.Name.Contains(n, StringComparison.OrdinalIgnoreCase)) { byName = true; break; }
+            if (!byName)
+                foreach (var id in o.Ids)
+                    if (g.Id.Contains(id, StringComparison.OrdinalIgnoreCase)) { byName = true; break; }
+            bool byRange = false;
+            if (!byRange && o.BeyondKm.HasValue && g.Position.HasValue && player.HasValue)
+                if (g.Position.Value.DistanceTo(player.Value) > o.BeyondKm.Value * 1000.0) byRange = true;
+            if (!byRange && o.BelowBlocks.HasValue && g.Blocks < o.BelowBlocks.Value) byRange = true;
+            Classify(r, g, byName, byRange, playerOwner, allowDebris, debrisThreshold);
+        }
+        return r;
+    }
+
+    public static void Classify(GuardedSelection r, GridInfo g, bool byName, bool byRange, string playerOwner, bool allowDebris, int debrisThreshold)
+    {
+        if (!byName && !byRange) return;
+        r.MatchedCount++;
+        if (IsPlayerOwner(g.Owner, playerOwner)) { r.Actionable.Add(g); return; }
+        // Debris exception (delete-only, range selections only): grids whose real PCU is below the
+        // threshold may be cleaned up regardless of owner when --debris is set. Explicit --name/--id
+        // targeting of a non-player grid is ALWAYS refused — the ownership guard stays absolute for
+        // explicit targets. Debris is keyed on the grid's REAL PCU (PcuTable.Route), not block count.
+        if (!byName && allowDebris && PcuTable.IsDebris(g.Pcu, debrisThreshold)) { r.Actionable.Add(g); r.DebrisCount++; return; }
+        if (byName) r.RefusedExplicit.Add(g);   // --name/--id hit a non-player grid -> refuse it
+        else r.SkippedNonPlayer++;               // range hit a non-player grid -> skip silently
+    }
+
+    // Shared prelude for every mutating command. Returns 0 with `sel` filled, or a non-zero
+    // exit code when the operation must be refused / has nothing to act on.
+    public static int GuardPrelude(EntityBundle bundle, List<GridInfo> grids, Options o, WorldPos? player,
+        out string playerOwner, out List<GridInfo> sel, bool allowDebris)
+    {
+        playerOwner = ResolvePlayerIdentity(bundle, out _);
+        sel = null;
+        if (playerOwner == null)
+        {
+            CoreEnv.Error("REFUSING to modify: could not resolve the player identity from this save " +
+                "(no CompositeCharacterServer entity carrying an OwnershipObjectBuilder.Owner). " +
+                "There is no --force override; this guard is absolute.");
+            return 1;
+        }
+        var gs = SelectGuarded(grids, o, player, playerOwner, allowDebris);
+        if (gs.Error != null) { CoreEnv.Error(gs.Error); return 1; }
+        foreach (var g in gs.RefusedExplicit)
+            CoreEnv.Info($"REFUSED: grid '{g.Name}' (owner {g.Owner}) is not owned by the player (owner {playerOwner}); it will NOT be modified.");
+        if (gs.SkippedNonPlayer > 0)
+            CoreEnv.Info($"{gs.SkippedNonPlayer} non-player grids skipped (only player-owned grids are modified).");
+        if (gs.DebrisCount > 0)
+            CoreEnv.Info($"{gs.DebrisCount} small debris grids (PCU<{PcuTable.ResolveDebrisThreshold(o.DebrisPcu)}, any owner) included for cleanup via --debris. PCU route: {PcuTable.Route}.");
+        if (gs.Actionable.Count == 0)
+        {
+            if (gs.MatchedCount == 0) { CoreEnv.Info("no grids matched the selection criteria."); return 3; }
+            CoreEnv.Info("ownership guard: nothing left to act on (every matched grid was non-player); no files modified.");
+            return 1;
+        }
+        sel = gs.Actionable;
+        return 0;
+    }
+
+    // Post-write safety net: snapshot of every non-player grid's owner+position+power, so we
+    // can prove no non-player grid was touched. Key includes the name for identity.
+    public static string NonPlayerStateKey(GridInfo g)
+    {
+        string p = g.Position.HasValue
+            ? $"{g.Position.Value.X:F1},{g.Position.Value.Y:F1},{g.Position.Value.Z:F1}"
+            : "nopos";
+        string pw = g.Powered.HasValue ? (g.Powered.Value ? "on" : "off") : "?";
+        return $"{g.Name}|owner={g.Owner}|pos={p}|power={pw}";
+    }
+
+    // excludeIndices: builder indices of grids this operation intentionally removes (debris delete);
+    // those are expected to disappear, so they are not part of the "must be untouched" snapshot.
+    public static List<string> SnapshotNonPlayer(List<GridInfo> grids, string playerOwner, HashSet<int> excludeIndices = null)
+    {
+        var list = new List<string>();
+        foreach (var g in grids)
+        {
+            if (IsPlayerOwner(g.Owner, playerOwner)) continue;
+            if (excludeIndices != null && excludeIndices.Contains(g.Index)) continue;
+            list.Add(NonPlayerStateKey(g));
+        }
+        list.Sort(StringComparer.Ordinal);
+        return list;
+    }
+
+    public static bool VerifyNonPlayerUntouched(EntityBundle reRead, string playerOwner, List<string> expected)
+    {
+        var actual = SnapshotNonPlayer(EnumerateGrids(reRead), playerOwner);
+        if (actual.Count != expected.Count)
+        {
+            CoreEnv.Error($"ownership-guard verification FAILED: non-player grid count changed ({expected.Count} -> {actual.Count}).");
+            return false;
+        }
+        for (int i = 0; i < expected.Count; i++)
+        {
+            if (!string.Equals(expected[i], actual[i], StringComparison.Ordinal))
+            {
+                CoreEnv.Error("ownership-guard verification FAILED: a non-player grid was modified.");
+                CoreEnv.Error($"  before: {expected[i]}");
+                CoreEnv.Error($"  after:  {actual[i]}");
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static int CmdPowerOff(string saveDir, Options o)
+    {
+        var bundle = DeserializeBundle(saveDir);
+        var grids = EnumerateGrids(bundle);
+        var player = FindPlayerPosition(bundle);
+        int guard = GuardPrelude(bundle, grids, o, player, out string playerOwner, out var sel, false);
+        if (guard != 0) return guard;
+        var npSnapshot = SnapshotNonPlayer(grids, playerOwner);
+
+        int changed = 0, already = 0;
+        foreach (var g in sel)
+        {
+            var f = g.GridOb.GetType().GetField("IsTurnedOn");
+            if (f == null) { CoreEnv.Info($"  ! grid '{g.Name}': no IsTurnedOn field, skipped"); continue; }
+            bool cur = (bool)f.GetValue(g.GridOb);
+            if (!cur) { already++; continue; }
+            if (o.DryRun) { CoreEnv.Info($"[dry-run] would power OFF grid '{g.Name}'"); changed++; continue; }
+            f.SetValue(g.GridOb, false);
+            CoreEnv.Info($"powered OFF grid '{g.Name}'");
+            changed++;
+        }
+        CoreEnv.Info($"summary: {sel.Count} selected, {changed} to change, {already} already off.");
+        if (changed == 0) { CoreEnv.Info("nothing to write."); return 0; }
+        if (o.DryRun) { CoreEnv.Info("[dry-run] no files written."); return 0; }
+        return WriteAndReport(bundle, saveDir, $"power-off ({changed} grids)",
+            reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot));
+    }
+
+    public static int CmdDetectorsOff(string saveDir, Options o)
+    {
+        var bundle = DeserializeBundle(saveDir);
+        var grids = EnumerateGrids(bundle);
+        var player = FindPlayerPosition(bundle);
+        int guard = GuardPrelude(bundle, grids, o, player, out string playerOwner, out var sel, false);
+        if (guard != 0) return guard;
+        var npSnapshot = SnapshotNonPlayer(grids, playerOwner);
+
+        int detectors = 0, changed = 0;
+        foreach (var g in sel)
+        {
+            foreach (var c in ComponentsOf(g.Eob))
+            {
+                if (c == null || !c.GetType().Name.Contains("OreDetector")) continue;
+                detectors++;
+                var f = c.GetType().GetField("Broadcast");
+                if (f == null) { CoreEnv.Info($"  ! ore detector on '{g.Name}': no Broadcast field, skipped"); continue; }
+                bool cur = (bool)f.GetValue(c);
+                if (!cur) continue;
+                if (o.DryRun) { CoreEnv.Info($"[dry-run] would disable ore detector on grid '{g.Name}' (Broadcast true->false)"); changed++; continue; }
+                f.SetValue(c, false);
+                CoreEnv.Info($"disabled ore detector on grid '{g.Name}' (Broadcast true->false)");
+                changed++;
+            }
+        }
+        CoreEnv.Info($"summary: {sel.Count} grids selected, {detectors} ore detectors found, {changed} disabled.");
+        if (detectors == 0)
+            CoreEnv.Info("note: this save contains no ore detector blocks (OreDetectorBlockObjectBuilder). Nothing to disable.");
+        if (changed == 0) { CoreEnv.Info("nothing to write."); return 0; }
+        if (o.DryRun) { CoreEnv.Info("[dry-run] no files written."); return 0; }
+        return WriteAndReport(bundle, saveDir, $"detectors-off ({changed} detectors)",
+            reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot));
+    }
+
+    public static int CmdMove(string saveDir, Options o)
+    {
+        if (!o.To.HasValue && !o.NearPlayerM.HasValue)
+        { CoreEnv.Error("move requires --to <x,y,z> or --near-player <meters>"); return 1; }
+
+        var bundle = DeserializeBundle(saveDir);
+        var grids = EnumerateGrids(bundle);
+        var player = FindPlayerPosition(bundle);
+        int guard = GuardPrelude(bundle, grids, o, player, out string playerOwner, out var sel, false);
+        if (guard != 0) return guard;
+        var npSnapshot = SnapshotNonPlayer(grids, playerOwner);
+        if (o.NearPlayerM.HasValue && player == null)
+        { CoreEnv.Error("--near-player requires the player position, but no CompositeCharacterServer entity was found."); return 1; }
+
+        // Compute target positions. Rotation is preserved (only Position is changed).
+        // Grids are spread around the player in a golden-angle fan; radii run from
+        // nearPlayerM/N out to nearPlayerM, so a single grid lands at exactly the
+        // requested distance and several grids fan out without overlapping.
+        const double goldenAngle = 2.39996322972865336;
+        double maxR = o.NearPlayerM ?? 0;
+        var targets = new List<(GridInfo g, WorldPos pos)>();
+        for (int i = 0; i < sel.Count; i++)
+        {
+            var g = sel[i];
+            WorldPos pos;
+            if (o.To.HasValue)
+            {
+                pos = o.To.Value;
+            }
+            else
+            {
+                double r = maxR * (i + 1) / sel.Count;
+                double a = i * goldenAngle;
+                pos = new WorldPos(player.Value.X + r * Math.Cos(a), player.Value.Y, player.Value.Z + r * Math.Sin(a));
+            }
+            targets.Add((g, pos));
+        }
+
+        int moved = 0;
+        foreach (var (g, pos) in targets)
+        {
+            if (o.DryRun)
+            {
+                CoreEnv.Info($"[dry-run] would move grid '{g.Name}' -> {pos.X:F1}, {pos.Y:F1}, {pos.Z:F1} (rotation kept)");
+                moved++; continue;
+            }
+            if (TrySetPosition(ComponentsOf(g.Eob), pos.X, pos.Y, pos.Z))
+            {
+                CoreEnv.Info($"moved grid '{g.Name}' -> {pos.X:F1}, {pos.Y:F1}, {pos.Z:F1} (rotation kept)");
+                moved++;
+            }
+            else
+            {
+                CoreEnv.Info($"  ! grid '{g.Name}': no WorldTransform component found, skipped");
+            }
+        }
+        CoreEnv.Info($"summary: {sel.Count} selected, {moved} moved.");
+        if (moved == 0) { CoreEnv.Info("nothing to write."); return 0; }
+        if (o.DryRun) { CoreEnv.Info("[dry-run] no files written."); return 0; }
+        return WriteAndReport(bundle, saveDir, $"move ({moved} grids)",
+            reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot));
+    }
+
+    public static int CmdDelete(string saveDir, Options o)
+    {
+        var bundle = DeserializeBundle(saveDir);
+        var grids = EnumerateGrids(bundle);
+        var player = FindPlayerPosition(bundle);
+        int guard = GuardPrelude(bundle, grids, o, player, out string playerOwner, out var sel, o.Debris);
+        if (guard != 0) return guard;
+        var actedIndices = new HashSet<int>();
+        foreach (var g in sel) actedIndices.Add(g.Index);
+        var npSnapshot = SnapshotNonPlayer(grids, playerOwner, actedIndices);
+
+        // Removal set = each selected grid + its whole subtree (child entities).
+        var flat = new HashSet<EntityObjectBuilder>(ReferenceEqualityComparer.Instance);
+        foreach (var e in bundle.Builders) if (e != null) flat.Add(e);
+
+        var removalSet = new HashSet<EntityObjectBuilder>(ReferenceEqualityComparer.Instance);
+        foreach (var g in sel) CollectSubtree(g.Eob, removalSet);
+
+        CoreEnv.Info($"selected grids: {sel.Count}");
+        foreach (var g in sel) CoreEnv.Info($"  - {g.Name}  (blocks={g.Blocks}, pos={FmtPos(g.Position)})");
+        int inFlat = 0;
+        foreach (var e in removalSet) if (flat.Contains(e)) inFlat++;
+        CoreEnv.Info($"entities to remove: {removalSet.Count} total ({inFlat} in the flat entity list, {removalSet.Count - inFlat} nested inside hierarchies)");
+
+        if (o.DryRun)
+        {
+            CoreEnv.Info("[dry-run] would delete the grids above and their child entities; no files written.");
+            return 0;
+        }
+
+        int entitiesCount = bundle.Entities?.Count ?? -1;
+        bool parallel = entitiesCount == bundle.Builders.Count;
+        int removedFlat;
+        if (parallel)
+        {
+            // Use the game's own index-safe removal (keeps Builders/Entities/Roots consistent).
+            foreach (var eob in removalSet.ToList())
+            {
+                if (!flat.Contains(eob)) continue;
+                bundle.Remove(eob);
+            }
+            removedFlat = inFlat;
+        }
+        else
+        {
+            CoreEnv.Info($"WARNING: Entities({entitiesCount}) is not parallel to Builders({bundle.Builders.Count}); using manual list surgery.");
+            removedFlat = ManualRemove(bundle, removalSet);
+        }
+
+        int childCleanups = CleanHierarchyChildren(bundle, removalSet);
+        CoreEnv.Info($"removed {removedFlat} flat entities (the grids and any nested flat entities); {removalSet.Count - removedFlat} nested block/entity children removed along with their grids; cleaned {childCleanups} stale hierarchy child references.");
+
+        var removedKeys = new HashSet<string>();
+        var removedIds = new HashSet<string>();
+        foreach (var g in sel)
+        {
+            removedKeys.Add(GridKey(g));
+            if (!string.IsNullOrEmpty(g.Id) && g.Id != "?") removedIds.Add(g.Id);
+        }
+        int rc = WriteAndReport(bundle, saveDir, $"delete ({sel.Count} grids, {removalSet.Count} entities)",
+            reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot));
+        if (rc != 0) return rc;
+        return VerifyDelete(saveDir, removedKeys, removedIds);
+    }
+
+    // Stable identity for a grid: display name + world position. DebugName is frequently null,
+    // so it is not reliable on its own; name+position uniquely identifies a grid here.
+    public static string GridKey(GridInfo g)
+    {
+        string p = g.Position.HasValue
+            ? $"{g.Position.Value.X:F1},{g.Position.Value.Y:F1},{g.Position.Value.Z:F1}"
+            : "nopos";
+        return $"{g.Name}|{p}";
+    }
+
+    public static int VerifyDelete(string saveDir, HashSet<string> removedKeys, HashSet<string> removedIds)
+    {
+        try
+        {
+            var reRead = DeserializeBundleFile(Path.Combine(saveDir, "savegame.vrb"));
+            var grids = EnumerateGrids(reRead);
+            int stillThere = grids.Count(g => removedKeys.Contains(GridKey(g)));
+            CoreEnv.Info($"post-delete check: {grids.Count} grids remain; removed grids still present: {stillThere} (expect 0)");
+            CoreEnv.Info($"post-delete entity count (Builders): {reRead.Builders.Count}");
+
+            // Dangling check: no remaining entity may still reference a removed grid by id.
+            // (Nested/inline block children are legitimate and are NOT flat entries, so they are
+            //  not counted; we only flag references whose target id is one we removed.)
+            int dangling = 0;
+            foreach (var e in reRead.Builders)
+            {
+                if (e == null) continue;
+                foreach (var c in ComponentsOf(e))
+                {
+                    if (c == null || c.GetType().Name != "HierarchyComponentObjectBuilder") continue;
+                    var children = c.GetType().GetField("Children")?.GetValue(c);
+                    foreach (var child in EnumerateChildren(children))
+                    {
+                        var cd = child.DebugName;
+                        if (cd != null && removedIds.Contains(cd)) dangling++;
+                    }
+                }
+            }
+            CoreEnv.Info($"post-delete dangling references to removed grids: {dangling} (expect 0)");
+            return (stillThere == 0 && dangling == 0) ? 0 : 2;
+        }
+        catch (Exception ex)
+        {
+            CoreEnv.Error("post-delete verification failed: " + ex);
+            return 2;
+        }
+    }
+
+    // ========================================================================
+    // Write pipeline (temp -> verify -> backup -> replace)
+    // ========================================================================
+
+    public static int WriteAndReport(EntityBundle bundle, string saveDir, string what, Func<EntityBundle, bool> extraVerify = null)
+    {
+        string vrb = Path.Combine(saveDir, "savegame.vrb");
+        string tmp = Path.Combine(saveDir, "savegame.vrb.new");
+        try
+        {
+            WriteBundleFile(bundle, tmp);
+            var reRead = DeserializeBundleFile(tmp);
+            if (reRead.Builders.Count == 0)
+            {
+                CoreEnv.Error("verification failed: re-read bundle is empty; original left untouched.");
+                TryDelete(tmp);
+                return 2;
+            }
+            if (extraVerify != null && !extraVerify(reRead))
+            {
+                CoreEnv.Error("ownership guard: a non-player grid would be modified; original left untouched.");
+                TryDelete(tmp);
+                return 2;
+            }
+            string backup = BackupFile(vrb);
+            CoreEnv.Info($"backup: {backup}");
+            File.Move(tmp, vrb, overwrite: true);
+            CoreEnv.Info($"wrote {vrb} ({new FileInfo(vrb).Length} bytes)");
+            CoreEnv.Info($"re-read verified: Builders={reRead.Builders.Count} Entities={reRead.Entities?.Count ?? -1} Roots={reRead.Roots}");
+            CoreEnv.Info($"DONE: {what}. Original backed up at {backup}");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            CoreEnv.Error("WRITE FAILED: " + ex);
+            TryDelete(tmp);
+            return 2;
+        }
+    }
+
+    public static void WriteBundleFile(EntityBundle bundle, string path)
+    {
+        var builder = new Keen.VRage.Library.Utils.ServiceLocatorContext.Builder()
+            .Add(new Keen.VRage.DCS.Serialization.EntityProxySerializationContext())
+            .Add(new OfflineDefinitionContext())
+            .Add<Keen.VRage.Library.Definitions.UnknownDefinitionReferencesContext>(
+                new Keen.VRage.Library.Definitions.UnknownDefinitionReferencesContext());
+        var wctx = new SerializationContext(File.Create(path), "write", builder);
+        using var writer = new BinaryArchiveWriter(wctx, leaveContextOpen: false);
+        writer.AddMainChunk(bundle, Keen.VRage.Library.Serialization.Binary.Archive.CompressionType.Brotli);
+    }
+
+    public static string BackupFile(string vrb)
+    {
+        string dir = Path.GetDirectoryName(vrb);
+        string bakDir = Path.Combine(dir, ".backups");
+        Directory.CreateDirectory(bakDir);
+        string dest = Path.Combine(bakDir, $"savegame_{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}.vrb");
+        File.Copy(vrb, dest);
+        return dest;
+    }
+
+    public static void TryDelete(string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); } catch { }
+    }
+
+    // ========================================================================
+    // Deletion helpers
+    // ========================================================================
+
+    public static void CollectSubtree(EntityObjectBuilder eob, HashSet<EntityObjectBuilder> set)
+    {
+        if (eob == null || !set.Add(eob)) return;
+        foreach (var c in ComponentsOf(eob))
+        {
+            if (c == null || c.GetType().Name != "HierarchyComponentObjectBuilder") continue;
+            var children = c.GetType().GetField("Children")?.GetValue(c);
+            foreach (var child in EnumerateChildren(children))
+                CollectSubtree(child, set);
+        }
+    }
+
+    // Manual swap-remove mirroring the game's RemoveAt, used only if Entities is
+    // not parallel to Builders offline. Keeps roots contiguous at the front.
+    public static int ManualRemove(EntityBundle bundle, HashSet<EntityObjectBuilder> removalSet)
+    {
+        int removed = 0;
+        for (int i = 0; i < bundle.Builders.Count;)
+        {
+            var eob = bundle.Builders[i];
+            if (eob == null || !removalSet.Contains(eob)) { i++; continue; }
+            int last = bundle.Builders.Count - 1;
+            if (i < bundle.Roots)
+            {
+                int rl = bundle.Roots - 1;
+                (bundle.Builders[i], bundle.Builders[rl]) = (bundle.Builders[rl], bundle.Builders[i]);
+                (bundle.Builders[rl], bundle.Builders[last]) = (bundle.Builders[last], bundle.Builders[rl]);
+                bundle.Roots--;
+            }
+            else
+            {
+                (bundle.Builders[i], bundle.Builders[last]) = (bundle.Builders[last], bundle.Builders[i]);
+            }
+            bundle.Builders.RemoveAt(last);
+            if (bundle.Entities != null && bundle.Entities.Count > last) bundle.Entities.RemoveAt(last);
+            removed++;
+            // do not advance i; the swapped-in element must be re-checked
+        }
+        return removed;
+    }
+
+    public static int CleanHierarchyChildren(EntityBundle bundle, HashSet<EntityObjectBuilder> removalSet)
+    {
+        int cleaned = 0;
+        foreach (var eob in bundle.Builders)
+        {
+            if (eob == null) continue;
+            foreach (var c in ComponentsOf(eob))
+            {
+                if (c == null || c.GetType().Name != "HierarchyComponentObjectBuilder") continue;
+                var children = c.GetType().GetField("Children")?.GetValue(c);
+                if (children == null) continue;
+                var rm = children.GetType().GetMethod("Remove", new[] { typeof(EntityObjectBuilder) });
+                if (rm == null) continue;
+                var toRemove = new List<EntityObjectBuilder>();
+                foreach (var child in EnumerateChildren(children))
+                    if (removalSet.Contains(child)) toRemove.Add(child);
+                foreach (var child in toRemove)
+                {
+                    try { if ((bool)rm.Invoke(children, new object[] { child })) cleaned++; }
+                    catch { }
+                }
+            }
+        }
+        return cleaned;
+    }
+
+    public static List<EntityObjectBuilder> EnumerateChildren(object children)
+    {
+        var result = new List<EntityObjectBuilder>();
+        if (children == null) return result;
+        try
+        {
+            var ct = children.GetType();
+            var ge = ct.GetMethod("GetEnumerator");
+            if (ge == null) return result;
+            object en = ge.Invoke(children, null);
+            var mt = en.GetType().GetMethod("MoveNext");
+            var cur = en.GetType().GetProperty("Current");
+            while ((bool)mt.Invoke(en, null))
+            {
+                object item = cur.GetValue(en);
+                if (item == null) continue;
+                var child = item as EntityObjectBuilder
+                    ?? item.GetType().GetField("Value")?.GetValue(item) as EntityObjectBuilder;
+                if (child != null) result.Add(child);
+            }
+        }
+        catch { }
+        return result;
+    }
+
+    // ========================================================================
+    // Position / component helpers
+    // ========================================================================
+
+    public static List<object> ComponentsOf(EntityObjectBuilder eob)
+    {
+        var list = new List<object>();
+        if (eob.ObjectBuilders == null) return list;
+        try
+        {
+            foreach (object item in eob.ObjectBuilders)
+            {
+                if (item == null) continue;
+                var t = item.GetType();
+                var f = t.GetField("Value");
+                list.Add(f != null ? f.GetValue(item) : item);
+            }
+        }
+        catch (Exception ex)
+        {
+            CoreEnv.ComponentErrors++;
+            if (CoreEnv.ComponentErrors == 1) CoreEnv.Info("first component error:\n" + ex);
+        }
+        return list;
+    }
+
+    public static WorldPos? PositionOf(List<object> comps)
+    {
+        foreach (var c in comps)
+        {
+            if (c == null || !c.GetType().Name.Contains("WorldTransformComponentObjectBuilder")) continue;
+            try
+            {
+                var wt = c.GetType().GetProperty("Transform")?.GetValue(c);
+                if (wt == null) continue;
+                var posField = wt.GetType().GetField("Position");
+                var pos = posField?.GetValue(wt);
+                if (pos == null) continue;
+                var pt = pos.GetType();
+                double x = (double)pt.GetField("X").GetValue(pos);
+                double y = (double)pt.GetField("Y").GetValue(pos);
+                double z = (double)pt.GetField("Z").GetValue(pos);
+                return new WorldPos(x, y, z);
+            }
+            catch { }
+        }
+        return null;
+    }
+
+    // Sets a grid's world position via the field chain
+    // TransformWithEulerHint -> Transform -> Position, writing each struct back
+    // so changes persist even when the intermediate values are structs.
+    public static bool TrySetPosition(List<object> comps, double x, double y, double z)
+    {
+        foreach (var c in comps)
+        {
+            if (c == null || !c.GetType().Name.Contains("WorldTransformComponentObjectBuilder")) continue;
+            try
+            {
+                var ct = c.GetType();
+                var theField = ct.GetField("TransformWithEulerHint");
+                if (theField == null) continue;
+                object theVal = theField.GetValue(c);
+                if (theVal == null) continue;
+                var tf = theVal.GetType().GetField("Transform");
+                if (tf == null) continue;
+                object wtVal = tf.GetValue(theVal);
+                if (wtVal == null) continue;
+                var pf = wtVal.GetType().GetField("Position");
+                if (pf == null) continue;
+                pf.SetValue(wtVal, new Keen.VRage.Library.Mathematics.Vector3D(x, y, z));
+                tf.SetValue(theVal, wtVal);       // write back (struct-copy safe)
+                theField.SetValue(c, theVal);     // write back (struct-copy safe)
+                return true;
+            }
+            catch { }
+        }
+        return false;
+    }
+
+    public static int CountBlockDescendants(EntityObjectBuilder eob, int depth = 0)
+    {
+        int n = 0;
+        if (depth > 64) return 0;
+        foreach (var c in ComponentsOf(eob))
+        {
+            if (c == null) continue;
+            string tn = c.GetType().Name;
+            if (tn == "BreakableBlockObjectBuilder" || tn == "PowerableBlockObjectBuilder") { n++; break; }
+        }
+        foreach (var c in ComponentsOf(eob))
+        {
+            if (c == null || c.GetType().Name != "HierarchyComponentObjectBuilder") continue;
+            var children = c.GetType().GetField("Children")?.GetValue(c);
+            foreach (var child in EnumerateChildren(children))
+                n += CountBlockDescendants(child, depth + 1);
+        }
+        return n;
+    }
+
+    // ========================================================================
+    // Real per-grid PCU - faithful reproduction of the game's GetPCU walk.
+    //
+    // The game derives a grid's PCU by resolving each block ENTITY's definition GUID
+    // (EntityObjectBuilder.Definition.Guid) and summing the composite's PCU from the
+    // per-block cost table (PcUCosts, namespace PcUResearch - PRIMARY key is the
+    // composite GUID, because save block entities reference it, not the block-def GUID).
+    // We walk the grid's HierarchyComponentObjectBuilder children, resolve each entity's
+    // definition GUID, and sum: known blocks use the table PCU; block-like entities whose
+    // GUID is unknown default to 1 PCU (the ObjectBuilder default), so debris detection
+    // still works for unknowns. `reached` dedups shared subtrees. Returns summed PCU.
+    // Validated against the research anchor (faithful block-sum of the test save = 145,990).
+    // ========================================================================
+
+    /// <summary>
+    /// Lowercase definition GUID of a block entity, or null. Reflection: Definition (field|property)
+    /// then Guid (property|field), falling back to Id. Mirrors PcuProbe.DefinitionGuidOf.
+    /// </summary>
+    public static string DefinitionGuidOf(EntityObjectBuilder eob)
+    {
+        if (eob == null) return null;
+        try
+        {
+            var t = eob.GetType();
+            object def = t.GetField("Definition")?.GetValue(eob) ?? t.GetProperty("Definition")?.GetValue(eob);
+            if (def == null) return null;
+            var dt = def.GetType();
+            object guid = dt.GetProperty("Guid")?.GetValue(def);
+            if (guid == null) guid = dt.GetField("Guid")?.GetValue(def);
+            if (guid == null) guid = dt.GetProperty("Id")?.GetValue(def);
+            return guid is Guid g ? g.ToString().ToLowerInvariant() : guid?.ToString().ToLowerInvariant();
+        }
+        catch { return null; }
+    }
+
+    /// <summary>
+    /// Real per-grid PCU: DFS the grid's hierarchy children, resolve each block entity's definition
+    /// GUID, and sum PcUCosts (default 1 for unknown block-like entities). Recursion is unconditional
+    /// (matches the research walk). `reached` prevents recounting shared subtrees across grids.
+    /// </summary>
+    public static int SumGridPcu(EntityObjectBuilder grid, HashSet<EntityObjectBuilder> reached)
+    {
+        int pcu = 0;
+        var stack = new Stack<EntityObjectBuilder>();
+        if (grid != null) stack.Push(grid);
+        while (stack.Count > 0)
+        {
+            var cur = stack.Pop();
+            if (cur == null || !reached.Add(cur)) continue;
+            var comps = ComponentsOf(cur);
+            // Is this entity a block? Known GUID -> table PCU; unknown but block-like -> default 1.
+            string guid = DefinitionGuidOf(cur);
+            if (guid != null && PcUResearch.PcUCosts.TryGetPcu(guid, out int resolved))
+                pcu += resolved;
+            else
+                foreach (var c in comps)
+                {
+                    if (c == null) continue;
+                    string tn = c.GetType().Name;
+                    if (tn == "BreakableBlockObjectBuilder" || tn == "PowerableBlockObjectBuilder") { pcu += 1; break; }
+                }
+            // Recurse hierarchy children (unconditional, matches the research walk).
+            foreach (var c in comps)
+            {
+                if (c == null || c.GetType().Name != "HierarchyComponentObjectBuilder") continue;
+                var children = c.GetType().GetField("Children")?.GetValue(c);
+                foreach (var child in EnumerateChildren(children))
+                    stack.Push(child);
+            }
+        }
+        return pcu;
+    }
+
+    public static string TextOf(object o, string propName)
+    {
+        if (o == null) return null;
+        try { return o.GetType().GetProperty(propName)?.GetValue(o)?.ToString(); }
+        catch { return null; }
+    }
+
+    // ========================================================================
+    // Read helpers
+    // ========================================================================
+
+    public static void PushGameMetadataContext()
+    {
+        var lib = typeof(Keen.VRage.Library.Serialization.SerializationContext).Assembly;
+        var assemblies = new List<Assembly> { lib };
+        foreach (var n in new[] { "VRage.DCS", "VRage.Core", "VRage.Core.Game", "VRage.Game", "VRage.Game.Client", "VRage.Voxels", "Game2.Simulation", "Game2.Game", "Game2.Client" })
+        {
+            var path = Path.Combine(CoreEnv.GameDir, n + ".dll");
+            if (File.Exists(path)) assemblies.Add(Assembly.LoadFrom(path));
+        }
+        Keen.VRage.Library.Reflection.MetadataManager.Instance.PushContext(assemblies);
+
+        var bumpType = typeof(Keen.VRage.Library.Memory.BumpAllocator);
+        var instance = bumpType.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static).GetValue(null);
+        bumpType.GetMethod("InitIfRequired", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(instance, null);
+    }
+
+    public static SerializationContext MakeReadContext(FileStream fs)
+    {
+        var builder = new Keen.VRage.Library.Utils.ServiceLocatorContext.Builder()
+            .Add(new Keen.VRage.DCS.Serialization.EntityProxySerializationContext())
+            .Add(new OfflineDefinitionContext())
+            .Add<Keen.VRage.Library.Definitions.UnknownDefinitionReferencesContext>(
+                new Keen.VRage.Library.Definitions.UnknownDefinitionReferencesContext());
+        return new SerializationContext(fs, "read", builder);
+    }
+
+    public static EntityBundle DeserializeBundle(string dir)
+        => DeserializeBundleFile(Path.Combine(dir, "savegame.vrb"));
+
+    public static EntityBundle DeserializeBundleFile(string vrb)
+    {
+        PushGameMetadataContext();
+        using var fs = File.OpenRead(vrb);
+        using var ctx = MakeReadContext(fs);
+        using var reader = new BinaryArchiveReader(ctx);
+        var bundle = reader.ReadMainChunk<EntityBundle>();
+        return bundle;
+    }
+
+    // ========================================================================
+    // Small formatting helpers + help
+    // ========================================================================
+
+    public static string FmtPos(WorldPos? p) =>
+        p.HasValue ? $"{p.Value.X:F1}, {p.Value.Y:F1}, {p.Value.Z:F1}" : "?";
+
+    public static string Trunc(string s, int n) =>
+        s == null ? "?" : (s.Length <= n ? s : s.Substring(0, n - 1) + "\u2026");
+
+
+    // ========================================================================
+    // GUI-facing helpers - pure types only; no game-DLL types cross this line
+    // ========================================================================
+
+    public static string SaveGamesRoot => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "SpaceEngineers2", "AppData", "SaveGames");
+
+    public static List<string> ListInstalledSaves()
+    {
+        var result = new List<string>();
+        var root = SaveGamesRoot;
+        if (!Directory.Exists(root)) return result;
+        foreach (var dir in Directory.GetDirectories(root))
+            if (File.Exists(Path.Combine(dir, "savegame.vrb"))) result.Add(dir);
+        return result;
+    }
+
+    public static GridListView ListGrids(string saveDir)
+    {
+        var view = new GridListView();
+        WarnDebugFlagOnce(saveDir);
+        try
+        {
+            var bundle = DeserializeBundle(saveDir);
+            var grids = EnumerateGrids(bundle);
+            var playerOwner = ResolvePlayerIdentity(bundle, out string how);
+            view.Ok = true;
+            view.PlayerOwner = playerOwner;
+            view.How = how;
+            view.PlayerPos = FindPlayerPosition(bundle);
+            foreach (var g in grids)
+            {
+                view.Rows.Add(new GridRow
+                {
+                    Index = g.Index,
+                    Name = g.Name,
+                    Owner = g.Owner,
+                    IsPlayer = IsPlayerOwner(g.Owner, playerOwner),
+                    Position = g.Position,
+                    Blocks = g.Blocks,
+                    Pcu = g.Pcu,
+                    Powered = g.Powered,
+                    HasOreDetector = g.HasOreDetector,
+                });
+            }
+        }
+        catch (Exception ex) { view.Ok = false; view.Error = ex.Message; }
+        return view;
+    }
+
+    // ========================================================================
+    // Debug-menu flag (.container-info) - plain JSON; no game DLLs involved
+    // ========================================================================
+
+    public static string ContainerInfoPath(string saveDir) => Path.Combine(saveDir, ".container-info");
+
+    /// <summary>Read UsedDebugMenu from a .container-info file. null = absent/unparseable.</summary>
+    public static bool? ReadFlag(string containerInfoPath)
+    {
+        try
+        {
+            if (!File.Exists(containerInfoPath)) return null;
+            using var doc = JsonDocument.Parse(File.ReadAllText(containerInfoPath));
+            if (!doc.RootElement.TryGetProperty("$Value", out var value)) return null;
+            if (!value.TryGetProperty("Meta", out var meta)) return null;
+            if (!meta.TryGetProperty("UsedDebugMenu", out var flag)) return null;
+            if (flag.ValueKind == JsonValueKind.True) return true;
+            if (flag.ValueKind == JsonValueKind.False) return false;
+            return null;
+        }
+        catch { return null; }
+    }
+
+    public static bool? ReadDebugFlag(string saveDir) => ReadFlag(ContainerInfoPath(saveDir));
+
+    private static bool _debugFlagWarned;
+
+    /// <summary>Print a one-time hint when the save's debug-menu flag is set.</summary>
+    public static void WarnDebugFlagOnce(string saveDir)
+    {
+        if (_debugFlagWarned) return;
+        if (ReadDebugFlag(saveDir) == true)
+        {
+            _debugFlagWarned = true;
+            CoreEnv.Info("note: debug-menu flag set - run 'clear-debug-flag' to remove the load popup.");
+        }
+    }
+
+    private static string BackupContainerInfo(string path)
+    {
+        string dir = Path.GetDirectoryName(path);
+        string bakDir = Path.Combine(dir, ".backups");
+        Directory.CreateDirectory(bakDir);
+        string dest = Path.Combine(bakDir, $"container-info_{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}.json");
+        File.Copy(path, dest);
+        return dest;
+    }
+
+    /// <summary>
+    /// Clear UsedDebugMenu in .container-info. Byte-preserving: only the true/false
+    /// token changes, so the rest of the JSON stays identical. Backs up first, then
+    /// writes and verifies by re-read. Exit 0 if already false or absent (no write).
+    /// </summary>
+    public static int ClearDebugFlag(string saveDir, bool dryRun)
+    {
+        string path = ContainerInfoPath(saveDir);
+        if (!File.Exists(path))
+        {
+            CoreEnv.Error(".container-info not found in '" + saveDir + "'; nothing to clear.");
+            return 1;
+        }
+
+        string text;
+        try { text = File.ReadAllText(path); }
+        catch (Exception ex) { CoreEnv.Error("failed to read .container-info: " + ex.Message); return 2; }
+
+        var match = Regex.Match(text, "\"UsedDebugMenu\"\\s*:\\s*(true|false)");
+        if (!match.Success)
+        {
+            CoreEnv.Info("UsedDebugMenu flag not present in .container-info; nothing to clear.");
+            return 0;
+        }
+        if (match.Groups[1].Value == "false")
+        {
+            CoreEnv.Info("UsedDebugMenu is already false; nothing to do (no write).");
+            return 0;
+        }
+
+        string newText = Regex.Replace(text, "(\"UsedDebugMenu\"\\s*:\\s*)true", "${1}false");
+
+        if (dryRun)
+        {
+            CoreEnv.Info("[dry-run] would set UsedDebugMenu=false in " + path + "; no files written.");
+            return 0;
+        }
+
+        string tmp = path + ".new";
+        try
+        {
+            File.WriteAllText(tmp, newText);
+            bool? check = ReadFlag(tmp);
+            if (check != false)
+            {
+                CoreEnv.Error("verification failed: re-read of temp file did not show UsedDebugMenu=false; original left untouched.");
+                TryDelete(tmp);
+                return 2;
+            }
+            string backup = BackupContainerInfo(path);
+            CoreEnv.Info($"backup: {backup}");
+            File.Move(tmp, path, overwrite: true);
+            CoreEnv.Info($"wrote {path} ({new FileInfo(path).Length} bytes)");
+            CoreEnv.Info("DONE: UsedDebugMenu cleared. Original backed up at " + backup);
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            CoreEnv.Error("WRITE FAILED: " + ex);
+            TryDelete(tmp);
+            return 2;
+        }
+    }
+}

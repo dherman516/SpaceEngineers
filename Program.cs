@@ -1,0 +1,639 @@
+#nullable disable
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Reflection;
+using System.Text;
+using Keen.VRage.DCS.ObjectBuilders;
+using Keen.VRage.Core.Game.Systems;
+using Keen.VRage.Library.Serialization;
+using Keen.VRage.Library.Serialization.Binary;
+using SE2SaveEditor.Core;
+using static SE2SaveEditor.Core.SaveEngine;
+
+// ============================================================================
+// SE2SaveEditor — offline reader/writer for Space Engineers 2 save containers.
+//
+// Reads AND writes savegame.vrb WITHOUT launching the game. It uses the game's
+// own serializer stack (loaded from the Game2 folder) plus the game's own
+// EntityBundle.Remove/RemoveAt logic so removals stay structurally consistent.
+//
+// Safety model:
+//   * Only savegame.vrb is ever modified.
+//   * Before any write, the original savegame.vrb is copied to a timestamped
+//     backup under <saveDir>\.backups\ and the backup path is printed.
+//   * The edited bundle is first written to a temp file, re-read and verified,
+//     and only then replaces the original.
+//   * --dry-run prints exactly what would change and writes nothing.
+//
+// Exit codes: 0 = success, 1 = usage/selection error, 2 = load/write/verify
+// failure, 3 = no grids matched the selection.
+// ============================================================================
+
+internal static class Program
+{
+    private static int Main(string[] args)
+    {
+        CoreEnv.Initialize();
+
+        if (args.Length == 0 || args[0] is "--help" or "-h" or "help")
+        {
+            PrintHelp();
+            return args.Length == 0 ? 1 : 0;
+        }
+
+        // ---- legacy diagnostic shape: <mode> <target> ----
+        if (args[0] is "inspect" or "types" or "identify" or "read" or "write" or "investigate" or "ownership")
+        {
+            if (args.Length < 2) { Console.Error.WriteLine("Missing target path."); return 1; }
+            WarnDebugFlagOnce(args[1]);
+            try
+            {
+                switch (args[0])
+                {
+                    case "inspect":
+                        foreach (var file in Directory.GetFiles(args[1], "*.vrb")) Inspect(file);
+                        break;
+                    case "types":
+                        foreach (var file in Directory.GetFiles(args[1], "*.vrb")) DumpTypeNames(file);
+                        break;
+                    case "identify":
+                        Identify(args[1]);
+                        break;
+                    case "read":
+                        ReadSave(args[1]);
+                        break;
+                    case "write":
+                        WriteRoundTrip(args[1]);
+                        break;
+                    case "investigate":
+                        Investigate(args[1]);
+                        break;
+                    case "ownership":
+                        OwnershipDump(args[1]);
+                        break;
+                }
+                return 0;
+            }
+            catch (Exception ex) { Console.Error.WriteLine("FAILED: " + ex); return 2; }
+        }
+
+        // legacy "grids <dir>" shape
+        if (args[0] == "grids")
+        {
+            if (args.Length < 2) { Console.Error.WriteLine("Missing save path."); return 1; }
+            WarnDebugFlagOnce(args[1]);
+            try { return CmdGrids(args[1], new Options()); }
+            catch (Exception ex) { Console.Error.WriteLine("FAILED: " + ex); return 2; }
+        }
+
+        // ---- editing shape: <save> <command> [options] ----
+        var opts = new Options();
+        var positional = new List<string>();
+        string err;
+        if (!ParseArgs(args, opts, positional, out err)) { Console.Error.WriteLine(err); return 1; }
+
+        if (positional.Count == 0) { PrintHelp(); return 1; }
+        if (opts.GameDir != null) CoreEnv.GameDir = opts.GameDir;
+
+        if (!TryResolveSave(positional[0], out string saveDir, out err))
+        { Console.Error.WriteLine(err); return 1; }
+
+        if (positional.Count < 2)
+        {
+            Console.Error.WriteLine($"Resolved save '{saveDir}', but no command given. Commands: grids | delete | move | power-off | detectors-off | clear-debug-flag");
+            return 1;
+        }
+
+        // Debug-menu flag hint on every save load (skip for the command that clears it).
+        if (positional[1] != "clear-debug-flag" && positional[1] != "clear-debug") WarnDebugFlagOnce(saveDir);
+
+        try
+        {
+            switch (positional[1])
+            {
+                case "grids": return CmdGrids(saveDir, opts);
+                case "delete": return CmdDelete(saveDir, opts);
+                case "move": return CmdMove(saveDir, opts);
+                case "power-off": case "poweroff": return CmdPowerOff(saveDir, opts);
+                case "detectors-off": case "detectors_off": case "detectors": return CmdDetectorsOff(saveDir, opts);
+                case "clear-debug-flag": case "clear-debug": return ClearDebugFlag(saveDir, opts.DryRun);
+                default:
+                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: grids | delete | move | power-off | detectors-off | clear-debug-flag");
+                    return 1;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("FAILED: " + ex);
+            return 2;
+        }
+    }
+
+    // ========================================================================
+    // Argument parsing
+    // ========================================================================
+
+    private static bool ParseArgs(string[] args, Options o, List<string> positional, out string err)
+    {
+        err = null;
+        for (int i = 0; i < args.Length; i++)
+        {
+            string a = args[i];
+            if (!a.StartsWith("--")) { positional.Add(a); continue; }
+
+            bool needsValue = a is "--name" or "--id" or "--beyond" or "--below-blocks"
+                or "--below-pcu" or "--near-player" or "--to" or "--gamedir" or "--debris-pcu";
+            string val = null;
+            if (needsValue)
+            {
+                if (i + 1 >= args.Length) { err = $"option {a} requires a value"; return false; }
+                val = args[++i];
+            }
+
+            switch (a)
+            {
+                case "--name": o.Names.Add(val); break;
+                case "--id": o.Ids.Add(val); break;
+                case "--beyond":
+                    if (!double.TryParse(val, out double km)) { err = $"--beyond expects a number (km), got '{val}'"; return false; }
+                    o.BeyondKm = km; break;
+                case "--below-blocks":
+                    if (!int.TryParse(val, out int b)) { err = $"--below-blocks expects an integer, got '{val}'"; return false; }
+                    o.BelowBlocks = b; break;
+                case "--below-pcu":
+                    if (!int.TryParse(val, out int bp)) { err = $"--below-pcu expects an integer, got '{val}'"; return false; }
+                    o.BelowBlocks = bp; o.BelowPcuAlias = true; break;
+                case "--near-player":
+                    if (!double.TryParse(val, out double m)) { err = $"--near-player expects a number (meters), got '{val}'"; return false; }
+                    o.NearPlayerM = m; break;
+                case "--to":
+                    if (!TryParseTriple(val, out WorldPos tp)) { err = $"--to expects 'x,y,z', got '{val}'"; return false; }
+                    o.To = tp; break;
+                case "--all": o.All = true; break;
+                case "--dry-run": o.DryRun = true; break;
+                case "--debris": o.Debris = true; break;
+                case "--debris-pcu":
+                    if (!int.TryParse(val, out int dp)) { err = $"--debris-pcu expects an integer, got '{val}'"; return false; }
+                    if (!PcuTable.IsValidDebrisPcu(dp)) { err = $"--debris-pcu must be between 1 and {PcuTable.DebrisPcuCap - 1} (got {dp}); it must be strictly under {PcuTable.DebrisPcuCap}."; return false; }
+                    o.DebrisPcu = dp; break;
+                case "--gamedir": o.GameDir = val; break;
+                default:
+                    err = $"unknown option '{a}'"; return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool TryParseTriple(string s, out WorldPos p)
+    {
+        p = default;
+        var parts = s.Split(',');
+        if (parts.Length != 3) return false;
+        if (!double.TryParse(parts[0].Trim(), out double x)) return false;
+        if (!double.TryParse(parts[1].Trim(), out double y)) return false;
+        if (!double.TryParse(parts[2].Trim(), out double z)) return false;
+        p = new WorldPos(x, y, z);
+        return true;
+    }
+
+
+
+    private static void OwnershipDump(string dir)
+    {
+        var bundle = DeserializeBundle(dir);
+        var grids = EnumerateGrids(bundle);
+
+        Console.WriteLine("=== CompositeCharacterServer entity ===");
+        bool foundChar = false;
+        foreach (var eob in bundle.Builders)
+        {
+            if (eob == null || eob.DebugName == null || !eob.DebugName.Contains("CompositeCharacterServer")) continue;
+            foundChar = true;
+            Console.WriteLine($"DebugName: {eob.DebugName}");
+            var p = PositionOf(ComponentsOf(eob));
+            if (p.HasValue) Console.WriteLine($"Position: {p.Value.X:F1}, {p.Value.Y:F1}, {p.Value.Z:F1}");
+            foreach (var c in ComponentsOf(eob))
+            {
+                if (c == null) continue;
+                string t = c.GetType().Name;
+                string extra = "";
+                if (t == "OwnershipObjectBuilder")
+                {
+                    var f = c.GetType().GetField("Owner");
+                    if (f != null)
+                    {
+                        var ov = f.GetValue(c);
+                        extra = $"   -> Owner = {ov}  (runtime type {ov?.GetType().FullName})";
+                    }
+                    else extra = "   -> (no 'Owner' field found)";
+                }
+                Console.WriteLine($"  [{t}]{extra}");
+            }
+        }
+        if (!foundChar) Console.WriteLine("  (none found)");
+
+        Console.WriteLine();
+        Console.WriteLine("=== Grid owner distribution ===");
+        var groups = new Dictionary<string, List<GridInfo>>();
+        foreach (var g in grids)
+        {
+            if (!groups.TryGetValue(g.Owner, out var list)) { list = new List<GridInfo>(); groups[g.Owner] = list; }
+            list.Add(g);
+        }
+        foreach (var kv in groups.OrderByDescending(k => k.Value.Count))
+        {
+            var examples = kv.Value.Take(6).Select(g => g.Name);
+            Console.WriteLine($"  owner {kv.Key,-14} count={kv.Value.Count,4}   e.g. {string.Join(" | ", examples)}");
+        }
+    }
+
+
+    // ========================================================================
+    // Commands
+    // ========================================================================
+
+    private static int CmdGrids(string saveDir, Options o)
+    {
+        var bundle = DeserializeBundle(saveDir);
+        var grids = EnumerateGrids(bundle);
+        var player = FindPlayerPosition(bundle);
+        var playerOwner = ResolvePlayerIdentity(bundle, out string how);
+        PrintGridTable(grids, player, playerOwner, how);
+        return 0;
+    }
+
+    private static void PrintGridTable(List<GridInfo> grids, WorldPos? player, string playerOwner, string how)
+    {
+        Console.WriteLine(player.HasValue
+            ? $"player position: {player.Value.X:F1}, {player.Value.Y:F1}, {player.Value.Z:F1}  (CompositeCharacterServer)"
+            : "player position: NOT FOUND (no CompositeCharacterServer entity)");
+        Console.WriteLine(playerOwner != null
+            ? $"player identity: {playerOwner}  (from {how})"
+            : "player identity: NOT FOUND (mutating operations will be refused)");
+        Console.WriteLine($"grids: {grids.Count}");
+        Console.WriteLine();
+        Console.WriteLine($"{"NAME",-42} {"OWNER",-12} {"PLAYER",-7} {"POSITION (m)",-30} {"BLOCKS",-8} {"PCU",-8} {"POWER",-7} {"ORE-DET",-7}");
+        Console.WriteLine($"* BLOCKS = block count. PCU = real per-grid PCU ({PcuTable.Route}).");
+        foreach (var g in grids)
+        {
+            string isPlayer = IsPlayerOwner(g.Owner, playerOwner) ? "yes" : "no";
+            Console.WriteLine($"{Trunc(g.Name, 40),-42} {Trunc(g.Owner, 10),-12} {isPlayer,-7} {FmtPos(g.Position),-30} " +
+                $"{g.Blocks,-8} {g.Pcu,-8} {(g.Powered.HasValue ? (g.Powered.Value ? "on" : "off") : "?"),-7} {(g.HasOreDetector ? "yes" : "no"),-7}");
+        }
+    }
+
+
+    private static void ReadSave(string dir)
+    {
+        PushGameMetadataContext();
+        using var fs = File.OpenRead(Path.Combine(dir, "savegame.vrb"));
+        using var ctx = MakeReadContext(fs);
+        using var reader = new BinaryArchiveReader(ctx);
+        Console.WriteLine("chunks: " + string.Join(", ", reader.GetChunks()));
+        object value = reader.ReadMainChunk<object>();
+        Console.WriteLine("deserialized: " + (value?.GetType().FullName ?? "<null>"));
+        DumpGraph(value, 0);
+    }
+
+    private static void Identify(string vrb)
+    {
+        PushGameMetadataContext();
+        using var fs = File.OpenRead(vrb);
+        using var ctx = new SerializationContext(fs, "identify");
+        Type root = BinaryHelper.TryIdentifyMainChunkType(ctx);
+        Console.WriteLine("main chunk root type: " + (root?.FullName ?? "<null>") + "  in " + root?.Assembly.GetName().Name);
+        foreach (var b in ctx.Bundles ?? new SortedSet<Keen.VRage.Library.Reflection.BundleInfo>())
+            Console.WriteLine("bundle: " + b);
+    }
+
+    private static void Investigate(string dir)
+    {
+        PushGameMetadataContext();
+        using var fs = File.OpenRead(Path.Combine(dir, "savegame.vrb"));
+        using var ctx = MakeReadContext(fs);
+        using var reader = new BinaryArchiveReader(ctx);
+        var bundle = reader.ReadMainChunk<EntityBundle>();
+        Console.WriteLine($"Builders={bundle.Builders.Count} Entities={(bundle.Entities == null ? -1 : bundle.Entities.Count)} Roots={bundle.Roots}");
+
+        var flat = new HashSet<EntityObjectBuilder>(ReferenceEqualityComparer.Instance);
+        foreach (var e in bundle.Builders) if (e != null) flat.Add(e);
+
+        var childRefs = new HashSet<EntityObjectBuilder>(ReferenceEqualityComparer.Instance);
+        int childTotal = 0, attachedCount = 0, attachedNonNullParent = 0;
+        int gridIdx = -1;
+        EntityObjectBuilder firstGrid = null;
+        for (int i = 0; i < bundle.Builders.Count; i++)
+        {
+            var e = bundle.Builders[i];
+            if (e == null) continue;
+            foreach (var c in ComponentsOf(e))
+            {
+                if (c == null) continue;
+                string tn = c.GetType().Name;
+                if (tn == "HierarchyComponentObjectBuilder")
+                {
+                    var ch = c.GetType().GetField("Children")?.GetValue(c);
+                    childTotal += CollectChildRefs(ch, childRefs);
+                }
+                else if (tn == "AttachedToGridObjectBuilder")
+                {
+                    attachedCount++;
+                    if (c.GetType().GetField("ParentGrid")?.GetValue(c) != null) attachedNonNullParent++;
+                }
+            }
+            if (gridIdx < 0 && ComponentsOf(e).Any(c => c != null && c.GetType().Name.EndsWith("CubeGridObjectBuilder")))
+            { gridIdx = i; firstGrid = e; }
+        }
+
+        int alsoFlat = 0;
+        foreach (var c in childRefs) if (flat.Contains(c)) alsoFlat++;
+        Console.WriteLine($"hierarchy child entries={childTotal} distinct={childRefs.Count} alsoInFlatList={alsoFlat} notInFlatList={childRefs.Count - alsoFlat}");
+        Console.WriteLine($"first grid at Builders[{gridIdx}]  isRoot={(gridIdx >= 0 && gridIdx < bundle.Roots)}  inSomeChildren={firstGrid != null && childRefs.Contains(firstGrid)}");
+        Console.WriteLine($"AttachedToGrid components={attachedCount} withNonNullParentGrid={attachedNonNullParent}");
+
+        if (firstGrid != null)
+        {
+            foreach (var c in ComponentsOf(firstGrid))
+            {
+                if (c?.GetType().Name != "HierarchyComponentObjectBuilder") continue;
+                var ch = c.GetType().GetField("Children")?.GetValue(c);
+                var sample = new HashSet<EntityObjectBuilder>(ReferenceEqualityComparer.Instance);
+                CollectChildRefs(ch, sample);
+                int inFlat = sample.Count(x => flat.Contains(x));
+                Console.WriteLine($"first grid direct children={sample.Count} ofWhichInFlatList={inFlat}");
+            }
+        }
+    }
+
+    private static int CollectChildRefs(object children, HashSet<EntityObjectBuilder> set)
+    {
+        if (children == null) return 0;
+        int n = 0;
+        foreach (var child in EnumerateChildren(children)) { n++; set.Add(child); }
+        return n;
+    }
+
+    // ========================================================================
+    // Write round-trip demo (diagnostic)
+    // ========================================================================
+
+    private static void WriteRoundTrip(string dir)
+    {
+        var bundle = DeserializeBundle(dir);
+        EntityObjectBuilder target = null;
+        object gridOb = null;
+        foreach (var eob in bundle.Builders)
+        {
+            var g = ComponentsOf(eob).FirstOrDefault(c => c != null && c.GetType().Name.EndsWith("CubeGridObjectBuilder"));
+            if (g != null) { target = eob; gridOb = g; break; }
+        }
+        if (target == null || gridOb == null) { Console.WriteLine("no grid found"); return; }
+        var f = gridOb.GetType().GetField("IsTurnedOn");
+        bool before = (bool)f.GetValue(gridOb);
+        f.SetValue(gridOb, !before);
+        Console.WriteLine($"EDIT: flipped IsTurnedOn on grid '{target.DebugName}': {before} -> {!before}");
+
+        string outPath = Path.Combine(dir, "savegame_edited.vrb");
+        WriteBundleFile(bundle, outPath);
+        Console.WriteLine($"WROTE {outPath} ({new FileInfo(outPath).Length} bytes)");
+
+        var bundle2 = DeserializeBundleFile(outPath);
+        foreach (var eob in bundle2.Builders)
+        {
+            var g = ComponentsOf(eob).FirstOrDefault(c => c != null && c.GetType().Name.EndsWith("CubeGridObjectBuilder"));
+            if (g != null)
+            {
+                bool after = (bool)g.GetType().GetField("IsTurnedOn").GetValue(g);
+                Console.WriteLine($"VERIFY: re-read grid '{eob.DebugName}' IsTurnedOn={after} (expected {!before}) => {(after == !before ? "ROUND-TRIP OK" : "MISMATCH")}");
+                break;
+            }
+        }
+    }
+
+    // ========================================================================
+    // Pure format inspection (no game DLLs)
+    // ========================================================================
+
+    private static void DumpTypeNames(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        ReadEntry(bytes, 16, "BundleTable");
+        Entry tt = ReadEntry(bytes, 52, "TypeTable");
+        if (tt.Compression != 2 || tt.RawSize <= 0) { Console.WriteLine($"{path}: type table not brotli"); return; }
+        byte[] raw = Brotli(bytes, (int)tt.Offset, (int)tt.RawSize);
+        Console.WriteLine($"===== {Path.GetFileName(path)} type table {raw.Length} bytes");
+        ParseTypeModel(raw);
+    }
+
+    private static void ParseTypeModel(byte[] data)
+    {
+        int pos = 0;
+        int ReadInt32() { int v = BitConverter.ToInt32(data, pos); pos += 4; return v; }
+        byte ReadByte() => data[pos++];
+        string ReadString()
+        {
+            int len = ReadInt32();
+            string s = Encoding.Unicode.GetString(data, pos, len);
+            pos += len;
+            return s;
+        }
+
+        int nameCount = ReadInt32();
+        int typeCount = ReadInt32();
+        Console.WriteLine($"nameCount={nameCount} typeCount={typeCount}");
+        var names = new string[nameCount];
+        for (int i = 0; i < nameCount; i++)
+        {
+            byte kind = ReadByte();
+            switch (kind)
+            {
+                case 78:
+                    pos += 2;
+                    names[i] = ReadString();
+                    break;
+                case 65:
+                    pos += 5;
+                    names[i] = "<array>";
+                    break;
+                case 71:
+                    pos += 4;
+                    int argc = ReadByte();
+                    pos += 4 * argc;
+                    names[i] = "<generic>";
+                    break;
+                default:
+                    Console.WriteLine($"bad name entry kind {kind} at {pos}");
+                    return;
+            }
+        }
+        for (int i = 0; i < nameCount; i++)
+            if (names[i] != null && names[i] != "<array>" && names[i] != "<generic>")
+                Console.WriteLine($"  [{i}] {names[i]}");
+        Console.WriteLine("(array/generic entries omitted)");
+    }
+
+    private static void Inspect(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        Console.WriteLine($"===== {Path.GetFileName(path)}  size={bytes.Length}");
+        string magic = Encoding.ASCII.GetString(bytes, 0, 4);
+        uint version = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(4, 4));
+        ulong csum = BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(8, 8));
+        Console.WriteLine($"magic={magic} version={version} headerChecksum=0x{csum:x16}");
+
+        ReadEntry(bytes, 16, "BundleTable");
+        ReadEntry(bytes, 52, "TypeTable");
+        ReadEntry(bytes, 88, "ChunkTable");
+        int bundleCount = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(124, 4));
+        int chunkCount = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(128, 4));
+        Console.WriteLine($"BundleCount={bundleCount} ChunkCount={chunkCount}");
+        ReadEntry(bytes, 132, "MainChunk");
+        int rootType = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(168, 4));
+        bool delta = bytes[132 + 33] != 0;
+        Console.WriteLine($"MainChunk RootType(NameIndex)={rootType} DeltaEncoded={delta}");
+
+        Entry bt = ReadEntry(bytes, 16, "BundleTable");
+        if (bt.RawSize > 0 && bt.Compression == 2)
+        {
+            byte[] raw = Brotli(bytes, (int)bt.Offset, (int)bt.RawSize);
+            Console.WriteLine("-- BundleTable: " + Utf16Strings(raw));
+        }
+        Console.WriteLine();
+    }
+
+    private static Entry ReadEntry(byte[] b, int off, string label)
+    {
+        long ofs = BinaryPrimitives.ReadInt64LittleEndian(b.AsSpan(off, 8));
+        ulong csum = BinaryPrimitives.ReadUInt64LittleEndian(b.AsSpan(off + 8, 8));
+        long raw = BinaryPrimitives.ReadInt64LittleEndian(b.AsSpan(off + 16, 8));
+        long uncomp = BinaryPrimitives.ReadInt64LittleEndian(b.AsSpan(off + 24, 8));
+        byte cmp = b[off + 32];
+        Console.WriteLine($"{label,-12} offset={ofs,-10} onDisk={raw,-10} raw={uncomp,-10} comp={cmp}");
+        return new Entry(ofs, csum, raw, uncomp, cmp);
+    }
+
+    private static byte[] Brotli(byte[] src, int offset, int size)
+    {
+        using var input = new MemoryStream(src, offset, size);
+        using var output = new MemoryStream();
+        using var brotli = new BrotliStream(input, CompressionMode.Decompress);
+        brotli.CopyTo(output);
+        return output.ToArray();
+    }
+
+    private static string Utf16Strings(byte[] data)
+    {
+        var sb = new StringBuilder();
+        for (int i = 0; i + 1 < data.Length; i += 2)
+        {
+            char c = (char)(data[i] | (data[i + 1] << 8));
+            sb.Append(c >= 0x20 && c < 0x7f ? c : '.');
+        }
+        return sb.ToString();
+    }
+
+    private static int DumpGraph(object o, int depth, int maxDepth = 3)
+    {
+        if (o == null || depth > maxDepth) return 0;
+        var t = o.GetType();
+        Console.WriteLine(new string(' ', depth * 2) + t.FullName);
+        int count = 0;
+        foreach (var prop in t.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            if (prop.GetIndexParameters().Length > 0) continue;
+            try
+            {
+                object v = prop.GetValue(o);
+                if (v == null) continue;
+                if (v is System.Collections.IEnumerable enumerable && !(v is string))
+                {
+                    int n = 0;
+                    foreach (var item in enumerable) n++;
+                    Console.WriteLine(new string(' ', depth * 2 + 2) + prop.Name + $" [{n} items]");
+                    count += n;
+                }
+                else if (depth < maxDepth) DumpGraph(v, depth + 1, maxDepth);
+            }
+            catch { }
+        }
+        return count;
+    }
+
+
+    private static void PrintHelp()
+    {
+        Console.WriteLine("""
+SE2SaveEditor - offline editor for Space Engineers 2 saves. Never launches the game.
+
+USAGE
+  SE2SaveEditor.exe <saveName|path> <command> [options]
+  SE2SaveEditor.exe <diagnosticMode> <path>
+
+SAVE
+  <saveName|path>  A save-folder name under %APPDATA%\SpaceEngineers2\AppData\SaveGames,
+                   or a full path to the folder containing savegame.vrb.
+                   Example: "Quick Start Survival"
+
+EDIT COMMANDS (modify savegame.vrb only; a timestamped backup is taken first)
+  grids                      List grids (diagnostic): name | owner | player | blocks | PCU | power | detector.
+  delete                     Delete selected grids and their child entities.
+  move                       Move selected grids (rotation preserved).
+  power-off                  Turn off selected grids (IsTurnedOn=false).
+  detectors-off              Disable ore detectors (Broadcast=false) on selected grids.
+  clear-debug-flag           Remove the debug-menu flag from .container-info.
+
+GRID SELECTION (a grid matches if it meets ANY of the given criteria)
+  --name <text>              Grid name substring, case-insensitive. Repeatable.
+  --id <id>                  Grid entity id / debug name. Repeatable.
+  --beyond <km>              Grids farther than <km> km from the player.
+  --below-blocks <n>         Grids with fewer than <n> blocks.
+  --below-pcu <n>            Alias of --below-blocks (still block count; see PCU note).
+  --all                      All grids.
+
+DEBRIS EXCEPTION (delete-only)
+  --debris                   Also include small NON-player grids whose real PCU is below the
+                             threshold, regardless of owner. Never applies to move/power-off.
+  --debris-pcu <n>           Debris cut-off in PCU. Valid 1..99 (default 10); must be < 100.
+
+MOVE OPTIONS
+  --near-player <m>          Place grids in a spiral around the player within <m> meters.
+  --to <x,y,z>               Move grids to this exact world position (meters).
+
+OTHER OPTIONS
+  --dry-run                  Print what would change; write nothing.
+  --gamedir <dir>            Override the Game2 directory.
+
+DIAGNOSTIC MODES (legacy shape)
+  inspect <dir>              Pure container-format dump (no game DLLs).
+  types <dir>                Dump serialized type tables.
+  identify <file.vrb>        Identify the [Main] chunk root type.
+  read <dir>                 Deserialize savegame.vrb and dump the object graph.
+  grids <dir>                Grid table (name | owner | position | blocks | power | ore-det).
+  investigate <dir>          Structural facts used by delete (roots/children/parallelism).
+  write <dir>                Round-trip demo: flips one grid's power, writes savegame_edited.vrb.
+
+NOTES
+  * PCU: per-grid PCU is derived at runtime from block definitions. This tool uses a REAL
+    per-block PCU table (832 composites / 416 block defs, extracted from the SDK's vanilla
+    content; unknown blocks default to 1 PCU). The debris cut-off (--debris / --debris-pcu)
+    uses REAL per-grid PCU. --below-pcu remains an alias of --below-blocks (block count).
+  * Ownership guard: only grids owned by the player identity resolved FROM the save are
+    mutated; explicit --name/--id targeting of a non-player grid is always refused, and there
+    is no --force override. The --debris exception is delete-only and owner-agnostic by design.
+  * Only savegame.vrb is modified. sessioncomponents.vrb / assetjournal.vrb / modlist.vrb
+    are never touched (power state lives on the grid component inside savegame.vrb).
+  * Safety: the edited bundle is written to a temp file, re-read and verified, then the
+    original savegame.vrb is backed up to <saveDir>\.backups\ and replaced. --dry-run writes nothing.
+  * Exit codes: 0 = success, 1 = usage/selection error, 2 = load/write/verify failure,
+    3 = no grids matched.
+""");
+    }
+}
+
+// ============================================================================
+// Supporting types
+// ============================================================================
+
+
+readonly record struct Entry(long Offset, ulong Checksum, long RawSize, long UncompressedSize, byte Compression);
+

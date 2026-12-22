@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);CS1685</NoWarn>
+    <AssemblyName>SE2SaveEditor.Gui</AssemblyName>
+    <RootNamespace>SE2SaveEditor.Gui</RootNamespace>
+  </PropertyGroup>
+  <!-- The GUI only uses Core's public surface; game DLLs are loaded at runtime from CoreEnv.GameDir. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Core\SE2SaveEditor.Core.csproj" />
+  </ItemGroup>
+</Project>

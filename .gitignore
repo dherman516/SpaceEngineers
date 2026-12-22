@@ -1,0 +1,12 @@
+# Build artifacts
+bin/
+obj/
+
+# Save data & backups — real save files never belong in the repo
+*.vrb
+.backups/
+
+# Local editor / OS junk
+*.user
+.vs/
+Thumbs.db

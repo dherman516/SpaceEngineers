@@ -1,0 +1,916 @@
+// SE2SaveEditor.Gui — main window.
+//
+// Thin UI over the Core library: save picker, grid list, selection/move controls,
+// action buttons (dry-run pre-pass + confirmation dialog before any real write),
+// and a log pane fed by CoreEnv.Info / CoreEnv.Error.
+//
+// Hard rules honored here:
+//  - Every real write goes through a dry-run preview first, then a confirmation dialog
+//    that shows the exact planned changes and the .backups location.
+//  - The ownership guard is surfaced in the UI: only player grids are modified;
+//    small debris (real PCU below a configurable threshold, default 10, max 99) may be
+//    included in DELETE only (never move/power-off/etc.).
+//  - Nothing in this window writes to a save without an explicit confirmation.
+using System.Drawing;
+using System.IO;
+using System.Text;
+using System.Windows.Forms;
+using SE2SaveEditor.Core;
+
+namespace SE2SaveEditor.Gui;
+
+internal sealed class MainForm : Form
+{
+    private List<string> _saves = new();
+    private string _currentSave;
+    private bool _loadingCombo;
+    private bool _busy;
+    private string _autoLoadPath;
+    private readonly List<(string msg, bool isError)> _pendingLogs = new();
+
+    // Top panel
+    private ComboBox _cboSaves;
+    private Button _btnRefreshSaves;
+    private Button _btnBrowse;
+    private Label _lblSavePath;
+    private Label _lblPlayerInfo;
+    private Label _lblDebugFlag;
+    private Label _lblGuard;
+
+    // Middle: selection / move controls + grid list
+    private RadioButton _rbAll, _rbBeyond, _rbBelow, _rbName;
+    private RadioButton _rbMoveFixed, _rbMoveSpread;
+    private TextBox _txtValue;
+    private TextBox _txtNames;
+    private TextBox _txtMoveX, _txtMoveY, _txtMoveZ, _txtMoveRadius;
+    private CheckBox _chkDebris;
+    private TextBox _txtDebrisPcu;
+    private CheckBox _chkDryRun;
+    private ListView _lvGrids;
+    private Button _btnRefreshGrids;
+    private Button _btnDelete;
+    private Button _btnMove;
+    private Button _btnPowerOff;
+    private Button _btnDetectorsOff;
+    private Button _btnClearDebug;
+
+    // Bottom: action bar + log
+    private RichTextBox _txtLog;
+    private Label _lblStatus;
+    private readonly List<Button> _busyButtons = new();
+
+    public MainForm()
+    {
+        Text = "SE2 Save Editor (offline)";
+        Width = 1240;
+        Height = 800;
+        MinimumSize = new Size(980, 600);
+        StartPosition = FormStartPosition.CenterScreen;
+
+        // Route Core output into the log pane (thread-safe via BeginInvoke).
+        CoreEnv.Info = s => AppendLog(s, false);
+        CoreEnv.Error = s => AppendLog(s, true);
+
+        BuildUi();
+        RefreshSaves();
+
+        AppendLog("SE2 Save Editor GUI. Select a save, pick an action, then Dry-run first when unsure.", false);
+        AppendLog("Ownership guard: only grids owned by your player character are ever modified.", false);
+        AppendLog("Small debris (real PCU below a configurable threshold, default 10) may be included in DELETE only — never in move/power-off/etc.", false);
+    }
+
+    /// <summary>
+    /// Called from Program.Main before Application.Run. The path is only remembered here;
+    /// the actual (read-only) grid load happens in OnShown once the window handle exists.
+    /// </summary>
+    public void AutoLoadSave(string path)
+    {
+        _autoLoadPath = path;
+    }
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+
+        // Flush any log lines buffered while the handle did not exist yet.
+        foreach (var (msg, isError) in _pendingLogs)
+            WriteLogLine(msg, isError);
+        _pendingLogs.Clear();
+
+        if (!string.IsNullOrEmpty(_autoLoadPath))
+        {
+            var path = _autoLoadPath;
+            _autoLoadPath = null;
+            SetCurrentSave(path);   // read-only: lists grids, writes nothing
+        }
+        else
+        {
+            LoadGridsForCurrent();
+        }
+    }
+
+    private void LoadGridsForCurrent()
+    {
+        if (_currentSave == null && _saves.Count > 0)
+            _currentSave = _saves[0];
+        if (_currentSave != null)
+            RefreshGrids();
+    }
+
+    // ---------------------------------------------------------------- UI construction
+
+    private void BuildUi()
+    {
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));        // top: save picker + info
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));   // middle: controls + grid list
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 210f));  // bottom: action bar + log
+        Controls.Add(root);
+
+        root.Controls.Add(BuildTopPanel(), 0, 0);
+        root.Controls.Add(BuildMiddlePanel(), 0, 1);
+        root.Controls.Add(BuildBottomPanel(), 0, 2);
+    }
+
+    private Control BuildTopPanel()
+    {
+        var p = new Panel { Height = 128, Dock = DockStyle.Top, Padding = new Padding(8, 6, 8, 4) };
+
+        var lblSave = new Label { Text = "Save:", AutoSize = true, Location = new Point(8, 12) };
+
+        _cboSaves = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Location = new Point(52, 8),
+            Width = 430,
+        };
+        _cboSaves.SelectedIndexChanged += CboSaves_SelectedIndexChanged;
+
+        _btnRefreshSaves = new Button { Text = "Refresh list", Location = new Point(492, 7), AutoSize = true };
+        _btnRefreshSaves.Click += (_, _) => { RefreshSaves(); LoadGridsForCurrent(); };
+
+        _btnBrowse = new Button { Text = "Browse...", Location = new Point(588, 7), AutoSize = true };
+        _btnBrowse.Click += BtnBrowse_Click;
+
+        _lblSavePath = new Label
+        {
+            AutoSize = false,
+            Location = new Point(8, 40),
+            Width = 1180,
+            Height = 18,
+            AutoEllipsis = true,
+            Text = "No save selected.",
+        };
+
+        _lblPlayerInfo = new Label
+        {
+            AutoSize = false,
+            Location = new Point(8, 62),
+            Width = 1180,
+            Height = 18,
+            AutoEllipsis = true,
+            Text = "Player identity: (load a save)",
+        };
+
+        _lblDebugFlag = new Label
+        {
+            AutoSize = false,
+            Location = new Point(8, 84),
+            Width = 1180,
+            Height = 18,
+            AutoEllipsis = true,
+            Text = "Debug-menu flag: (load a save)",
+        };
+
+        _lblGuard = new Label
+        {
+            AutoSize = false,
+            Location = new Point(8, 106),
+            Width = 1180,
+            Height = 18,
+            AutoEllipsis = true,
+            ForeColor = Color.DarkSlateBlue,
+            Text = "Guard: player-owned grids only. Debris exception applies to DELETE only.",
+        };
+
+        p.Controls.Add(lblSave);
+        p.Controls.Add(_cboSaves);
+        p.Controls.Add(_btnRefreshSaves);
+        p.Controls.Add(_btnBrowse);
+        p.Controls.Add(_lblSavePath);
+        p.Controls.Add(_lblPlayerInfo);
+        p.Controls.Add(_lblDebugFlag);
+        p.Controls.Add(_lblGuard);
+        return p;
+    }
+
+    private Control BuildMiddlePanel()
+    {
+        var split = new SplitContainer
+        {
+            Dock = DockStyle.Fill,
+            SplitterWidth = 6,
+            FixedPanel = FixedPanel.Panel1,
+        };
+
+        // ---- Left: selection + move + actions
+        var left = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
+
+        var grpSelection = new GroupBox
+        {
+            Text = "Select grids",
+            Location = new Point(8, 8),
+            Size = new Size(300, 190),
+        };
+
+        _rbAll = new RadioButton { Text = "All grids", Location = new Point(12, 24), AutoSize = true, Checked = true };
+        _rbBeyond = new RadioButton { Text = "Beyond distance (km)", Location = new Point(12, 48), AutoSize = true };
+        _rbBelow = new RadioButton { Text = "Below block count", Location = new Point(12, 72), AutoSize = true };
+        _rbName = new RadioButton { Text = "By name fragment(s)", Location = new Point(12, 96), AutoSize = true };
+
+        _txtValue = new TextBox { Location = new Point(196, 46), Width = 92 };
+        _txtNames = new TextBox { Location = new Point(12, 122), Width = 276 };
+        var lblNamesHint = new Label
+        {
+            Text = "Name fragments (comma separated):",
+            Location = new Point(12, 146),
+            AutoSize = true,
+            ForeColor = Color.DimGray,
+        };
+
+        grpSelection.Controls.Add(_rbAll);
+        grpSelection.Controls.Add(_rbBeyond);
+        grpSelection.Controls.Add(_rbBelow);
+        grpSelection.Controls.Add(_rbName);
+        grpSelection.Controls.Add(_txtValue);
+        grpSelection.Controls.Add(_txtNames);
+        grpSelection.Controls.Add(lblNamesHint);
+
+        var grpMove = new GroupBox
+        {
+            Text = "Move target (for Move action)",
+            Location = new Point(8, 206),
+            Size = new Size(300, 150),
+        };
+
+        _rbMoveFixed = new RadioButton { Text = "To fixed coordinates:", Location = new Point(12, 24), AutoSize = true };
+        _rbMoveSpread = new RadioButton { Text = "Spread around player (radius m):", Location = new Point(12, 78), AutoSize = true, Checked = true };
+
+        _txtMoveX = new TextBox { Location = new Point(12, 46), Width = 60 };
+        _txtMoveY = new TextBox { Location = new Point(80, 46), Width = 60 };
+        _txtMoveZ = new TextBox { Location = new Point(148, 46), Width = 60 };
+        _txtMoveRadius = new TextBox { Location = new Point(12, 100), Width = 80 };
+        var lblXyz = new Label { Text = "X / Y / Z", Location = new Point(216, 48), AutoSize = true, ForeColor = Color.DimGray };
+        var lblRadius = new Label { Text = "meters (fan placement)", Location = new Point(100, 102), AutoSize = true, ForeColor = Color.DimGray };
+
+        grpMove.Controls.Add(_rbMoveFixed);
+        grpMove.Controls.Add(_rbMoveSpread);
+        grpMove.Controls.Add(_txtMoveX);
+        grpMove.Controls.Add(_txtMoveY);
+        grpMove.Controls.Add(_txtMoveZ);
+        grpMove.Controls.Add(_txtMoveRadius);
+        grpMove.Controls.Add(lblXyz);
+        grpMove.Controls.Add(lblRadius);
+
+        _chkDebris = new CheckBox
+        {
+            Text = "Include small debris — DELETE only",
+            Location = new Point(10, 366),
+            AutoSize = true,
+        };
+
+        // Debris PCU threshold (configurable 1..99, default 10). Placed inline to
+        // the right of the checkbox; validated in BuildOptions.
+        var lblDebrisPcu = new Label
+        {
+            Text = "PCU <",
+            Location = new Point(262, 368),
+            AutoSize = true,
+            ForeColor = Color.DimGray,
+        };
+        _txtDebrisPcu = new TextBox { Location = new Point(300, 364), Width = 44, Text = "10" };
+        var lblDebrisPcuHint = new Label
+        {
+            Text = "(1–99, default 10)",
+            Location = new Point(348, 368),
+            AutoSize = true,
+            ForeColor = Color.DimGray,
+        };
+
+        _chkDryRun = new CheckBox
+        {
+            Text = "Dry run (preview only, writes nothing)",
+            Location = new Point(10, 392),
+            AutoSize = true,
+            ForeColor = Color.DarkGreen,
+        };
+
+        _btnRefreshGrids = new Button { Text = "Refresh grid list", Location = new Point(10, 424), Size = new Size(140, 30) };
+        _btnRefreshGrids.Click += (_, _) => RefreshGrids();
+
+        _btnDelete = new Button { Text = "Delete grids", Location = new Point(158, 424), Size = new Size(150, 30) };
+        _btnDelete.Click += (_, _) => RequestAction("delete");
+
+        _btnMove = new Button { Text = "Move grids", Location = new Point(10, 460), Size = new Size(140, 30) };
+        _btnMove.Click += (_, _) => RequestAction("move");
+
+        _btnPowerOff = new Button { Text = "Power off", Location = new Point(158, 460), Size = new Size(150, 30) };
+        _btnPowerOff.Click += (_, _) => RequestAction("power-off");
+
+        _btnDetectorsOff = new Button { Text = "Detectors off", Location = new Point(10, 496), Size = new Size(140, 30) };
+        _btnDetectorsOff.Click += (_, _) => RequestAction("detectors-off");
+
+        _btnClearDebug = new Button { Text = "Clear debug flag", Location = new Point(158, 496), Size = new Size(150, 30) };
+        _btnClearDebug.Click += (_, _) => RequestAction("clear-debug-flag");
+
+        _busyButtons.Add(_btnRefreshGrids);
+        _busyButtons.Add(_btnDelete);
+        _busyButtons.Add(_btnMove);
+        _busyButtons.Add(_btnPowerOff);
+        _busyButtons.Add(_btnDetectorsOff);
+        _busyButtons.Add(_btnClearDebug);
+        _busyButtons.Add(_btnRefreshSaves);
+        _busyButtons.Add(_btnBrowse);
+
+        left.Controls.Add(grpSelection);
+        left.Controls.Add(grpMove);
+        left.Controls.Add(_chkDebris);
+        left.Controls.Add(lblDebrisPcu);
+        left.Controls.Add(_txtDebrisPcu);
+        left.Controls.Add(lblDebrisPcuHint);
+        left.Controls.Add(_chkDryRun);
+        left.Controls.Add(_btnRefreshGrids);
+        left.Controls.Add(_btnDelete);
+        left.Controls.Add(_btnMove);
+        left.Controls.Add(_btnPowerOff);
+        left.Controls.Add(_btnDetectorsOff);
+        left.Controls.Add(_btnClearDebug);
+        // Safety net: if the control column is taller than the pane (small window),
+        // a scrollbar appears so no action button is ever unreachable.
+        left.AutoScroll = true;
+
+        // ---- Right: grid list
+        var right = new Panel { Dock = DockStyle.Fill, Padding = new Padding(4) };
+
+        _lvGrids = new ListView
+        {
+            Dock = DockStyle.Fill,
+            View = View.Details,
+            FullRowSelect = true,
+            GridLines = true,
+            MultiSelect = false,
+            HideSelection = false,
+        };
+        _lvGrids.Columns.Add("#", 46);
+        _lvGrids.Columns.Add("Name", 240);
+        _lvGrids.Columns.Add("Owner", 90);
+        _lvGrids.Columns.Add("Player", 60);
+        _lvGrids.Columns.Add("Blocks", 70);
+        _lvGrids.Columns.Add("PCU", 70);
+        _lvGrids.Columns.Add("Powered", 70);
+        _lvGrids.Columns.Add("Detector", 70);
+        _lvGrids.Columns.Add("Position (x, y, z)", 220);
+
+        right.Controls.Add(_lvGrids);
+
+        split.Panel1.Controls.Add(left);
+        split.Panel2.Controls.Add(right);
+        return split;
+    }
+
+    private Control BuildBottomPanel()
+    {
+        var p = new Panel { Dock = DockStyle.Fill };
+
+        _txtLog = new RichTextBox
+        {
+            Dock = DockStyle.Fill,
+            ReadOnly = true,
+            BackColor = Color.White,
+            Font = new Font("Consolas", 9f),
+            WordWrap = false,
+        };
+
+        var statusBar = new Panel { Dock = DockStyle.Bottom, Height = 26 };
+        _lblStatus = new Label
+        {
+            Dock = DockStyle.Fill,
+            Text = "Ready",
+            AutoEllipsis = true,
+            ForeColor = Color.DimGray,
+            Padding = new Padding(6, 4, 0, 0),
+        };
+        statusBar.Controls.Add(_lblStatus);
+
+        p.Controls.Add(_txtLog);
+        p.Controls.Add(statusBar);
+        return p;
+    }
+
+    // ---------------------------------------------------------------- save picker
+
+    private void RefreshSaves()
+    {
+        try
+        {
+            _saves = SaveEngine.ListInstalledSaves();
+        }
+        catch (Exception ex)
+        {
+            CoreEnv.Error("Could not list saves: " + ex.Message);
+            _saves = new List<string>();
+        }
+
+        _loadingCombo = true;
+        _cboSaves.Items.Clear();
+        foreach (var s in _saves)
+            _cboSaves.Items.Add(Path.GetFileName(s));
+        _loadingCombo = false;
+
+        if (_saves.Count == 0)
+        {
+            _currentSave = null;
+            _lblSavePath.Text = "No save selected.";
+            AppendLog($"No installed saves found under {SaveEngine.SaveGamesRoot}. Use Browse... to pick a folder manually.", false);
+            return;
+        }
+
+        AppendLog($"Found {_saves.Count} installed save(s).", false);
+        // Keep the current selection if it is still present, otherwise select the first save.
+        // Grid loading is NOT done here (it may run before the window handle exists);
+        // OnShown / the Refresh-list button drive the initial load via LoadGridsForCurrent().
+        int idx = _currentSave != null
+            ? _saves.FindIndex(s => string.Equals(s, _currentSave, StringComparison.OrdinalIgnoreCase))
+            : -1;
+        if (idx < 0) idx = 0;
+        _loadingCombo = true;
+        _cboSaves.SelectedIndex = idx;
+        _loadingCombo = false;
+        _currentSave = _saves[idx];
+        _lblSavePath.Text = _currentSave;
+    }
+
+    private void CboSaves_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        if (_loadingCombo) return;
+        int idx = _cboSaves.SelectedIndex;
+        if (idx < 0 || idx >= _saves.Count) return;
+        SetCurrentSave(_saves[idx]);
+    }
+
+    private void BtnBrowse_Click(object sender, EventArgs e)
+    {
+        using var dlg = new FolderBrowserDialog
+        {
+            Description = "Pick a save folder (the one containing savegame.vrb)",
+            ShowNewFolderButton = false,
+        };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+        if (!File.Exists(Path.Combine(dlg.SelectedPath, "savegame.vrb")))
+        {
+            AppendLog("That folder does not contain savegame.vrb — not a save folder.", true);
+            return;
+        }
+        SetCurrentSave(dlg.SelectedPath);
+    }
+
+    private void SetCurrentSave(string path)
+    {
+        _currentSave = path;
+        _lblSavePath.Text = path;
+
+        _loadingCombo = true;
+        int idx = _saves.FindIndex(s => string.Equals(s, path, StringComparison.OrdinalIgnoreCase));
+        if (idx >= 0) _cboSaves.SelectedIndex = idx;
+        _loadingCombo = false;
+
+        RefreshGrids();
+    }
+
+    // ---------------------------------------------------------------- grid list
+
+    private void RefreshGrids()
+    {
+        if (string.IsNullOrEmpty(_currentSave)) return;
+        RunBusy("Loading grids...", () =>
+        {
+            var view = SaveEngine.ListGrids(_currentSave);
+            if (IsHandleCreated) BeginInvoke(new Action<GridListView>(ApplyGridView), view);
+            else ApplyGridView(view);
+        });
+    }
+
+    private void ApplyGridView(GridListView view)
+    {
+        _lvGrids.Items.Clear();
+
+        if (!view.Ok)
+        {
+            _lblPlayerInfo.Text = "Could not load this save.";
+            _lblDebugFlag.Text = "Debug-menu flag: unknown";
+            CoreEnv.Error("Failed to load grids: " + view.Error);
+            return;
+        }
+
+        string pp = view.PlayerPos.HasValue
+            ? $"{view.PlayerPos.Value.X:F0}, {view.PlayerPos.Value.Y:F0}, {view.PlayerPos.Value.Z:F0}"
+            : "?";
+        _lblPlayerInfo.Text =
+            $"Player owner: {view.PlayerOwner ?? "?"}  [{view.How}]   Player position: {pp}   Grids: {view.Rows.Count}";
+        UpdateDebugFlagLabel();
+
+        foreach (var r in view.Rows)
+        {
+            var item = new ListViewItem(r.Index.ToString());
+            item.SubItems.Add(r.Name ?? "?");
+            item.SubItems.Add(r.Owner ?? "?");
+            item.SubItems.Add(r.IsPlayer ? "PLAYER" : "");
+            item.SubItems.Add(r.Blocks.ToString());
+            item.SubItems.Add(r.Pcu.ToString());
+            item.SubItems.Add(r.Powered.HasValue ? (r.Powered.Value ? "on" : "off") : "?");
+            item.SubItems.Add(r.HasOreDetector ? "yes" : "");
+            item.SubItems.Add(r.Position.HasValue
+                ? $"{r.Position.Value.X:F0}, {r.Position.Value.Y:F0}, {r.Position.Value.Z:F0}"
+                : "");
+            item.Tag = r;
+            _lvGrids.Items.Add(item);
+        }
+    }
+
+    private void UpdateDebugFlagLabel()
+    {
+        if (string.IsNullOrEmpty(_currentSave)) return;
+        bool? flag = SaveEngine.ReadDebugFlag(_currentSave);
+        _lblDebugFlag.Text = flag switch
+        {
+            null => "Debug-menu flag: absent (no .container-info)",
+            true => "Debug-menu flag: SET — use 'Clear debug flag' to remove it",
+            false => "Debug-menu flag: clear",
+        };
+    }
+
+    // ---------------------------------------------------------------- actions
+
+    private void RequestAction(string action)
+    {
+        if (_busy) return;
+        if (string.IsNullOrEmpty(_currentSave))
+        {
+            AppendLog("Select a save first.", true);
+            return;
+        }
+
+        var opts = BuildOptions(action);
+        if (opts == null) return;
+
+        if (action == "clear-debug-flag")
+        {
+            RequestClearDebugFlag(opts);
+            return;
+        }
+
+        if (opts.DryRun)
+        {
+            RunBusy($"Running {action} (dry run)", () => InvokeCmd(action, opts));
+            return;
+        }
+
+        // Real write: dry-run preview first, then confirmation, then the real run.
+        _busy = true;
+        SetBusy(true);
+        SetStatus($"Previewing {action}...");
+        Task.Run(() =>
+        {
+            (int code, string text) res;
+            try
+            {
+                var dry = CloneOptions(opts);
+                dry.DryRun = true;
+                res = CaptureOutput(() => InvokeCmd(action, dry));
+            }
+            catch (Exception ex)
+            {
+                res = (2, "preview failed: " + ex.Message);
+            }
+
+            BeginInvoke(new Action(() =>
+            {
+                _busy = false;
+                SetBusy(false);
+
+                if (res.code != 0)
+                {
+                    // Selection refused / nothing to act on — no point confirming a write.
+                    SetStatus("Ready");
+                    AppendLog(res.text.TrimEnd(), res.code == 2);
+                    return;
+                }
+
+                if (ConfirmWrite(action, res.text))
+                    RunBusy($"Running {action}", () =>
+                    {
+                        int code = InvokeCmd(action, opts);
+                        if (code == 0)
+                        {
+                            var view = SaveEngine.ListGrids(_currentSave);
+                            if (IsHandleCreated) BeginInvoke(new Action<GridListView>(ApplyGridView), view);
+                        }
+                    });
+                else
+                {
+                    SetStatus("Ready");
+                    AppendLog($"Cancelled '{action}'; nothing was written.", false);
+                }
+            }));
+        });
+    }
+
+    private void RequestClearDebugFlag(Options opts)
+    {
+        bool? flag = SaveEngine.ReadDebugFlag(_currentSave);
+        if (flag != true)
+        {
+            AppendLog(flag == false
+                ? "Debug-menu flag is already false; nothing to do."
+                : "No .container-info found; nothing to clear.", false);
+            return;
+        }
+
+        if (opts.DryRun)
+        {
+            RunBusy("clear-debug-flag (dry run)", () => SaveEngine.ClearDebugFlag(_currentSave, true));
+            return;
+        }
+
+        string bak = Path.Combine(_currentSave, ".backups");
+        var r = MessageBox.Show(this,
+            $"The debug-menu flag is currently SET in .container-info.\n\n" +
+            $"Clearing it writes a new .container-info; a backup of the current one is saved to:\n{bak}\n\nProceed?",
+            "Confirm clear debug flag",
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+        if (r != DialogResult.Yes)
+        {
+            AppendLog("Cancelled clear-debug-flag; nothing was written.", false);
+            return;
+        }
+
+        RunBusy("clear-debug-flag", () =>
+        {
+            SaveEngine.ClearDebugFlag(_currentSave, false);
+            if (IsHandleCreated) BeginInvoke(new Action(UpdateDebugFlagLabel));
+        });
+    }
+
+    private int InvokeCmd(string action, Options o)
+    {
+        switch (action)
+        {
+            case "delete": return SaveEngine.CmdDelete(_currentSave, o);
+            case "move": return SaveEngine.CmdMove(_currentSave, o);
+            case "power-off": return SaveEngine.CmdPowerOff(_currentSave, o);
+            case "detectors-off": return SaveEngine.CmdDetectorsOff(_currentSave, o);
+            default: return 1;
+        }
+    }
+
+    // ---------------------------------------------------------------- options building
+
+    private Options BuildOptions(string action)
+    {
+        var o = new Options { DryRun = _chkDryRun.Checked };
+
+        if (action == "clear-debug-flag") return o;
+
+        o.Debris = _chkDebris.Checked;
+
+        if (o.Debris)
+        {
+            // Debris PCU threshold must be an integer in 1..(DebrisPcuCap-1).
+            if (!TryInt(_txtDebrisPcu, out int debrisPcu) || !PcuTable.IsValidDebrisPcu(debrisPcu))
+            {
+                CoreEnv.Error($"Debris: PCU threshold must be a whole number from 1 to {PcuTable.DebrisPcuCap - 1} (got '{_txtDebrisPcu.Text.Trim()}').");
+                return null;
+            }
+            o.DebrisPcu = debrisPcu;
+        }
+
+        if (action == "move")
+        {
+            if (_rbMoveFixed.Checked)
+            {
+                if (!TryDouble(_txtMoveX, out double x) || !TryDouble(_txtMoveY, out double y) || !TryDouble(_txtMoveZ, out double z))
+                {
+                    CoreEnv.Error("Move (fixed): enter valid numeric X, Y and Z coordinates.");
+                    return null;
+                }
+                o.To = new WorldPos(x, y, z);
+            }
+            else if (_rbMoveSpread.Checked)
+            {
+                if (!TryDouble(_txtMoveRadius, out double radius) || radius <= 0)
+                {
+                    CoreEnv.Error("Move (spread): enter a positive radius in meters.");
+                    return null;
+                }
+                o.NearPlayerM = radius;
+            }
+            else
+            {
+                CoreEnv.Error("Move: choose a target mode (fixed coordinates or spread around player).");
+                return null;
+            }
+        }
+
+        if (_rbAll.Checked)
+        {
+            o.All = true;
+        }
+        else if (_rbBeyond.Checked)
+        {
+            if (!TryDouble(_txtValue, out double km) || km <= 0)
+            {
+                CoreEnv.Error("Beyond: enter a positive distance in kilometers.");
+                return null;
+            }
+            o.BeyondKm = km;
+        }
+        else if (_rbBelow.Checked)
+        {
+            if (!TryInt(_txtValue, out int blocks) || blocks <= 0)
+            {
+                CoreEnv.Error("Below: enter a positive block-count threshold.");
+                return null;
+            }
+            o.BelowBlocks = blocks;
+        }
+        else if (_rbName.Checked)
+        {
+            var names = _txtNames.Text.Split(',', ';', '\n')
+                .Select(t => t.Trim())
+                .Where(t => t.Length > 0)
+                .ToList();
+            if (names.Count == 0)
+            {
+                CoreEnv.Error("By name: enter at least one name fragment.");
+                return null;
+            }
+            o.Names = names;
+        }
+        else
+        {
+            CoreEnv.Error("Choose a selection mode (All / Beyond / Below / By name).");
+            return null;
+        }
+
+        return o;
+    }
+
+    private static Options CloneOptions(Options o) => new Options
+    {
+        Names = o.Names,
+        Ids = o.Ids,
+        BeyondKm = o.BeyondKm,
+        BelowBlocks = o.BelowBlocks,
+        BelowPcuAlias = o.BelowPcuAlias,
+        NearPlayerM = o.NearPlayerM,
+        To = o.To,
+        All = o.All,
+        DryRun = o.DryRun,
+        Debris = o.Debris,
+        GameDir = o.GameDir,
+    };
+
+    private static bool TryDouble(TextBox tb, out double v) =>
+        double.TryParse(tb.Text.Trim(), System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out v);
+
+    private static bool TryInt(TextBox tb, out int v) => int.TryParse(tb.Text.Trim(), out v);
+
+    // ---------------------------------------------------------------- confirmation / capture
+
+    private bool ConfirmWrite(string action, string preview)
+    {
+        string summary = Summarize(preview);
+        string bak = Path.Combine(_currentSave, ".backups");
+        string text =
+            $"About to run '{action}' on:\n{_currentSave}\n\n" +
+            $"{summary}\n\n" +
+            $"A timestamped backup of the save is written to:\n{bak}\n\n" +
+            $"Ownership guard: non-player grids are never modified.\n\n" +
+            $"Proceed?";
+        var r = MessageBox.Show(this, text, $"Confirm {action}",
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+        return r == DialogResult.Yes;
+    }
+
+    private static string Summarize(string preview)
+    {
+        var keys = new[]
+        {
+            "selected grids:", "entities to remove:", "summary:", "small debris",
+            "non-player grids skipped", "REFUSED", "REFUSING", "no grids matched",
+            "nothing left to act on", "[dry-run]", "move requires",
+        };
+        var lines = preview.Split('\n')
+            .Where(l => keys.Any(k => l.Contains(k, StringComparison.OrdinalIgnoreCase)))
+            .Select(l => l.TrimEnd())
+            .ToList();
+        if (lines.Count > 25)
+            lines = lines.GetRange(0, 25).Concat(new[] { $"... ({lines.Count - 25} more lines)" }).ToList();
+        return lines.Count > 0 ? string.Join("\n", lines) : "(no summary lines)";
+    }
+
+    private static (int code, string text) CaptureOutput(Func<int> work)
+    {
+        var sb = new StringBuilder();
+        var info = CoreEnv.Info;
+        var err = CoreEnv.Error;
+        CoreEnv.Info = s => { lock (sb) sb.AppendLine(s); };
+        CoreEnv.Error = s => { lock (sb) sb.AppendLine("[ERROR] " + s); };
+        int code;
+        try
+        {
+            code = work();
+        }
+        finally
+        {
+            CoreEnv.Info = info;
+            CoreEnv.Error = err;
+        }
+        return (code, sb.ToString());
+    }
+
+    // ---------------------------------------------------------------- busy / status / log
+
+    private void RunBusy(string label, Action work)
+    {
+        if (_busy) return;
+        _busy = true;
+        SetBusy(true);
+        SetStatus(label);
+        Task.Run(() =>
+        {
+            try
+            {
+                work();
+            }
+            catch (Exception ex)
+            {
+                CoreEnv.Error("UNEXPECTED ERROR: " + ex.Message);
+            }
+            finally
+            {
+                if (IsHandleCreated)
+                    BeginInvoke(new Action(() =>
+                    {
+                        _busy = false;
+                        SetBusy(false);
+                        SetStatus("Ready");
+                    }));
+                else
+                    _busy = false;
+            }
+        });
+    }
+
+    private void SetBusy(bool busy)
+    {
+        foreach (var b in _busyButtons)
+            b.Enabled = !busy;
+    }
+
+    private void SetStatus(string s)
+    {
+        if (_lblStatus.IsHandleCreated && _lblStatus.InvokeRequired)
+            _lblStatus.BeginInvoke(new Action<string>(SetStatus), s);
+        else
+            _lblStatus.Text = s;
+    }
+
+    private void AppendLog(string msg, bool isError)
+    {
+        if (!_txtLog.IsHandleCreated)
+        {
+            // Window handle does not exist yet (e.g. during construction):
+            // buffer the line and flush it in OnShown.
+            _pendingLogs.Add((msg, isError));
+            return;
+        }
+        if (_txtLog.InvokeRequired)
+        {
+            _txtLog.BeginInvoke(new Action<string, bool>(AppendLog), msg, isError);
+            return;
+        }
+        WriteLogLine(msg, isError);
+    }
+
+    private void WriteLogLine(string msg, bool isError)
+    {
+        _txtLog.SelectionStart = _txtLog.TextLength;
+        _txtLog.SelectionLength = 0;
+        _txtLog.SelectionColor = isError ? Color.Firebrick : Color.Black;
+        _txtLog.AppendText(msg + Environment.NewLine);
+        _txtLog.ScrollToCaret();
+    }
+}
