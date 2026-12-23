@@ -42,10 +42,10 @@ internal static class Program
         }
 
         // ---- legacy diagnostic shape: <mode> <target> ----
-        if (args[0] is "inspect" or "types" or "identify" or "read" or "write" or "investigate" or "ownership" or "audit")
+        if (args[0] is "inspect" or "types" or "identify" or "read" or "write" or "investigate" or "ownership" or "audit" or "dumpchunk" or "chunkdiff")
         {
             if (args.Length < 2) { Console.Error.WriteLine("Missing target path."); return 1; }
-            WarnDebugFlagOnce(args[1]);
+            if (args[0] is not "dumpchunk" and not "chunkdiff") WarnDebugFlagOnce(args[1]);
             try
             {
                 switch (args[0])
@@ -70,6 +70,14 @@ internal static class Program
                         break;
                     case "ownership":
                         OwnershipDump(args[1]);
+                        break;
+                    case "dumpchunk":
+                        if (args.Length < 3) { Console.Error.WriteLine("dumpchunk needs <file.vrb> <output.bin>."); return 1; }
+                        DumpChunk(args[1], args[2]);
+                        break;
+                    case "chunkdiff":
+                        if (args.Length < 3) { Console.Error.WriteLine("chunkdiff needs <fileA.vrb> <fileB.vrb>."); return 1; }
+                        ChunkDiff(args[1], args[2]);
                         break;
                 }
                 return 0;
@@ -187,6 +195,7 @@ internal static class Program
                 case "--to":
                     if (!TryParseTriple(val, out WorldPos tp)) { err = $"--to expects 'x,y,z', got '{val}'"; return false; }
                     o.To = tp; break;
+                case "--player": o.Player = true; break;
                 case "--all": o.All = true; break;
                 case "--dry-run": o.DryRun = true; break;
                 case "--debris": o.Debris = true; break;
@@ -663,6 +672,125 @@ internal static class Program
     }
 
 
+    // ========================================================================
+    // Main-chunk hex comparison helpers (read-only)
+    // ========================================================================
+
+    /// <summary>Dump a save's main chunk (Brotli-decompressed) to a file.</summary>
+    private static void DumpChunk(string path, string outPath)
+    {
+        byte[] raw = MainChunkBytes(path);
+        File.WriteAllBytes(outPath, raw);
+        Console.WriteLine($"wrote {raw.Length} decompressed bytes -> {outPath}");
+    }
+
+    private static byte[] MainChunkBytes(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        string magic = Encoding.ASCII.GetString(bytes, 0, 4);
+        Console.WriteLine($"{Path.GetFileName(path)}: magic='{magic}' size={bytes.Length}");
+        var main = ReadEntry(bytes, 132, "MainChunk");
+        if (main.Compression == 2) return Brotli(bytes, (int)main.Offset, (int)main.RawSize);
+        if (main.Compression == 0)
+        {
+            var raw = new byte[main.RawSize];
+            Array.Copy(bytes, main.Offset, raw, 0, (int)main.RawSize);
+            return raw;
+        }
+        throw new InvalidDataException($"main chunk compression={main.Compression} (expected 2=Brotli or 0=none)");
+    }
+
+    /// <summary>
+    /// Hex-level comparison of two saves' decompressed main chunks: common prefix/suffix,
+    /// then a bounded walk reporting difference runs with hex+ASCII context. Read-only.
+    /// </summary>
+    private static void ChunkDiff(string pathA, string pathB)
+    {
+        byte[] a = MainChunkBytes(pathA);
+        byte[] b = MainChunkBytes(pathB);
+        Console.WriteLine($"A: {pathA}");
+        Console.WriteLine($"B: {pathB}");
+        Console.WriteLine($"A raw size: {a.Length}   B raw size: {b.Length}   delta: {a.Length - b.Length}");
+
+        int n = Math.Min(a.Length, b.Length);
+        long p = 0;
+        while (p < n && a[p] == b[p]) p++;
+        long s = 0;
+        while (s < n - p && a[a.Length - 1 - s] == b[b.Length - 1 - s]) s++;
+        Console.WriteLine($"common prefix: {p} bytes | common suffix: {s} bytes");
+        long aMidStart = p, aMidEnd = a.Length - s;
+        long bMidStart = p, bMidEnd = b.Length - s;
+        Console.WriteLine($"A middle: [{aMidStart}..{aMidEnd}) = {aMidEnd - aMidStart} bytes");
+        Console.WriteLine($"B middle: [{bMidStart}..{bMidEnd}) = {bMidEnd - bMidStart} bytes");
+
+        long overlap = Math.Min(aMidEnd - aMidStart, bMidEnd - bMidStart);
+        if (overlap <= 0)
+        {
+            Console.WriteLine("no overlapping middle region; showing heads of both:");
+            ShowHex(a, 0, 128, "A head");
+            ShowHex(b, 0, 128, "B head");
+            return;
+        }
+
+        long diffs = 0, runs = 0;
+        long runStart = -1, runEnd = -1, gap = 0;
+        const long maxRuns = 12;
+        for (long i = 0; i < overlap; i++)
+        {
+            bool eq = a[aMidStart + i] == b[bMidStart + i];
+            if (!eq)
+            {
+                diffs++;
+                if (runStart < 0) runStart = i;
+                runEnd = i;
+                gap = 0;
+            }
+            else if (runStart >= 0)
+            {
+                gap++;
+                if (gap > 32)
+                {
+                    if (runs < maxRuns) PrintRun(a, b, aMidStart, bMidStart, runStart, runEnd);
+                    runs++;
+                    runStart = -1;
+                }
+            }
+        }
+        if (runStart >= 0)
+        {
+            if (runs < maxRuns) PrintRun(a, b, aMidStart, bMidStart, runStart, runEnd);
+            runs++;
+        }
+        Console.WriteLine($"aligned-diff bytes within {overlap}-byte overlap: {diffs}; difference runs: {runs}{(runs > maxRuns ? $" (showing first {maxRuns})" : "")}");
+        if (aMidEnd - aMidStart > overlap) Console.WriteLine($"A middle has {aMidEnd - aMidStart - overlap} extra trailing bytes");
+        if (bMidEnd - bMidStart > overlap) Console.WriteLine($"B middle has {bMidEnd - bMidStart - overlap} extra trailing bytes");
+    }
+
+    private static void PrintRun(byte[] a, byte[] b, long aBase, long bBase, long runStart, long runEnd)
+    {
+        long aOff = aBase + runStart, bOff = bBase + runStart;
+        Console.WriteLine($"run @ A[0x{aOff:X}] ({runEnd - runStart + 1} bytes) / B[0x{bOff:X}]:");
+        ShowHex(a, Math.Max(0, aOff - 16), 64, "  A");
+        ShowHex(b, Math.Max(0, bOff - 16), 64, "  B");
+    }
+
+    private static void ShowHex(byte[] data, long offset, int count, string label)
+    {
+        long end = Math.Min(data.Length, offset + count);
+        for (long i = offset; i < end; i += 16)
+        {
+            long lineEnd = Math.Min(end, i + 16);
+            var hex = new StringBuilder();
+            var ascii = new StringBuilder();
+            for (long j = i; j < lineEnd; j++)
+            {
+                hex.Append(data[j].ToString("X2")).Append(' ');
+                ascii.Append(data[j] >= 0x20 && data[j] < 0x7F ? (char)data[j] : '.');
+            }
+            Console.WriteLine($"{label} {i,10:X8}  {hex,-49}{ascii}");
+        }
+    }
+
     private static void PrintHelp()
     {
         Console.WriteLine("""
@@ -682,7 +810,7 @@ EDIT COMMANDS (modify only the target file; a backup is taken first)
   grids                      List grids (diagnostic): name | owner | player | position | blocks | PCU | power | ore-det | drills | distance.
   blocks                     Per-block breakdown of one grid: --grid <index|name> [--fields]. Read-only.
   delete                     Delete selected grids and their child entities.
-  move                       Move selected grids (rotation preserved).
+  move                       Move selected grids (rotation preserved), or the player with --player.
   power-off                  Turn off selected grids (IsTurnedOn=false).
   detectors-off              Disable ore detectors on selected grids (sets the detector's
                              Broadcast/Enabled flag to false; block power is not changed).
@@ -704,6 +832,9 @@ DEBRIS EXCEPTION (delete-only)
 MOVE OPTIONS
   --near-player <m>          Place grids in a spiral around the player within <m> meters.
   --to <x,y,z>               Move grids to this exact world position (meters).
+  --player                   With 'move': move the player character entity itself
+                            (CompositeCharacterServer) instead of grids. Requires --to.
+                            Every grid is verified unchanged before the file is replaced.
 
 OTHER OPTIONS
   --dry-run                  Print what would change; write nothing.
@@ -721,6 +852,8 @@ DIAGNOSTIC MODES (legacy shape)
   grids <dir>                Grid table (name | owner | position | blocks | power | ore-det | drills | dist).
   investigate <dir>          Structural facts used by delete (roots/children/parallelism).
   write <dir>                Round-trip demo: flips one grid's power, writes savegame_edited.vrb.
+  dumpchunk <f.vrb> <out>    Write the main chunk's decompressed bytes to <out> (for hex editors).
+  chunkdiff <a.vrb> <b.vrb>  Hex-level compare of two saves' decompressed main chunks (read-only).
 
 NOTES
   * PCU: per-grid PCU is derived at runtime from block definitions. This tool uses a REAL

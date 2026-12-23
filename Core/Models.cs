@@ -28,6 +28,9 @@ public sealed class Options
     public bool BelowPcuAlias;
     public double? NearPlayerM;
     public WorldPos? To;
+    /// <summary>'move --player': move the player character entity itself (CompositeCharacterServer)
+    /// instead of grids. Requires --to. See SaveEngine.CmdMovePlayer.</summary>
+    public bool Player;
     public bool All;
     public bool DryRun;
     public bool Debris;

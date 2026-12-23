@@ -418,6 +418,8 @@ public static class SaveEngine
 
     public static int CmdMove(string saveDir, Options o)
     {
+        if (o.Player) return CmdMovePlayer(saveDir, o);
+
         if (!o.To.HasValue && !o.NearPlayerM.HasValue)
         { CoreEnv.Error("move requires --to <x,y,z> or --near-player <meters>"); return 1; }
 
@@ -477,6 +479,81 @@ public static class SaveEngine
         if (o.DryRun) { CoreEnv.Info("[dry-run] no files written."); return 0; }
         return WriteAndReport(bundle, saveDir, $"move ({moved} grids)",
             reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot), o.MasterFile);
+    }
+
+    /// <summary>
+    /// 'move --player': move the player character entity itself (CompositeCharacterServer),
+    /// not grids. Only the player's world-position component is written. Every grid is
+    /// snapshotted (key, position, block count, PCU) before the write and the snapshot is
+    /// re-checked after re-read, so this command can never move, add or remove a grid.
+    /// </summary>
+    public static int CmdMovePlayer(string saveDir, Options o)
+    {
+        if (!o.To.HasValue)
+        { CoreEnv.Error("move --player requires --to <x,y,z> (the target player position)."); return 1; }
+
+        var bundle = DeserializeBundle(saveDir, o.MasterFile);
+        var playerEob = FindCompositeCharacter(bundle);
+        if (playerEob == null)
+        { CoreEnv.Error("move --player: no CompositeCharacterServer entity found in the save."); return 1; }
+
+        CoreEnv.Info($"player before: {FmtPos(PositionOf(ComponentsOf(playerEob)))}");
+        if (o.DryRun)
+        {
+            CoreEnv.Info($"[dry-run] would move player -> {o.To.Value.X:F1}, {o.To.Value.Y:F1}, {o.To.Value.Z:F1}");
+            CoreEnv.Info("[dry-run] no files written.");
+            return 0;
+        }
+        if (!TrySetPosition(ComponentsOf(playerEob), o.To.Value.X, o.To.Value.Y, o.To.Value.Z))
+        { CoreEnv.Error("move --player: the player entity has no world-transform component; nothing written."); return 1; }
+
+        // Snapshot every grid so the write can be proven not to touch any grid.
+        var snapshot = new Dictionary<string, string>();
+        foreach (var g in EnumerateGrids(bundle))
+            snapshot[GridKey(g)] = $"{FmtPos(g.Position)}|{g.Blocks}|{g.Pcu}";
+        var target = o.To.Value;
+
+        return WriteAndReport(bundle, saveDir, "move-player (player entity)", reRead =>
+        {
+            var now = new Dictionary<string, string>();
+            foreach (var g in EnumerateGrids(reRead))
+                now[GridKey(g)] = $"{FmtPos(g.Position)}|{g.Blocks}|{g.Pcu}";
+            if (now.Count != snapshot.Count)
+            {
+                CoreEnv.Error($"grid verification failed: grid count {snapshot.Count} -> {now.Count}.");
+                return false;
+            }
+            bool gridsOk = true;
+            foreach (var (key, value) in snapshot)
+            {
+                if (!now.TryGetValue(key, out string nowValue) || nowValue != value)
+                {
+                    CoreEnv.Error($"grid verification failed: '{key}' changed or missing (was '{value}', now '{nowValue ?? "?"}').");
+                    gridsOk = false;
+                }
+            }
+            var playerAfter = FindCompositeCharacter(reRead);
+            var after = playerAfter == null ? null : PositionOf(ComponentsOf(playerAfter));
+            if (after == null
+                || Math.Abs(after.Value.X - target.X) > 0.05
+                || Math.Abs(after.Value.Y - target.Y) > 0.05
+                || Math.Abs(after.Value.Z - target.Z) > 0.05)
+            {
+                CoreEnv.Error($"player verification failed: position after re-read is {FmtPos(after)}, expected {target.X:F1}, {target.Y:F1}, {target.Z:F1}.");
+                return false;
+            }
+            if (!gridsOk) return false;
+            CoreEnv.Info($"player after: {FmtPos(after)}; grids verified unchanged ({now.Count}).");
+            return true;
+        }, o.MasterFile, verifyFailMsg: "player-move guard: grids would change; original left untouched.");
+    }
+
+    private static EntityObjectBuilder FindCompositeCharacter(EntityBundle bundle)
+    {
+        foreach (var eob in bundle.Builders)
+            if (eob?.DebugName != null && eob.DebugName.Contains("CompositeCharacterServer"))
+                return eob;
+        return null;
     }
 
     public static int CmdDelete(string saveDir, Options o)
@@ -597,7 +674,7 @@ public static class SaveEngine
     // Write pipeline (temp -> verify -> backup -> replace)
     // ========================================================================
 
-    public static int WriteAndReport(EntityBundle bundle, string saveDir, string what, Func<EntityBundle, bool> extraVerify = null, string masterFile = null)
+    public static int WriteAndReport(EntityBundle bundle, string saveDir, string what, Func<EntityBundle, bool> extraVerify = null, string masterFile = null, string verifyFailMsg = null)
     {
         string vrb = MasterPath(saveDir, masterFile);
         string tmp = vrb + ".new";
@@ -613,7 +690,7 @@ public static class SaveEngine
             }
             if (extraVerify != null && !extraVerify(reRead))
             {
-                CoreEnv.Error("ownership guard: a non-player grid would be modified; original left untouched.");
+                CoreEnv.Error(verifyFailMsg ?? "ownership guard: a non-player grid would be modified; original left untouched.");
                 TryDelete(tmp);
                 return 2;
             }
