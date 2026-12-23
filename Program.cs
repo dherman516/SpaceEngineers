@@ -350,13 +350,13 @@ internal static class Program
             : "player identity: NOT FOUND (mutating operations will be refused)");
         Console.WriteLine($"grids: {grids.Count}");
         Console.WriteLine();
-        Console.WriteLine($"{"NAME",-42} {"OWNER",-12} {"PLAYER",-7} {"POSITION (m)",-30} {"BLOCKS",-8} {"PCU",-8} {"POWER",-7} {"ORE-DET",-7} {"DRILLS",-7} {"DIST(m)",-8}");
-        Console.WriteLine($"* BLOCKS = block count. PCU = real per-grid PCU ({PcuTable.Route}). DRILLS = drill composites among child blocks. DIST = meters from player.");
+        Console.WriteLine($"{"ID",-6} {"NAME",-42} {"OWNER",-12} {"PLAYER",-7} {"POSITION (m)",-30} {"BLOCKS",-8} {"PCU",-8} {"POWER",-7} {"ORE-DET",-7} {"DRILLS",-7} {"DIST(m)",-8}");
+        Console.WriteLine($"* ID = entity index (what 'blocks --grid' and '--id' accept). BLOCKS = block count. PCU = real per-grid PCU ({PcuTable.Route}). DRILLS = drill composites among child blocks. DIST = meters from player.");
         foreach (var g in grids)
         {
             string isPlayer = IsPlayerOwner(g.Owner, playerOwner) ? "yes" : "no";
             string dist = g.Position.HasValue && player.HasValue ? g.Position.Value.DistanceTo(player.Value).ToString("F0") : "-";
-            Console.WriteLine($"{Trunc(g.Name, 40),-42} {Trunc(g.Owner, 10),-12} {isPlayer,-7} {FmtPos(g.Position),-30} " +
+            Console.WriteLine($"{g.Index,-6} {Trunc(g.Name, 40),-42} {Trunc(g.Owner, 10),-12} {isPlayer,-7} {FmtPos(g.Position),-30} " +
                 $"{g.Blocks,-8} {g.Pcu,-8} {(g.Powered.HasValue ? (g.Powered.Value ? "on" : "off") : "?"),-7} {(g.HasOreDetector ? "yes" : "no"),-7} {g.Drills,-7} {dist,-8}");
         }
     }
@@ -690,7 +690,7 @@ EDIT COMMANDS (modify only the target file; a backup is taken first)
 
 GRID SELECTION (a grid matches if it meets ANY of the given criteria)
   --name <text>              Grid name substring, case-insensitive. Repeatable.
-  --id <id>                  Grid entity id / debug name. Repeatable.
+  --id <id>                  Builder index (ID column of 'grids'), debug name, or substring. Repeatable.
   --beyond <km>              Grids farther than <km> km from the player.
   --below-blocks <n>         Grids with fewer than <n> blocks.
   --below-pcu <n>            Alias of --below-blocks (still block count; see PCU note).

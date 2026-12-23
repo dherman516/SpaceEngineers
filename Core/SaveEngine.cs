@@ -196,7 +196,10 @@ public static class SaveEngine
                 if (g.Name.Contains(n, StringComparison.OrdinalIgnoreCase)) { byName = true; break; }
             if (!byName)
                 foreach (var id in o.Ids)
-                    if (g.Id.Contains(id, StringComparison.OrdinalIgnoreCase)) { byName = true; break; }
+                    // --id accepts the builder index exactly (the ID column of 'grids', what
+                    // 'blocks --grid' accepts) or a DebugName substring. Exact index avoids
+                    // substring collisions like "314" matching index 1314.
+                    if (g.Index.ToString() == id || g.Id.Contains(id, StringComparison.OrdinalIgnoreCase)) { byName = true; break; }
             bool byRange = false;
             if (!byRange && o.BeyondKm.HasValue && g.Position.HasValue && player.HasValue)
                 if (g.Position.Value.DistanceTo(player.Value) > o.BeyondKm.Value * 1000.0) byRange = true;
