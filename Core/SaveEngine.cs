@@ -26,17 +26,29 @@ public static class SaveEngine
         if (Directory.Exists(nameOrPath))
         {
             string full = Path.GetFullPath(nameOrPath);
-            if (!File.Exists(Path.Combine(full, "savegame.vrb")))
-            { err = $"no savegame.vrb found in '{full}'"; return false; }
+            if (!HasAnySaveTarget(full))
+            { err = $"no save found in '{full}' (no savegame.vrb and no autosave slots with content)"; return false; }
             dir = full; return true;
         }
         string saveGames = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "SpaceEngineers2", "AppData", "SaveGames");
         string candidate = Path.Combine(saveGames, nameOrPath);
-        if (Directory.Exists(candidate) && File.Exists(Path.Combine(candidate, "savegame.vrb")))
+        if (Directory.Exists(candidate) && HasAnySaveTarget(candidate))
         { dir = candidate; return true; }
         err = $"save not found: '{nameOrPath}'. Looked for '{Path.Combine(candidate, "savegame.vrb")}'. " +
               "Pass a full folder path or an exact save-folder name.";
+        return false;
+    }
+
+    /// <summary>A save folder holds a current savegame.vrb, or at least one autosave slot
+    /// (.autosaves&lt;id&gt;\savegame.vrb) with content.</summary>
+    public static bool HasAnySaveTarget(string dir)
+    {
+        if (File.Exists(Path.Combine(dir, "savegame.vrb"))) return true;
+        string auto = Path.Combine(dir, ".autosaves");
+        if (!Directory.Exists(auto)) return false;
+        foreach (string slot in Directory.GetDirectories(auto))
+            if (File.Exists(Path.Combine(slot, "savegame.vrb"))) return true;
         return false;
     }
 
@@ -76,12 +88,21 @@ public static class SaveEngine
                 if (c == null) continue;
                 if (c.GetType().Name == "OwnershipObjectBuilder")
                     g.Owner = c.GetType().GetField("Owner")?.GetValue(c)?.ToString() ?? "?";
-                if (c.GetType().Name.Contains("OreDetector")) g.HasOreDetector = true;
             }
             var pf = grid.GetType().GetField("IsTurnedOn");
             if (pf != null) g.Powered = (bool?)pf.GetValue(grid);
             g.Blocks = CountBlockDescendants(eob);
             g.Pcu = SumGridPcu(eob, reached);
+            // Blocks are CHILD entities (HierarchyComponentObjectBuilder.Children), not grid-level
+            // components: ore detectors and drills live on descendant entities. Walk them all with
+            // a per-call dedup set (NOT the shared `reached`, which SumGridPcu already consumed).
+            WalkDescendants(eob, child =>
+            {
+                foreach (var c in ComponentsOf(child))
+                    if (c != null && c.GetType().Name.Contains("OreDetector")) g.HasOreDetector = true;
+                var dg = DefinitionGuidOf(child);
+                if (dg != null && PcUResearch.PcUCosts.IsDrill(dg)) g.Drills++;
+            });
             grids.Add(g);
         }
         return grids;
@@ -280,7 +301,7 @@ public static class SaveEngine
 
     public static int CmdPowerOff(string saveDir, Options o)
     {
-        var bundle = DeserializeBundle(saveDir);
+        var bundle = DeserializeBundle(saveDir, o.MasterFile);
         var grids = EnumerateGrids(bundle);
         var player = FindPlayerPosition(bundle);
         int guard = GuardPrelude(bundle, grids, o, player, out string playerOwner, out var sel, false);
@@ -303,42 +324,93 @@ public static class SaveEngine
         if (changed == 0) { CoreEnv.Info("nothing to write."); return 0; }
         if (o.DryRun) { CoreEnv.Info("[dry-run] no files written."); return 0; }
         return WriteAndReport(bundle, saveDir, $"power-off ({changed} grids)",
-            reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot));
+            reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot), o.MasterFile);
     }
 
     public static int CmdDetectorsOff(string saveDir, Options o)
     {
-        var bundle = DeserializeBundle(saveDir);
+        var bundle = DeserializeBundle(saveDir, o.MasterFile);
         var grids = EnumerateGrids(bundle);
         var player = FindPlayerPosition(bundle);
         int guard = GuardPrelude(bundle, grids, o, player, out string playerOwner, out var sel, false);
         if (guard != 0) return guard;
         var npSnapshot = SnapshotNonPlayer(grids, playerOwner);
 
+        // Ore detectors live on CHILD block entities, not grid-level components: walk descendants.
         int detectors = 0, changed = 0;
         foreach (var g in sel)
         {
-            foreach (var c in ComponentsOf(g.Eob))
+            WalkDescendants(g.Eob, child =>
             {
-                if (c == null || !c.GetType().Name.Contains("OreDetector")) continue;
-                detectors++;
-                var f = c.GetType().GetField("Broadcast");
-                if (f == null) { CoreEnv.Info($"  ! ore detector on '{g.Name}': no Broadcast field, skipped"); continue; }
-                bool cur = (bool)f.GetValue(c);
-                if (!cur) continue;
-                if (o.DryRun) { CoreEnv.Info($"[dry-run] would disable ore detector on grid '{g.Name}' (Broadcast true->false)"); changed++; continue; }
-                f.SetValue(c, false);
-                CoreEnv.Info($"disabled ore detector on grid '{g.Name}' (Broadcast true->false)");
-                changed++;
-            }
+                var comps = ComponentsOf(child);
+                bool hasDetector = false;
+                foreach (var c in comps)
+                    if (c != null && c.GetType().Name.Contains("OreDetector")) { hasDetector = true; break; }
+                if (!hasDetector) return;
+
+                // Power state of the detector block itself (what the Blocks listing reports as ON/OFF).
+                string powerState = "none";
+                foreach (var c in comps)
+                {
+                    if (c == null || !c.GetType().Name.Contains("Powerable")) continue;
+                    var pf = c.GetType().GetField("Enabled");
+                    if (pf?.GetValue(c) is bool b) { powerState = b ? "ON" : "OFF"; break; }
+                }
+
+                foreach (var c in comps)
+                {
+                    if (c == null || !c.GetType().Name.Contains("OreDetector")) continue;
+                    detectors++;
+                    var t = c.GetType();
+                    // Two builder types carry detector state:
+                    //  - OreDetectorComponentObjectBuilder.Enabled (block-side flag)
+                    //  - OreDetectorBlockServerObjectBuilder.Broadcast (server-side broadcast flag)
+                    var f = t.GetField("Enabled") ?? t.GetField("Broadcast");
+                    if (f == null)
+                    {
+                        var sb = new StringBuilder();
+                        foreach (var bf in t.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
+                            sb.Append(sb.Length > 0 ? ", " : "").Append(bf.Name).Append(":").Append(bf.FieldType.Name);
+                        CoreEnv.Info($"  ! ore detector component on '{g.Name}': {t.Name} has no Enabled/Broadcast field, skipped. available fields: {sb}");
+                        continue;
+                    }
+                    var val = f.GetValue(c);
+                    if (val == null || val is not bool)
+                    { CoreEnv.Info($"  ! ore detector on '{g.Name}': {t.Name}.{f.Name} is {val?.GetType().Name ?? "null"}, expected bool - skipped"); continue; }
+                    bool cur = (bool)val;
+                    if (o.DryRun)
+                    {
+                        CoreEnv.Info($"[dry-run] '{g.Name}': {t.Name}.{f.Name}={cur}, block power={powerState}" + (cur ? " -> would set false" : " (already false)"));
+                        if (cur) changed++;
+                        continue;
+                    }
+                    if (!cur) continue;
+                    f.SetValue(c, false);
+                    CoreEnv.Info($"disabled {t.Name}.{f.Name} on grid '{g.Name}' (true->false)");
+                    changed++;
+                }
+            });
         }
         CoreEnv.Info($"summary: {sel.Count} grids selected, {detectors} ore detectors found, {changed} disabled.");
         if (detectors == 0)
-            CoreEnv.Info("note: this save contains no ore detector blocks (OreDetectorBlockObjectBuilder). Nothing to disable.");
+        {
+            // Accurate note: detectors may exist on non-player grids. Scan every grid to say where.
+            int anywhere = 0;
+            foreach (var g in grids)
+                WalkDescendants(g.Eob, child =>
+                {
+                    foreach (var c in ComponentsOf(child))
+                        if (c != null && c.GetType().Name.Contains("OreDetector")) anywhere++;
+                });
+            if (anywhere > 0)
+                CoreEnv.Info($"note: this save contains {anywhere} ore detector component(s), but none on the selected player-owned grids.");
+            else
+                CoreEnv.Info("note: no ore detector components found anywhere in this save (scanned on descendant block entities).");
+        }
         if (changed == 0) { CoreEnv.Info("nothing to write."); return 0; }
         if (o.DryRun) { CoreEnv.Info("[dry-run] no files written."); return 0; }
         return WriteAndReport(bundle, saveDir, $"detectors-off ({changed} detectors)",
-            reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot));
+            reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot), o.MasterFile);
     }
 
     public static int CmdMove(string saveDir, Options o)
@@ -346,7 +418,7 @@ public static class SaveEngine
         if (!o.To.HasValue && !o.NearPlayerM.HasValue)
         { CoreEnv.Error("move requires --to <x,y,z> or --near-player <meters>"); return 1; }
 
-        var bundle = DeserializeBundle(saveDir);
+        var bundle = DeserializeBundle(saveDir, o.MasterFile);
         var grids = EnumerateGrids(bundle);
         var player = FindPlayerPosition(bundle);
         int guard = GuardPrelude(bundle, grids, o, player, out string playerOwner, out var sel, false);
@@ -401,12 +473,12 @@ public static class SaveEngine
         if (moved == 0) { CoreEnv.Info("nothing to write."); return 0; }
         if (o.DryRun) { CoreEnv.Info("[dry-run] no files written."); return 0; }
         return WriteAndReport(bundle, saveDir, $"move ({moved} grids)",
-            reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot));
+            reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot), o.MasterFile);
     }
 
     public static int CmdDelete(string saveDir, Options o)
     {
-        var bundle = DeserializeBundle(saveDir);
+        var bundle = DeserializeBundle(saveDir, o.MasterFile);
         var grids = EnumerateGrids(bundle);
         var player = FindPlayerPosition(bundle);
         int guard = GuardPrelude(bundle, grids, o, player, out string playerOwner, out var sel, o.Debris);
@@ -464,9 +536,9 @@ public static class SaveEngine
             if (!string.IsNullOrEmpty(g.Id) && g.Id != "?") removedIds.Add(g.Id);
         }
         int rc = WriteAndReport(bundle, saveDir, $"delete ({sel.Count} grids, {removalSet.Count} entities)",
-            reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot));
+            reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot), o.MasterFile);
         if (rc != 0) return rc;
-        return VerifyDelete(saveDir, removedKeys, removedIds);
+        return VerifyDelete(saveDir, removedKeys, removedIds, o.MasterFile);
     }
 
     // Stable identity for a grid: display name + world position. DebugName is frequently null,
@@ -479,11 +551,11 @@ public static class SaveEngine
         return $"{g.Name}|{p}";
     }
 
-    public static int VerifyDelete(string saveDir, HashSet<string> removedKeys, HashSet<string> removedIds)
+    public static int VerifyDelete(string saveDir, HashSet<string> removedKeys, HashSet<string> removedIds, string masterFile = null)
     {
         try
         {
-            var reRead = DeserializeBundleFile(Path.Combine(saveDir, "savegame.vrb"));
+            var reRead = DeserializeBundleFile(MasterPath(saveDir, masterFile));
             var grids = EnumerateGrids(reRead);
             int stillThere = grids.Count(g => removedKeys.Contains(GridKey(g)));
             CoreEnv.Info($"post-delete check: {grids.Count} grids remain; removed grids still present: {stillThere} (expect 0)");
@@ -508,6 +580,7 @@ public static class SaveEngine
                 }
             }
             CoreEnv.Info($"post-delete dangling references to removed grids: {dangling} (expect 0)");
+            EditLog.Record(saveDir, $"verify delete: {grids.Count} grids remain in {MasterPath(saveDir, masterFile)}; still-present={stillThere}; dangling={dangling}");
             return (stillThere == 0 && dangling == 0) ? 0 : 2;
         }
         catch (Exception ex)
@@ -521,10 +594,10 @@ public static class SaveEngine
     // Write pipeline (temp -> verify -> backup -> replace)
     // ========================================================================
 
-    public static int WriteAndReport(EntityBundle bundle, string saveDir, string what, Func<EntityBundle, bool> extraVerify = null)
+    public static int WriteAndReport(EntityBundle bundle, string saveDir, string what, Func<EntityBundle, bool> extraVerify = null, string masterFile = null)
     {
-        string vrb = Path.Combine(saveDir, "savegame.vrb");
-        string tmp = Path.Combine(saveDir, "savegame.vrb.new");
+        string vrb = MasterPath(saveDir, masterFile);
+        string tmp = vrb + ".new";
         try
         {
             WriteBundleFile(bundle, tmp);
@@ -544,14 +617,17 @@ public static class SaveEngine
             string backup = BackupFile(vrb);
             CoreEnv.Info($"backup: {backup}");
             File.Move(tmp, vrb, overwrite: true);
-            CoreEnv.Info($"wrote {vrb} ({new FileInfo(vrb).Length} bytes)");
+            long len = new FileInfo(vrb).Length;
+            CoreEnv.Info($"wrote {vrb} ({len} bytes)");
             CoreEnv.Info($"re-read verified: Builders={reRead.Builders.Count} Entities={reRead.Entities?.Count ?? -1} Roots={reRead.Roots}");
             CoreEnv.Info($"DONE: {what}. Original backed up at {backup}");
+            EditLog.Record(saveDir, $"WRITE ok: {what} -> {vrb} ({len} bytes); backup: {backup}");
             return 0;
         }
         catch (Exception ex)
         {
             CoreEnv.Error("WRITE FAILED: " + ex);
+            EditLog.Record(saveDir, $"WRITE FAILED: {what} -> {MasterPath(saveDir, masterFile)}: {ex.Message}");
             TryDelete(tmp);
             return 2;
         }
@@ -780,6 +856,34 @@ public static class SaveEngine
         return n;
     }
 
+    /// <summary>
+    /// Iterative walk over an entity's hierarchy descendants (blocks are child entities via
+    /// HierarchyComponentObjectBuilder.Children). Visits the root first, dedups by reference using
+    /// a LOCAL set per call (do NOT share SumGridPcu's `reached` - it is already fully consumed,
+    /// and sharing would skip blocks), depth cap 64. Used for per-block scans: ore detectors,
+    /// drill counts, block aggregation. Subgrid content is included (mirrors Blocks/PCU).
+    /// </summary>
+    public static void WalkDescendants(EntityObjectBuilder root, Action<EntityObjectBuilder> visit)
+    {
+        if (root == null || visit == null) return;
+        var seen = new HashSet<EntityObjectBuilder>();
+        var stack = new Stack<(EntityObjectBuilder Eob, int Depth)>();
+        stack.Push((root, 0));
+        while (stack.Count > 0)
+        {
+            var (cur, depth) = stack.Pop();
+            if (cur == null || !seen.Add(cur) || depth > 64) continue;
+            visit(cur);
+            foreach (var c in ComponentsOf(cur))
+            {
+                if (c == null || c.GetType().Name != "HierarchyComponentObjectBuilder") continue;
+                var children = c.GetType().GetField("Children")?.GetValue(c);
+                foreach (var child in EnumerateChildren(children))
+                    stack.Push((child, depth + 1));
+            }
+        }
+    }
+
     // ========================================================================
     // Real per-grid PCU - faithful reproduction of the game's GetPCU walk.
     //
@@ -890,8 +994,13 @@ public static class SaveEngine
         return new SerializationContext(fs, "read", builder);
     }
 
-    public static EntityBundle DeserializeBundle(string dir)
-        => DeserializeBundleFile(Path.Combine(dir, "savegame.vrb"));
+    /// <summary>Resolve the target .vrb for an operation: the explicit masterFile
+    /// (an autosave slot or a backup picked in the GUI) or the save's current savegame.vrb.</summary>
+    public static string MasterPath(string saveDir, string masterFile = null)
+        => string.IsNullOrWhiteSpace(masterFile) ? Path.Combine(saveDir, "savegame.vrb") : masterFile;
+
+    public static EntityBundle DeserializeBundle(string dir, string masterFile = null)
+        => DeserializeBundleFile(MasterPath(dir, masterFile));
 
     public static EntityBundle DeserializeBundleFile(string vrb)
     {
@@ -928,17 +1037,100 @@ public static class SaveEngine
         var root = SaveGamesRoot;
         if (!Directory.Exists(root)) return result;
         foreach (var dir in Directory.GetDirectories(root))
-            if (File.Exists(Path.Combine(dir, "savegame.vrb"))) result.Add(dir);
+            if (HasAnySaveTarget(dir)) result.Add(dir);
         return result;
     }
 
-    public static GridListView ListGrids(string saveDir)
+    /// <summary>Sub-save targets for the picker: the current master first, then autosave
+    /// slots (newest first), then .backups copies (newest first).</summary>
+    public static List<SubsaveRow> ListSubsaves(string saveDir)
+    {
+        var rows = new List<SubsaveRow>();
+
+        string master = Path.Combine(saveDir, "savegame.vrb");
+        if (File.Exists(master))
+        {
+            var fi = new FileInfo(master);
+            rows.Add(new SubsaveRow
+            {
+                Label = $"current master  ({fi.Length:N0} bytes, {fi.LastWriteTime:yyyy-MM-dd HH:mm})",
+                Path = "",
+                IsCurrent = true,
+                Bytes = fi.Length,
+                Modified = fi.LastWriteTime,
+            });
+        }
+
+        AddVrbRows(rows, Path.Combine(saveDir, ".autosaves"), slotLabel: true);
+        AddVrbRows(rows, Path.Combine(saveDir, ".backups"), slotLabel: false);
+
+        return rows;
+    }
+
+    private static void AddVrbRows(List<SubsaveRow> rows, string dir, bool slotLabel)
+    {
+        if (!Directory.Exists(dir)) return;
+        try
+        {
+            var found = new List<SubsaveRow>();
+            if (slotLabel)
+            {
+                foreach (var d in Directory.GetDirectories(dir))
+                {
+                    string vrb = Path.Combine(d, "savegame.vrb");
+                    if (File.Exists(vrb))
+                    {
+                        var fi = new FileInfo(vrb);
+                        found.Add(new SubsaveRow
+                        {
+                            Label = $"autosave {Path.GetFileName(d)}  ({fi.Length:N0} bytes, {fi.LastWriteTime:yyyy-MM-dd HH:mm})",
+                            Path = vrb,
+                            Bytes = fi.Length,
+                            Modified = fi.LastWriteTime,
+                        });
+                    }
+                    // Backups taken while editing this slot live inside the slot folder.
+                    string slotBackups = Path.Combine(d, ".backups");
+                    if (!Directory.Exists(slotBackups)) continue;
+                    foreach (var f in Directory.GetFiles(slotBackups, "*.vrb"))
+                    {
+                        var fi = new FileInfo(f);
+                        found.Add(new SubsaveRow
+                        {
+                            Label = $"autosave {Path.GetFileName(d)} backup: {Path.GetFileName(f)}  ({fi.Length:N0} bytes, {fi.LastWriteTime:yyyy-MM-dd HH:mm})",
+                            Path = f,
+                            Bytes = fi.Length,
+                            Modified = fi.LastWriteTime,
+                        });
+                    }
+                }
+            }
+            else
+            {
+                foreach (var f in Directory.GetFiles(dir, "*.vrb"))
+                {
+                    var fi = new FileInfo(f);
+                    found.Add(new SubsaveRow
+                    {
+                        Label = $"backup {Path.GetFileName(f)}  ({fi.Length:N0} bytes, {fi.LastWriteTime:yyyy-MM-dd HH:mm})",
+                        Path = f,
+                        Bytes = fi.Length,
+                        Modified = fi.LastWriteTime,
+                    });
+                }
+            }
+            rows.AddRange(found.OrderByDescending(r => r.Modified));
+        }
+        catch (Exception ex) { CoreEnv.Error("listing sub-saves in " + dir + " failed: " + ex.Message); }
+    }
+
+    public static GridListView ListGrids(string saveDir, string masterFile = null)
     {
         var view = new GridListView();
         WarnDebugFlagOnce(saveDir);
         try
         {
-            var bundle = DeserializeBundle(saveDir);
+            var bundle = DeserializeBundle(saveDir, masterFile);
             var grids = EnumerateGrids(bundle);
             var playerOwner = ResolvePlayerIdentity(bundle, out string how);
             view.Ok = true;
@@ -958,11 +1150,163 @@ public static class SaveEngine
                     Pcu = g.Pcu,
                     Powered = g.Powered,
                     HasOreDetector = g.HasOreDetector,
+                    Drills = g.Drills,
+                    Distance = g.Position.HasValue && view.PlayerPos.HasValue
+                        ? g.Position.Value.DistanceTo(view.PlayerPos.Value)
+                        : (double?)null,
                 });
             }
         }
         catch (Exception ex) { view.Ok = false; view.Error = ex.Message; }
         return view;
+    }
+
+    // ========================================================================
+    // Per-grid block breakdown (GUI contents window + 'blocks' CLI command)
+    // ========================================================================
+
+    private static readonly string[] PoweredFieldCandidates = { "IsTurnedOn", "IsOn", "Enabled", "IsPowered" };
+
+    /// <summary>Resolve a grid by index (preferred) or by exact name / case-insensitive substring.</summary>
+    private static GridInfo ResolveGrid(List<GridInfo> grids, string nameOrIndex)
+    {
+        if (int.TryParse(nameOrIndex, out int idx))
+            return grids.FirstOrDefault(x => x.Index == idx);
+        return grids.FirstOrDefault(x => string.Equals(x.Name, nameOrIndex, StringComparison.OrdinalIgnoreCase))
+            ?? grids.FirstOrDefault(x => x.Name != null && x.Name.Contains(nameOrIndex, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Best-effort per-block power state: first bool field/property among the candidate
+    /// names, checked on the entity itself then its components. Returns false when unknown.</summary>
+    public static bool TryBlockPowered(EntityObjectBuilder child, out bool state)
+    {
+        state = false;
+        if (child == null) return false;
+        try
+        {
+            const BindingFlags B = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+            var objects = new List<object> { child };
+            foreach (var c in ComponentsOf(child)) if (c != null) objects.Add(c);
+            foreach (var obj in objects)
+            {
+                var t = obj.GetType();
+                foreach (var name in PoweredFieldCandidates)
+                {
+                    var f = t.GetField(name, B);
+                    if (f != null && f.GetValue(obj) is bool bf) { state = bf; return true; }
+                    var p = t.GetProperty(name, B);
+                    if (p != null && p.GetValue(obj) is bool bp) { state = bp; return true; }
+                }
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    /// <summary>Per-block-type breakdown of one grid: qty, PCU/unit, total PCU, powered on/off/unknown.
+    /// Child entities that are themselves grids are counted in Subgrids; their child blocks still
+    /// aggregate into this grid (consistent with g.Blocks / g.Pcu, which include subgrid content).</summary>
+    public static GridBlocksView ListGridBlocks(string saveDir, string gridNameOrIndex, string masterFile = null)
+    {
+        var view = new GridBlocksView();
+        try
+        {
+            var bundle = DeserializeBundle(saveDir, masterFile);
+            var grids = EnumerateGrids(bundle);
+            var playerOwner = ResolvePlayerIdentity(bundle, out _);
+            var g = ResolveGrid(grids, gridNameOrIndex);
+            if (g == null) { view.Error = $"no grid matched '{gridNameOrIndex}' (use a grid index or exact name; see 'grids')"; return view; }
+            view.Ok = true;
+            view.GridName = g.Name;
+            view.Owner = g.Owner;
+            view.IsPlayer = IsPlayerOwner(g.Owner, playerOwner);
+            view.Pcu = g.Pcu;
+            view.Powered = g.Powered;
+
+            var agg = new Dictionary<string, BlockAggRow>(StringComparer.OrdinalIgnoreCase);
+            WalkDescendants(g.Eob, child =>
+            {
+                bool isGrid = false, isBlock = false;
+                foreach (var c in ComponentsOf(child))
+                {
+                    if (c == null) continue;
+                    string tn = c.GetType().Name;
+                    if (tn.EndsWith("CubeGridObjectBuilder")) isGrid = true;
+                    if (tn == "BreakableBlockObjectBuilder" || tn == "PowerableBlockObjectBuilder") isBlock = true;
+                }
+                if (isGrid) { view.Subgrids++; return; }
+                if (!isBlock) return;
+                view.Blocks++;
+                string guid = DefinitionGuidOf(child);
+                string name;
+                if (guid != null && PcUResearch.PcUCosts.TryGetName(guid, out string n) && !string.IsNullOrWhiteSpace(n)) name = n;
+                else if (guid != null) name = "(unknown) " + guid.Substring(0, Math.Min(8, guid.Length));
+                else name = "(no definition)";
+                int pcu = guid != null && PcUResearch.PcUCosts.TryGetPcu(guid, out int p) ? p : 1;
+                bool powered = TryBlockPowered(child, out bool state);
+                if (!agg.TryGetValue(name, out var row))
+                {
+                    row = new BlockAggRow { BlockType = name, PcuPerUnit = pcu };
+                    agg[name] = row;
+                }
+                row.Qty++;
+                row.TotalPcu += pcu;
+                if (!powered) row.PoweredUnknown++;
+                else if (state) row.PoweredOn++;
+                else row.PoweredOff++;
+            });
+            view.Rows = agg.Values.OrderByDescending(r => r.TotalPcu).ThenBy(r => r.BlockType).ToList();
+        }
+        catch (Exception ex) { view.Ok = false; view.Error = ex.Message; }
+        return view;
+    }
+
+    /// <summary>Dump component types and their fields/properties for the first `maxEntities`
+    /// block entities of a grid (backs 'blocks --fields'). Used to find the real per-block
+    /// power-state field name when the candidate list misses it.</summary>
+    public static List<string> GridBlockFieldInventory(string saveDir, string gridNameOrIndex, int maxEntities = 3, string masterFile = null)
+    {
+        var lines = new List<string>();
+        try
+        {
+            var bundle = DeserializeBundle(saveDir, masterFile);
+            var grids = EnumerateGrids(bundle);
+            var g = ResolveGrid(grids, gridNameOrIndex);
+            if (g == null) { lines.Add($"no grid matched '{gridNameOrIndex}'"); return lines; }
+            const BindingFlags B = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+            int seen = 0;
+            WalkDescendants(g.Eob, child =>
+            {
+                if (seen >= maxEntities) return;
+                bool isBlock = false;
+                foreach (var c in ComponentsOf(child))
+                {
+                    if (c == null) continue;
+                    string tn = c.GetType().Name;
+                    if (tn == "BreakableBlockObjectBuilder" || tn == "PowerableBlockObjectBuilder") isBlock = true;
+                }
+                if (!isBlock) return;
+                seen++;
+                lines.Add($"block #{seen}  entity={child.GetType().Name}  def={DefinitionGuidOf(child) ?? "?"}");
+                foreach (var c in ComponentsOf(child))
+                {
+                    if (c == null) continue;
+                    try
+                    {
+                        var ct = c.GetType();
+                        lines.Add($"  component {ct.Name}");
+                        var fields = ct.GetFields(B).Select(f => $"{f.Name}:{f.FieldType.Name}").ToList();
+                        var props = ct.GetProperties(B).Select(p => $"{p.Name}:{p.PropertyType.Name}").ToList();
+                        if (fields.Count > 0) lines.Add($"    fields: {string.Join(", ", fields)}");
+                        if (props.Count > 0) lines.Add($"    props:  {string.Join(", ", props)}");
+                    }
+                    catch (Exception ex2) { lines.Add($"    (component dump failed: {ex2.Message})"); }
+                }
+            });
+            if (seen == 0) lines.Add("no block entities found in this grid.");
+        }
+        catch (Exception ex) { lines.Add("failed: " + ex.Message); }
+        return lines;
     }
 
     // ========================================================================
@@ -1067,11 +1411,13 @@ public static class SaveEngine
             File.Move(tmp, path, overwrite: true);
             CoreEnv.Info($"wrote {path} ({new FileInfo(path).Length} bytes)");
             CoreEnv.Info("DONE: UsedDebugMenu cleared. Original backed up at " + backup);
+            EditLog.Record(saveDir, $"clear-debug-flag ok -> {path}; backup: {backup}");
             return 0;
         }
         catch (Exception ex)
         {
             CoreEnv.Error("WRITE FAILED: " + ex);
+            EditLog.Record(saveDir, $"clear-debug-flag FAILED: {ex.Message}");
             TryDelete(tmp);
             return 2;
         }

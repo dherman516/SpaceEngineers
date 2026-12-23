@@ -42,7 +42,7 @@ internal static class Program
         }
 
         // ---- legacy diagnostic shape: <mode> <target> ----
-        if (args[0] is "inspect" or "types" or "identify" or "read" or "write" or "investigate" or "ownership")
+        if (args[0] is "inspect" or "types" or "identify" or "read" or "write" or "investigate" or "ownership" or "audit")
         {
             if (args.Length < 2) { Console.Error.WriteLine("Missing target path."); return 1; }
             WarnDebugFlagOnce(args[1]);
@@ -98,11 +98,27 @@ internal static class Program
         if (!TryResolveSave(positional[0], out string saveDir, out err))
         { Console.Error.WriteLine(err); return 1; }
 
+        // --subsave: resolve the explicit edit target (slot number, 'master', file name or path).
+        string target = null;
+        if (!string.IsNullOrWhiteSpace(opts.SubsaveArg)
+            && !TryResolveSubsaveTarget(saveDir, opts.SubsaveArg.Trim(), out target, out err))
+        { Console.Error.WriteLine(err); return 1; }
+        opts.MasterFile = target;
+
         if (positional.Count < 2)
         {
-            Console.Error.WriteLine($"Resolved save '{saveDir}', but no command given. Commands: grids | delete | move | power-off | detectors-off | clear-debug-flag");
+            Console.Error.WriteLine($"Resolved save '{saveDir}', but no command given. Commands: subsaves | grids | blocks | delete | move | power-off | detectors-off | clear-debug-flag");
             return 1;
         }
+
+        // A folder without a current savegame.vrb needs an explicit --subsave target.
+        if (positional[1] != "subsaves" && opts.MasterFile == null && !File.Exists(Path.Combine(saveDir, "savegame.vrb")))
+        {
+            Console.Error.WriteLine($"'{saveDir}' has no current savegame.vrb. Pick an autosave slot or backup: add --subsave <slot#|fileName|path>  (list targets: SE2SaveEditor.exe \"{positional[0]}\" subsaves).");
+            return 1;
+        }
+
+        if (target != null) Console.WriteLine($"Edit target: {target}");
 
         // Debug-menu flag hint on every save load (skip for the command that clears it).
         if (positional[1] != "clear-debug-flag" && positional[1] != "clear-debug") WarnDebugFlagOnce(saveDir);
@@ -111,14 +127,16 @@ internal static class Program
         {
             switch (positional[1])
             {
+                case "subsaves": return CmdSubsaves(saveDir);
                 case "grids": return CmdGrids(saveDir, opts);
+                case "blocks": return CmdBlocks(saveDir, opts);
                 case "delete": return CmdDelete(saveDir, opts);
                 case "move": return CmdMove(saveDir, opts);
                 case "power-off": case "poweroff": return CmdPowerOff(saveDir, opts);
                 case "detectors-off": case "detectors_off": case "detectors": return CmdDetectorsOff(saveDir, opts);
                 case "clear-debug-flag": case "clear-debug": return ClearDebugFlag(saveDir, opts.DryRun);
                 default:
-                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: grids | delete | move | power-off | detectors-off | clear-debug-flag");
+                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | delete | move | power-off | detectors-off | clear-debug-flag");
                     return 1;
             }
         }
@@ -142,7 +160,7 @@ internal static class Program
             if (!a.StartsWith("--")) { positional.Add(a); continue; }
 
             bool needsValue = a is "--name" or "--id" or "--beyond" or "--below-blocks"
-                or "--below-pcu" or "--near-player" or "--to" or "--gamedir" or "--debris-pcu";
+                or "--below-pcu" or "--near-player" or "--to" or "--gamedir" or "--grid" or "--subsave" or "--debris-pcu";
             string val = null;
             if (needsValue)
             {
@@ -177,6 +195,9 @@ internal static class Program
                     if (!PcuTable.IsValidDebrisPcu(dp)) { err = $"--debris-pcu must be between 1 and {PcuTable.DebrisPcuCap - 1} (got {dp}); it must be strictly under {PcuTable.DebrisPcuCap}."; return false; }
                     o.DebrisPcu = dp; break;
                 case "--gamedir": o.GameDir = val; break;
+                case "--subsave": o.SubsaveArg = val; break;
+                case "--grid": o.Grid = val; break;
+                case "--fields": o.Fields = true; break;
                 default:
                     err = $"unknown option '{a}'"; return false;
             }
@@ -252,9 +273,66 @@ internal static class Program
     // Commands
     // ========================================================================
 
+    private static int CmdSubsaves(string saveDir)
+    {
+        List<SubsaveRow> rows;
+        try { rows = ListSubsaves(saveDir); }
+        catch (Exception ex) { Console.Error.WriteLine("FAILED listing sub-saves: " + ex); return 2; }
+
+        if (rows.Count == 0)
+        {
+            Console.Error.WriteLine($"No save targets found under '{saveDir}'.");
+            return 1;
+        }
+
+        Console.WriteLine($"Sub-save targets for '{Path.GetFileName(saveDir)}' (autosave slots and backups, newest first):");
+        foreach (var r in rows)
+            Console.WriteLine($"  {(r.IsCurrent ? "*" : " ")} {r.Label}");
+        Console.WriteLine();
+        Console.WriteLine("  (* = current master savegame.vrb)");
+        Console.WriteLine("  Target one with:  SE2SaveEditor.exe <save> <command> --subsave <slot#|master|fileName|path>");
+        Console.WriteLine("  A slot number = .autosaves\\<n>\\savegame.vrb; a bare file name resolves under .backups\\.");
+        return 0;
+    }
+
+    /// <summary>Resolve --subsave to an edit target: 'master'/'current' => null (the save's
+    /// savegame.vrb); a slot number => .autosaves&lt;n&gt;\savegame.vrb; otherwise a path (absolute,
+    /// or relative to the save folder) or a file name under .backups\.</summary>
+    private static bool TryResolveSubsaveTarget(string saveDir, string value, out string path, out string err)
+    {
+        path = null; err = null;
+
+        if (value.Equals("master", StringComparison.OrdinalIgnoreCase) || value.Equals("current", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        if (int.TryParse(value, out int slot) && slot >= 0)
+        {
+            string p = Path.Combine(saveDir, ".autosaves", slot.ToString(), "savegame.vrb");
+            if (File.Exists(p)) { path = Path.GetFullPath(p); return true; }
+            err = $"No autosave slot '{slot}' with a savegame.vrb under '{Path.Combine(saveDir, ".autosaves")}'.";
+            return false;
+        }
+
+        foreach (string c in new[]
+        {
+            Path.IsPathRooted(value) ? value : Path.Combine(saveDir, value),
+            Path.Combine(saveDir, ".backups", value),
+        })
+        {
+            if (File.Exists(c) && c.EndsWith(".vrb", StringComparison.OrdinalIgnoreCase))
+            { path = Path.GetFullPath(c); return true; }
+        }
+
+        string available;
+        try { available = string.Join("\n", ListSubsaves(saveDir).Select(r => "    " + r.Label)); }
+        catch { available = "    (could not list targets)"; }
+        err = $"Could not resolve --subsave '{value}'. Use 'master', an autosave slot number, or a file name/path.\nAvailable targets:\n{available}";
+        return false;
+    }
+
     private static int CmdGrids(string saveDir, Options o)
     {
-        var bundle = DeserializeBundle(saveDir);
+        var bundle = DeserializeBundle(saveDir, o.MasterFile);
         var grids = EnumerateGrids(bundle);
         var player = FindPlayerPosition(bundle);
         var playerOwner = ResolvePlayerIdentity(bundle, out string how);
@@ -272,16 +350,41 @@ internal static class Program
             : "player identity: NOT FOUND (mutating operations will be refused)");
         Console.WriteLine($"grids: {grids.Count}");
         Console.WriteLine();
-        Console.WriteLine($"{"NAME",-42} {"OWNER",-12} {"PLAYER",-7} {"POSITION (m)",-30} {"BLOCKS",-8} {"PCU",-8} {"POWER",-7} {"ORE-DET",-7}");
-        Console.WriteLine($"* BLOCKS = block count. PCU = real per-grid PCU ({PcuTable.Route}).");
+        Console.WriteLine($"{"NAME",-42} {"OWNER",-12} {"PLAYER",-7} {"POSITION (m)",-30} {"BLOCKS",-8} {"PCU",-8} {"POWER",-7} {"ORE-DET",-7} {"DRILLS",-7} {"DIST(m)",-8}");
+        Console.WriteLine($"* BLOCKS = block count. PCU = real per-grid PCU ({PcuTable.Route}). DRILLS = drill composites among child blocks. DIST = meters from player.");
         foreach (var g in grids)
         {
             string isPlayer = IsPlayerOwner(g.Owner, playerOwner) ? "yes" : "no";
+            string dist = g.Position.HasValue && player.HasValue ? g.Position.Value.DistanceTo(player.Value).ToString("F0") : "-";
             Console.WriteLine($"{Trunc(g.Name, 40),-42} {Trunc(g.Owner, 10),-12} {isPlayer,-7} {FmtPos(g.Position),-30} " +
-                $"{g.Blocks,-8} {g.Pcu,-8} {(g.Powered.HasValue ? (g.Powered.Value ? "on" : "off") : "?"),-7} {(g.HasOreDetector ? "yes" : "no"),-7}");
+                $"{g.Blocks,-8} {g.Pcu,-8} {(g.Powered.HasValue ? (g.Powered.Value ? "on" : "off") : "?"),-7} {(g.HasOreDetector ? "yes" : "no"),-7} {g.Drills,-7} {dist,-8}");
         }
     }
 
+
+    private static int CmdBlocks(string saveDir, Options o)
+    {
+        if (string.IsNullOrWhiteSpace(o.Grid))
+        {
+            Console.Error.WriteLine("'blocks' needs --grid <index|name> (indices/names come from 'grids').");
+            return 1;
+        }
+        var view = ListGridBlocks(saveDir, o.Grid, o.MasterFile);
+        if (!view.Ok) { Console.Error.WriteLine("FAILED: " + view.Error); return 1; }
+        Console.WriteLine($"grid: {view.GridName}   owner: {view.Owner}{(view.IsPlayer ? " (player)" : "")}");
+        Console.WriteLine($"blocks: {view.Blocks}   subgrids: {view.Subgrids}   PCU: {view.Pcu}   power: {(view.Powered.HasValue ? (view.Powered.Value ? "on" : "off") : "?")}");
+        Console.WriteLine();
+        Console.WriteLine($"{"BLOCK TYPE",-40} {"QTY",6} {"PCU-U",7} {"PCU",8} {"ON",6} {"OFF",6} {"UNK",6}");
+        foreach (var r in view.Rows)
+            Console.WriteLine($"{Trunc(r.BlockType, 38),-40} {r.Qty,6} {r.PcuPerUnit,7} {r.TotalPcu,8} {r.PoweredOn,6} {r.PoweredOff,6} {r.PoweredUnknown,6}");
+        if (o.Fields)
+        {
+            Console.WriteLine();
+            Console.WriteLine("--- component field inventory (first block entities) ---");
+            foreach (var line in GridBlockFieldInventory(saveDir, o.Grid, masterFile: o.MasterFile)) Console.WriteLine(line);
+        }
+        return 0;
+    }
 
     private static void ReadSave(string dir)
     {
@@ -571,15 +674,18 @@ USAGE
 
 SAVE
   <saveName|path>  A save-folder name under %APPDATA%\SpaceEngineers2\AppData\SaveGames,
-                   or a full path to the folder containing savegame.vrb.
+                   or a full path to a save folder (needs savegame.vrb or autosave slots).
                    Example: "Quick Start Survival"
 
-EDIT COMMANDS (modify savegame.vrb only; a timestamped backup is taken first)
-  grids                      List grids (diagnostic): name | owner | player | blocks | PCU | power | detector.
+EDIT COMMANDS (modify only the target file; a backup is taken first)
+  subsaves                   List every sub-save target: current master, autosave slots, backups.
+  grids                      List grids (diagnostic): name | owner | player | position | blocks | PCU | power | ore-det | drills | distance.
+  blocks                     Per-block breakdown of one grid: --grid <index|name> [--fields]. Read-only.
   delete                     Delete selected grids and their child entities.
   move                       Move selected grids (rotation preserved).
   power-off                  Turn off selected grids (IsTurnedOn=false).
-  detectors-off              Disable ore detectors (Broadcast=false) on selected grids.
+  detectors-off              Disable ore detectors on selected grids (sets the detector's
+                             Broadcast/Enabled flag to false; block power is not changed).
   clear-debug-flag           Remove the debug-menu flag from .container-info.
 
 GRID SELECTION (a grid matches if it meets ANY of the given criteria)
@@ -601,14 +707,18 @@ MOVE OPTIONS
 
 OTHER OPTIONS
   --dry-run                  Print what would change; write nothing.
+  --grid <index|name>        Grid for the 'blocks' command (index from 'grids', or exact name).
+  --fields                   With 'blocks': also dump component fields/properties of sample blocks.
   --gamedir <dir>            Override the Game2 directory.
+  --subsave <target>         Which file the edit commands operate on: 'master' (default), an
+                             autosave slot number, a .backups file name, or a full path.
 
 DIAGNOSTIC MODES (legacy shape)
   inspect <dir>              Pure container-format dump (no game DLLs).
   types <dir>                Dump serialized type tables.
   identify <file.vrb>        Identify the [Main] chunk root type.
   read <dir>                 Deserialize savegame.vrb and dump the object graph.
-  grids <dir>                Grid table (name | owner | position | blocks | power | ore-det).
+  grids <dir>                Grid table (name | owner | position | blocks | power | ore-det | drills | dist).
   investigate <dir>          Structural facts used by delete (roots/children/parallelism).
   write <dir>                Round-trip demo: flips one grid's power, writes savegame_edited.vrb.
 
@@ -620,10 +730,12 @@ NOTES
   * Ownership guard: only grids owned by the player identity resolved FROM the save are
     mutated; explicit --name/--id targeting of a non-player grid is always refused, and there
     is no --force override. The --debris exception is delete-only and owner-agnostic by design.
-  * Only savegame.vrb is modified. sessioncomponents.vrb / assetjournal.vrb / modlist.vrb
-    are never touched (power state lives on the grid component inside savegame.vrb).
+  * Only the target file is modified (savegame.vrb, or the file chosen with --subsave).
+    sessioncomponents.vrb / assetjournal.vrb / modlist.vrb are never touched (power state
+    lives on the grid component inside savegame.vrb).
   * Safety: the edited bundle is written to a temp file, re-read and verified, then the
-    original savegame.vrb is backed up to <saveDir>\.backups\ and replaced. --dry-run writes nothing.
+    original target is backed up to a .backups\ folder next to it and replaced. --dry-run
+    writes nothing. Use 'subsaves' to list every target.
   * Exit codes: 0 = success, 1 = usage/selection error, 2 = load/write/verify failure,
     3 = no grids matched.
 """);

@@ -34,6 +34,17 @@ public sealed class Options
     /// <summary>Debris cut-off in PCU (from --debris-pcu). Null => PcuTable.DefaultDebrisThreshold. Must be &lt; 100.</summary>
     public int? DebrisPcu;
     public string GameDir;
+    /// <summary>Target grid for the 'blocks' command: exact grid name (case-insensitive, substring
+    /// fallback) or the index shown by 'grids'.</summary>
+    public string Grid;
+    /// <summary>'blocks --fields': dump block component type names and their fields/properties.</summary>
+    public bool Fields;
+    /// <summary>Explicit target .vrb file (an autosave slot or a backup picked in the GUI,
+    /// or resolved from the CLI --subsave). Null/empty => the save's current savegame.vrb.</summary>
+    public string MasterFile;
+    /// <summary>Raw --subsave value from the CLI (slot number, 'master', a file name, or a path).
+    /// Resolved to MasterFile in Main once the save folder is known. Null when not given.</summary>
+    public string SubsaveArg;
 }
 
 public sealed class GridInfo
@@ -49,6 +60,8 @@ public sealed class GridInfo
     public int Pcu;
     public bool? Powered;
     public bool HasOreDetector;
+    /// <summary>Drill block count: child entities whose composite GUID resolves to a drill name. Computed by EnumerateGrids.</summary>
+    public int Drills;
     public int Index;
 }
 
@@ -102,6 +115,9 @@ public sealed class GridRow
     public int Pcu;
     public bool? Powered;
     public bool HasOreDetector;
+    public int Drills;
+    /// <summary>Distance from the player position in meters; null if the grid or player position is unknown.</summary>
+    public double? Distance;
 }
 
 /// <summary>Result of listing a save's grids for the GUI.</summary>
@@ -113,4 +129,47 @@ public sealed class GridListView
     public string How;
     public WorldPos? PlayerPos;
     public List<GridRow> Rows = new();
+}
+
+/// <summary>One block-type aggregation inside a grid: contents-window row / 'blocks' command row.</summary>
+public sealed class BlockAggRow
+{
+    public string BlockType = "?";
+    public int Qty;
+    /// <summary>PCU per unit from the composite table (1 for unknown block-like entities).</summary>
+    public int PcuPerUnit;
+    public int TotalPcu;
+    public int PoweredOn;
+    public int PoweredOff;
+    public int PoweredUnknown;
+}
+
+/// <summary>Block-type breakdown of a single grid, for the GUI contents window and the 'blocks' CLI command.</summary>
+public sealed class GridBlocksView
+{
+    public bool Ok;
+    public string Error;
+    public string GridName = "?";
+    public string Owner = "?";
+    public bool IsPlayer;
+    public int Blocks;
+    public int Pcu;
+    public bool? Powered;
+    /// <summary>Child entities that are themselves grids (subgrids); listed separately, not block-counted.</summary>
+    public int Subgrids;
+    public List<BlockAggRow> Rows = new();
+}
+
+/// <summary>One selectable edit target inside a save folder (GUI sub-save picker):
+/// the current master savegame.vrb, an autosave slot, or a backup.
+/// Path == "" means "the current master".</summary>
+public sealed class SubsaveRow
+{
+    public string Label = "?";
+    /// <summary>Full path to the target .vrb; "" => the save's current savegame.vrb.</summary>
+    public string Path = "";
+    /// <summary>True for the current master row.</summary>
+    public bool IsCurrent;
+    public long Bytes;
+    public DateTime Modified;
 }

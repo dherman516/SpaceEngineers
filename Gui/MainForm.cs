@@ -11,6 +11,7 @@
 //    small debris (real PCU below a configurable threshold, default 10, max 99) may be
 //    included in DELETE only (never move/power-off/etc.).
 //  - Nothing in this window writes to a save without an explicit confirmation.
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Text;
@@ -30,6 +31,9 @@ internal sealed class MainForm : Form
 
     // Top panel
     private ComboBox _cboSaves;
+    private ComboBox _cboSubsaves;
+    private List<SubsaveRow> _subsaves = new();
+    private string _currentMasterFile;   // null/empty = the save's current savegame.vrb
     private Button _btnRefreshSaves;
     private Button _btnBrowse;
     private Label _lblSavePath;
@@ -57,7 +61,8 @@ internal sealed class MainForm : Form
     // Bottom: action bar + log
     private RichTextBox _txtLog;
     private Label _lblStatus;
-    private readonly List<Button> _busyButtons = new();
+    private Button _btnOpenLog;
+    private readonly List<Control> _busyButtons = new();
 
     public MainForm()
     {
@@ -142,14 +147,26 @@ internal sealed class MainForm : Form
         {
             DropDownStyle = ComboBoxStyle.DropDownList,
             Location = new Point(52, 8),
-            Width = 430,
+            Width = 260,
         };
         _cboSaves.SelectedIndexChanged += CboSaves_SelectedIndexChanged;
 
-        _btnRefreshSaves = new Button { Text = "Refresh list", Location = new Point(492, 7), AutoSize = true };
+        var lblSub = new Label { Text = "Sub-save:", AutoSize = true, Location = new Point(324, 12) };
+
+        _cboSubsaves = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Location = new Point(390, 8),
+            Width = 350,
+        };
+        _cboSubsaves.SelectedIndexChanged += CboSubsaves_SelectedIndexChanged;
+        p.Controls.Add(lblSub);
+        p.Controls.Add(_cboSubsaves);
+
+        _btnRefreshSaves = new Button { Text = "Refresh list", Location = new Point(750, 7), AutoSize = true };
         _btnRefreshSaves.Click += (_, _) => { RefreshSaves(); LoadGridsForCurrent(); };
 
-        _btnBrowse = new Button { Text = "Browse...", Location = new Point(588, 7), AutoSize = true };
+        _btnBrowse = new Button { Text = "Browse...", Location = new Point(846, 7), AutoSize = true };
         _btnBrowse.Click += BtnBrowse_Click;
 
         _lblSavePath = new Label
@@ -331,6 +348,8 @@ internal sealed class MainForm : Form
         _busyButtons.Add(_btnClearDebug);
         _busyButtons.Add(_btnRefreshSaves);
         _busyButtons.Add(_btnBrowse);
+        _busyButtons.Add(_cboSaves);
+        _busyButtons.Add(_cboSubsaves);
 
         left.Controls.Add(grpSelection);
         left.Controls.Add(grpMove);
@@ -369,7 +388,10 @@ internal sealed class MainForm : Form
         _lvGrids.Columns.Add("PCU", 70);
         _lvGrids.Columns.Add("Powered", 70);
         _lvGrids.Columns.Add("Detector", 70);
+        _lvGrids.Columns.Add("Drills", 60);
+        _lvGrids.Columns.Add("Dist (m)", 70);
         _lvGrids.Columns.Add("Position (x, y, z)", 220);
+        _lvGrids.DoubleClick += LvGrids_DoubleClick;
 
         right.Controls.Add(_lvGrids);
 
@@ -392,6 +414,15 @@ internal sealed class MainForm : Form
         };
 
         var statusBar = new Panel { Dock = DockStyle.Bottom, Height = 26 };
+        _btnOpenLog = new Button
+        {
+            Text = "Open edit log",
+            AutoSize = false,
+            Width = 120,
+            Height = 22,
+            Dock = DockStyle.Right,
+        };
+        _btnOpenLog.Click += BtnOpenLog_Click;
         _lblStatus = new Label
         {
             Dock = DockStyle.Fill,
@@ -401,6 +432,7 @@ internal sealed class MainForm : Form
             Padding = new Padding(6, 4, 0, 0),
         };
         statusBar.Controls.Add(_lblStatus);
+        statusBar.Controls.Add(_btnOpenLog);
 
         p.Controls.Add(_txtLog);
         p.Controls.Add(statusBar);
@@ -430,6 +462,11 @@ internal sealed class MainForm : Form
         if (_saves.Count == 0)
         {
             _currentSave = null;
+            _currentMasterFile = null;
+            _subsaves = new List<SubsaveRow>();
+            _loadingCombo = true;
+            _cboSubsaves.Items.Clear();
+            _loadingCombo = false;
             _lblSavePath.Text = "No save selected.";
             AppendLog($"No installed saves found under {SaveEngine.SaveGamesRoot}. Use Browse... to pick a folder manually.", false);
             return;
@@ -448,6 +485,7 @@ internal sealed class MainForm : Form
         _loadingCombo = false;
         _currentSave = _saves[idx];
         _lblSavePath.Text = _currentSave;
+        RefreshSubsaves();
     }
 
     private void CboSaves_SelectedIndexChanged(object sender, EventArgs e)
@@ -458,18 +496,95 @@ internal sealed class MainForm : Form
         SetCurrentSave(_saves[idx]);
     }
 
+    /// <summary>Fill the sub-save picker for the current save: current master first,
+    /// then autosave slots, then .backups copies (each newest first).</summary>
+    private void RefreshSubsaves()
+    {
+        _subsaves = new List<SubsaveRow>();
+        _currentMasterFile = null;
+
+        _loadingCombo = true;
+        _cboSubsaves.Items.Clear();
+        _loadingCombo = false;
+
+        if (string.IsNullOrEmpty(_currentSave)) return;
+
+        try
+        {
+            _subsaves = SaveEngine.ListSubsaves(_currentSave);
+        }
+        catch (Exception ex)
+        {
+            CoreEnv.Error("Could not list sub-saves: " + ex.Message);
+            _subsaves = new List<SubsaveRow>();
+        }
+
+        _loadingCombo = true;
+        foreach (var r in _subsaves)
+            _cboSubsaves.Items.Add(r.Label);
+        if (_subsaves.Count > 0) _cboSubsaves.SelectedIndex = 0;
+        _loadingCombo = false;
+
+        // SelectionChanged is suppressed while loading, so when the top row is NOT the master
+        // (e.g. a folder whose current savegame.vrb is missing) the target must be set explicitly.
+        if (_subsaves.Count > 0 && !_subsaves[0].IsCurrent)
+            _currentMasterFile = _subsaves[0].Path;
+
+        UpdateSubSaveLabel();
+    }
+
+    private void CboSubsaves_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        if (_loadingCombo) return;
+        int idx = _cboSubsaves.SelectedIndex;
+        if (idx < 0 || idx >= _subsaves.Count) return;
+        var row = _subsaves[idx];
+        _currentMasterFile = row.IsCurrent ? null : row.Path;
+        UpdateSubSaveLabel();
+        EditLog.Record(_currentSave, $"sub-save target selected: {(row.IsCurrent ? "current master (savegame.vrb)" : row.Path)}");
+        RefreshGrids();
+    }
+
+    private void UpdateSubSaveLabel()
+    {
+        if (string.IsNullOrEmpty(_currentSave)) return;
+        _lblSavePath.Text = string.IsNullOrEmpty(_currentMasterFile)
+            ? _currentSave
+            : $"{_currentSave}   ->   editing {SaveEngine.MasterPath(_currentSave, _currentMasterFile)}";
+    }
+
+    private void BtnOpenLog_Click(object sender, EventArgs e)
+    {
+        if (string.IsNullOrEmpty(_currentSave))
+        {
+            AppendLog("Select a save first.", true);
+            return;
+        }
+        string log = EditLog.PathFor(_currentSave);
+        try
+        {
+            if (!File.Exists(log))
+                AppendLog($"No edit log yet for this save ({log}); it appears after the first recorded operation.", false);
+            Process.Start(new ProcessStartInfo(log) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            AppendLog("Could not open the edit log: " + ex.Message, true);
+        }
+    }
+
     private void BtnBrowse_Click(object sender, EventArgs e)
     {
         using var dlg = new FolderBrowserDialog
         {
-            Description = "Pick a save folder (the one containing savegame.vrb)",
+            Description = "Pick a save folder (savegame.vrb, or autosave slots inside .autosaves)",
             ShowNewFolderButton = false,
         };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
 
-        if (!File.Exists(Path.Combine(dlg.SelectedPath, "savegame.vrb")))
+        if (!SaveEngine.HasAnySaveTarget(dlg.SelectedPath))
         {
-            AppendLog("That folder does not contain savegame.vrb — not a save folder.", true);
+            AppendLog("That folder contains no save data (no savegame.vrb and no autosave slots) — not a save folder.", true);
             return;
         }
         SetCurrentSave(dlg.SelectedPath);
@@ -485,7 +600,9 @@ internal sealed class MainForm : Form
         if (idx >= 0) _cboSaves.SelectedIndex = idx;
         _loadingCombo = false;
 
+        RefreshSubsaves();
         RefreshGrids();
+        EditLog.Record(_currentSave, $"save opened: {_currentSave}");
     }
 
     // ---------------------------------------------------------------- grid list
@@ -495,7 +612,7 @@ internal sealed class MainForm : Form
         if (string.IsNullOrEmpty(_currentSave)) return;
         RunBusy("Loading grids...", () =>
         {
-            var view = SaveEngine.ListGrids(_currentSave);
+            var view = SaveEngine.ListGrids(_currentSave, _currentMasterFile);
             if (IsHandleCreated) BeginInvoke(new Action<GridListView>(ApplyGridView), view);
             else ApplyGridView(view);
         });
@@ -530,12 +647,22 @@ internal sealed class MainForm : Form
             item.SubItems.Add(r.Pcu.ToString());
             item.SubItems.Add(r.Powered.HasValue ? (r.Powered.Value ? "on" : "off") : "?");
             item.SubItems.Add(r.HasOreDetector ? "yes" : "");
+            item.SubItems.Add(r.Drills.ToString());
+            item.SubItems.Add(r.Distance.HasValue ? r.Distance.Value.ToString("F0") : "");
             item.SubItems.Add(r.Position.HasValue
                 ? $"{r.Position.Value.X:F0}, {r.Position.Value.Y:F0}, {r.Position.Value.Z:F0}"
                 : "");
             item.Tag = r;
             _lvGrids.Items.Add(item);
         }
+    }
+
+    private void LvGrids_DoubleClick(object sender, EventArgs e)
+    {
+        if (_lvGrids.SelectedItems.Count == 0) return;
+        var row = _lvGrids.SelectedItems[0].Tag as GridRow;
+        if (row == null || string.IsNullOrEmpty(_currentSave)) return;
+        new GridContentsForm(_currentSave, row.Index, row.Name ?? "?", _currentMasterFile).Show(this);
     }
 
     private void UpdateDebugFlagLabel()
@@ -613,7 +740,7 @@ internal sealed class MainForm : Form
                         int code = InvokeCmd(action, opts);
                         if (code == 0)
                         {
-                            var view = SaveEngine.ListGrids(_currentSave);
+                            var view = SaveEngine.ListGrids(_currentSave, _currentMasterFile);
                             if (IsHandleCreated) BeginInvoke(new Action<GridListView>(ApplyGridView), view);
                         }
                     });
@@ -621,6 +748,7 @@ internal sealed class MainForm : Form
                 {
                     SetStatus("Ready");
                     AppendLog($"Cancelled '{action}'; nothing was written.", false);
+                    EditLog.Record(_currentSave, $"cancelled: {action} — nothing was written");
                 }
             }));
         });
@@ -652,6 +780,7 @@ internal sealed class MainForm : Form
         if (r != DialogResult.Yes)
         {
             AppendLog("Cancelled clear-debug-flag; nothing was written.", false);
+            EditLog.Record(_currentSave, "cancelled: clear-debug-flag — nothing was written");
             return;
         }
 
@@ -678,7 +807,7 @@ internal sealed class MainForm : Form
 
     private Options BuildOptions(string action)
     {
-        var o = new Options { DryRun = _chkDryRun.Checked };
+        var o = new Options { DryRun = _chkDryRun.Checked, MasterFile = _currentMasterFile };
 
         if (action == "clear-debug-flag") return o;
 
@@ -778,7 +907,10 @@ internal sealed class MainForm : Form
         All = o.All,
         DryRun = o.DryRun,
         Debris = o.Debris,
+        DebrisPcu = o.DebrisPcu,
         GameDir = o.GameDir,
+        MasterFile = o.MasterFile,
+        SubsaveArg = o.SubsaveArg,
     };
 
     private static bool TryDouble(TextBox tb, out double v) =>
@@ -792,12 +924,19 @@ internal sealed class MainForm : Form
     private bool ConfirmWrite(string action, string preview)
     {
         string summary = Summarize(preview);
-        string bak = Path.Combine(_currentSave, ".backups");
+        string target = SaveEngine.MasterPath(_currentSave, _currentMasterFile);
+        string bak = Path.Combine(Path.GetDirectoryName(target) ?? _currentSave, ".backups");
+        string subNote = string.IsNullOrEmpty(_currentMasterFile)
+            ? ""
+            : $"\n\nNOTE: you are editing the sub-save '{Path.GetFileName(_currentMasterFile)}', not the current master.\n" +
+              "The game will not load this file unless you restore it yourself.";
         string text =
-            $"About to run '{action}' on:\n{_currentSave}\n\n" +
+            $"About to run '{action}' on:\n{target}\n\n" +
             $"{summary}\n\n" +
-            $"A timestamped backup of the save is written to:\n{bak}\n\n" +
-            $"Ownership guard: non-player grids are never modified.\n\n" +
+            $"A timestamped backup of the target file is written to:\n{bak}\n\n" +
+            $"Ownership guard: non-player grids are never modified." +
+            subNote +
+            $"\n\nEvery operation is recorded in:\n{EditLog.PathFor(_currentSave)}\n\n" +
             $"Proceed?";
         var r = MessageBox.Show(this, text, $"Confirm {action}",
             MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);

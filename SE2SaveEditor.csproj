@@ -16,6 +16,8 @@
   <ItemGroup>
     <Compile Remove="Core\**" />
     <Compile Remove="Gui\**" />
+    <!-- PowerMonitor.cs is an in-game SE1 script kept here as reference; never compiled. -->
+    <Compile Remove="PowerMonitor.cs" />
   </ItemGroup>
   <ItemGroup>
     <GameRef Include="VRage.Library;VRage.DCS;VRage.Core;VRage.Core.Game;VRage.Game;VRage.Game.Client;VRage.Voxels;Game2.Simulation;Game2.Game;Game2.Client" />
