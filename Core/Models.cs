@@ -66,36 +66,44 @@ public sealed class GridInfo
     /// <summary>Drill block count: child entities whose composite GUID resolves to a drill name. Computed by EnumerateGrids.</summary>
     public int Drills;
     public int Index;
+    /// <summary>The int entity id the game uses for cross-file references (sessioncomponents.vrb,
+    /// missions, procedural generation). Resolved from the read context's entity-proxy map during
+    /// deserialization; -1 when unavailable. Used by the session-reference guard (issue #6).</summary>
+    public int EntityId = -1;
 }
 
 /// <summary>
-/// Offline definition resolver: concrete definition types get placeholder instances (cached 1:1 by GUID);
+/// Offline definition resolver: concrete definition types get placeholder instances
+/// (cached per GUID+type so a base-type lookup never shadows a derived-type one);
 /// abstract/unresolvable ones report "not found" so the serializer records them via UnknownDefinitionReferencesContext.
 /// </summary>
 public sealed class OfflineDefinitionContext : Keen.VRage.Library.Definitions.DefinitionSerializationContext
 {
-    private readonly Dictionary<Guid, Keen.VRage.Library.Definitions.Definition> _cache = new();
+    private readonly Dictionary<(Guid, Type), Keen.VRage.Library.Definitions.Definition> _cache = new();
 
     public override bool TryLocateDefinition(Guid id, Type hintType, out Keen.VRage.Library.Definitions.Definition definition)
     {
-        if (_cache.TryGetValue(id, out definition)) return true;
         if (hintType != null && !hintType.IsAbstract && !hintType.IsInterface && !hintType.IsGenericTypeDefinition)
         {
+            if (_cache.TryGetValue((id, hintType), out definition)) return true;
             try
             {
                 var d = Keen.VRage.Library.Utils.FastActivator.Instance.Create<Keen.VRage.Library.Definitions.Definition>(hintType);
                 typeof(Keen.VRage.Library.Definitions.Definition)
                     .GetMethod("SetGuid", BindingFlags.NonPublic | BindingFlags.Instance)!
                     .Invoke(d, new object[] { id });
-                _cache[id] = d;
+                _cache[(id, hintType)] = d;
                 definition = d;
                 return true;
             }
             catch
             {
-                // fall through to "not found"
+                // fall through
             }
         }
+        // No usable hint: reuse any instance already cached for this GUID.
+        foreach (var kv in _cache)
+            if (kv.Key.Item1 == id) { definition = kv.Value; return true; }
         definition = null;
         return false;
     }

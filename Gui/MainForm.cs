@@ -210,7 +210,7 @@ internal sealed class MainForm : Form
             Height = 18,
             AutoEllipsis = true,
             ForeColor = Color.DarkSlateBlue,
-            Text = "Guard (hard coded): only player-owned grids are ever modified. Non-player debris is never deleted.",
+            Text = "Guard (hard coded): only player-owned grids are modified; grids referenced from sessioncomponents.vrb are never modified; non-player debris is never deleted.",
         };
 
         p.Controls.Add(lblSave);

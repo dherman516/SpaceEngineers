@@ -11,7 +11,7 @@ using SE2SaveEditor.Core;
 using static SE2SaveEditor.Core.SaveEngine;
 
 // ============================================================================
-// SE2SaveEditor — offline reader/writer for Space Engineers 2 save containers.
+// SE2SaveEditor â€” offline reader/writer for Space Engineers 2 save containers.
 //
 // Reads AND writes savegame.vrb WITHOUT launching the game. It uses the game's
 // own serializer stack (loaded from the Game2 folder) plus the game's own
@@ -120,7 +120,7 @@ internal static class Program
         }
 
         // A folder without a current savegame.vrb needs an explicit --subsave target.
-        if (positional[1] != "subsaves" && opts.MasterFile == null && !File.Exists(Path.Combine(saveDir, "savegame.vrb")))
+        if (positional[1] != "subsaves" && positional[1] != "session" && opts.MasterFile == null && !File.Exists(Path.Combine(saveDir, "savegame.vrb")))
         {
             Console.Error.WriteLine($"'{saveDir}' has no current savegame.vrb. Pick an autosave slot or backup: add --subsave <slot#|fileName|path>  (list targets: SE2SaveEditor.exe \"{positional[0]}\" subsaves).");
             return 1;
@@ -136,6 +136,7 @@ internal static class Program
             switch (positional[1])
             {
                 case "subsaves": return CmdSubsaves(saveDir);
+                case "session": return SaveEngine.SessionProbe(saveDir);
                 case "grids": return CmdGrids(saveDir, opts);
                 case "blocks": return CmdBlocks(saveDir, opts);
                 case "delete": return CmdDelete(saveDir, opts);
@@ -146,7 +147,7 @@ internal static class Program
                 case "findstring": return CmdFindString(saveDir, positional.Count > 2 ? positional[2] : null);
                 case "clone": return CmdClone(saveDir, positional.Count > 2 ? positional[2] : null);
                 default:
-                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | delete | move | power-off | detectors-off | clear-debug-flag | findstring | clone");
+                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | delete | move | power-off | detectors-off | clear-debug-flag | findstring | clone | session");
                     return 1;
             }
         }
@@ -985,6 +986,8 @@ EDIT COMMANDS (modify only the target file; a backup is taken first)
                              Default pattern = the save's DisplayName. Read-only diagnostic.
   clone <newName>            Copy this save to a new SaveGames folder under <newName>, set the
                              copy's display name to <newName>, clear its debug flag. Source untouched.
+  session                    Diagnostic: catalog the entity ids sessioncomponents.vrb references
+                             and which of them land on grids (session-protection preview). Read-only.
 
 GRID SELECTION (a grid matches if it meets ANY of the given criteria)
   --name <text>              Grid name substring, case-insensitive. Repeatable.
@@ -996,7 +999,7 @@ GRID SELECTION (a grid matches if it meets ANY of the given criteria)
 
 DEBRIS REPORT (delete-only)
   --debris                   Report small NON-player grids (real PCU below the threshold) that
-                             the ownership rule refuses. They are NEVER deleted — hard coded
+                             the ownership rule refuses. They are NEVER deleted â€” hard coded
                              rule: only player-owned grids are ever modified.
   --debris-pcu <n>           Debris cut-off in PCU. Valid 1..99 (default 10); must be < 100.
 
@@ -1035,6 +1038,9 @@ NOTES
     the save are mutated. No flag or option can expand the selection to non-player grids;
     explicit --name/--id targeting of a non-player grid is always refused, and there is no
     --force override.
+  * Session guard (HARD CODED RULE): any grid whose entity id is referenced from
+    sessioncomponents.vrb is never modified (no delete/move/power-off/detector-off). If
+    sessioncomponents.vrb exists but cannot be read, all edits are refused (fail closed).
   * Only the target file is modified (savegame.vrb, or the file chosen with --subsave).
     sessioncomponents.vrb / assetjournal.vrb / modlist.vrb are never touched (power state
     lives on the grid component inside savegame.vrb).

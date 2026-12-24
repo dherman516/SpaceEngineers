@@ -73,6 +73,14 @@ public static class SaveEngine
             if (grid == null) continue;
 
             var g = new GridInfo { Eob = eob, GridOb = grid, Index = i };
+            // Entity id for the session-reference guard (issue #6): bundle.Entities is parallel to
+            // bundle.Builders, and the read context's proxy maps Entity <-> int id. Populated only
+            // when the bundle was read through DeserializeBundleFile (which captures the maps).
+            if (_loadedEntityToId != null && bundle.Entities != null && i < bundle.Entities.Count)
+            {
+                var ent = bundle.Entities[i];
+                if (ent != null && _loadedEntityToId.TryGetValue(ent, out int eid)) g.EntityId = eid;
+            }
             g.Id = eob.DebugName ?? "?";
             string name = null;
             var df = grid.GetType().GetField("DisplayName");
@@ -163,19 +171,20 @@ public static class SaveEngine
     {
         public List<GridInfo> Actionable = new();
         public List<GridInfo> RefusedExplicit = new();
+        public List<GridInfo> SessionRefused = new();
         public int SkippedNonPlayer;
         public int DebrisRefused;
         public int MatchedCount;
         public string Error;
     }
 
-    public static GuardedSelection SelectGuarded(List<GridInfo> grids, Options o, WorldPos? player, string playerOwner, bool allowDebris)
+    public static GuardedSelection SelectGuarded(List<GridInfo> grids, Options o, WorldPos? player, string playerOwner, bool allowDebris, HashSet<int> sessionProtected)
     {
         var r = new GuardedSelection();
         int debrisThreshold = PcuTable.ResolveDebrisThreshold(o.DebrisPcu);
         if (o.All)
         {
-            foreach (var g in grids) Classify(r, g, false, true, playerOwner, allowDebris, debrisThreshold);
+            foreach (var g in grids) Classify(r, g, false, true, playerOwner, allowDebris, debrisThreshold, sessionProtected);
             return r;
         }
         bool hasCriteria = o.Names.Count > 0 || o.Ids.Count > 0 || o.BeyondKm.HasValue || o.BelowBlocks.HasValue;
@@ -204,15 +213,21 @@ public static class SaveEngine
             if (!byRange && o.BeyondKm.HasValue && g.Position.HasValue && player.HasValue)
                 if (g.Position.Value.DistanceTo(player.Value) > o.BeyondKm.Value * 1000.0) byRange = true;
             if (!byRange && o.BelowBlocks.HasValue && g.Blocks < o.BelowBlocks.Value) byRange = true;
-            Classify(r, g, byName, byRange, playerOwner, allowDebris, debrisThreshold);
+            Classify(r, g, byName, byRange, playerOwner, allowDebris, debrisThreshold, sessionProtected);
         }
         return r;
     }
 
-    public static void Classify(GuardedSelection r, GridInfo g, bool byName, bool byRange, string playerOwner, bool allowDebris, int debrisThreshold)
+    public static void Classify(GuardedSelection r, GridInfo g, bool byName, bool byRange, string playerOwner, bool allowDebris, int debrisThreshold, HashSet<int> sessionProtected)
     {
         if (!byName && !byRange) return;
         r.MatchedCount++;
+        // Session-reference guard (issue #6): a grid whose entity id is referenced from
+        // sessioncomponents.vrb (missions, procedural generation, encounters) is NEVER modified —
+        // deleting or moving it leaves a dangling reference that crashes the game on load.
+        // This outranks the ownership rule: even a player-owned session-referenced grid is refused.
+        if (sessionProtected != null && g.EntityId >= 0 && sessionProtected.Contains(g.EntityId))
+        { r.SessionRefused.Add(g); return; }
         if (IsPlayerOwner(g.Owner, playerOwner)) { r.Actionable.Add(g); return; }
         // HARD CODED RULE: only player-owned grids are ever modified. No flag or option may
         // expand the selection to non-player grids. Small non-player debris (real PCU below the
@@ -226,7 +241,7 @@ public static class SaveEngine
     // Shared prelude for every mutating command. Returns 0 with `sel` filled, or a non-zero
     // exit code when the operation must be refused / has nothing to act on.
     public static int GuardPrelude(EntityBundle bundle, List<GridInfo> grids, Options o, WorldPos? player,
-        out string playerOwner, out List<GridInfo> sel, bool allowDebris)
+        string saveDir, out string playerOwner, out List<GridInfo> sel, bool allowDebris)
     {
         playerOwner = ResolvePlayerIdentity(bundle, out _);
         sel = null;
@@ -237,8 +252,22 @@ public static class SaveEngine
                 "There is no --force override; this guard is absolute.");
             return 1;
         }
-        var gs = SelectGuarded(grids, o, player, playerOwner, allowDebris);
+        // Session-reference guard (issue #6): catalog the entity ids referenced from
+        // sessioncomponents.vrb and refuse to modify any grid carrying one of them.
+        // Fail closed: if the session file exists but cannot be read, the operation
+        // is refused — we cannot prove which grids are session-referenced.
+        var session = LoadSessionProtection(saveDir);
+        if (!session.Available)
+        {
+            CoreEnv.Error($"REFUSING to modify: sessioncomponents.vrb exists but could not be read ({session.Error}). " +
+                "Without a complete reference catalog we cannot prove which grids are session-referenced; " +
+                "no files will be modified.");
+            return 1;
+        }
+        var gs = SelectGuarded(grids, o, player, playerOwner, allowDebris, session.ProtectedIds);
         if (gs.Error != null) { CoreEnv.Error(gs.Error); return 1; }
+        foreach (var g in gs.SessionRefused)
+            CoreEnv.Info($"REFUSED: grid '{g.Name}' (entity id {g.EntityId}) is referenced from sessioncomponents.vrb; it will NOT be modified (deleting or moving a session-referenced grid can crash the game on load).");
         foreach (var g in gs.RefusedExplicit)
             CoreEnv.Info($"REFUSED: grid '{g.Name}' (owner {g.Owner}) is not owned by the player (owner {playerOwner}); it will NOT be modified.");
         if (gs.SkippedNonPlayer > 0)
@@ -248,7 +277,10 @@ public static class SaveEngine
         if (gs.Actionable.Count == 0)
         {
             if (gs.MatchedCount == 0) { CoreEnv.Info("no grids matched the selection criteria."); return 3; }
-            CoreEnv.Info("ownership guard: nothing left to act on (every matched grid was non-player); no files modified.");
+            if (gs.SessionRefused.Count > 0)
+                CoreEnv.Info("session guard: nothing left to act on (every matched grid is referenced from sessioncomponents.vrb); no files modified.");
+            else
+                CoreEnv.Info("ownership guard: nothing left to act on (every matched grid was non-player); no files modified.");
             return 1;
         }
         sel = gs.Actionable;
@@ -308,7 +340,7 @@ public static class SaveEngine
         var bundle = DeserializeBundle(saveDir, o.MasterFile);
         var grids = EnumerateGrids(bundle);
         var player = FindPlayerPosition(bundle);
-        int guard = GuardPrelude(bundle, grids, o, player, out string playerOwner, out var sel, false);
+        int guard = GuardPrelude(bundle, grids, o, player, saveDir, out string playerOwner, out var sel, false);
         if (guard != 0) return guard;
         var npSnapshot = SnapshotNonPlayer(grids, playerOwner);
 
@@ -336,7 +368,7 @@ public static class SaveEngine
         var bundle = DeserializeBundle(saveDir, o.MasterFile);
         var grids = EnumerateGrids(bundle);
         var player = FindPlayerPosition(bundle);
-        int guard = GuardPrelude(bundle, grids, o, player, out string playerOwner, out var sel, false);
+        int guard = GuardPrelude(bundle, grids, o, player, saveDir, out string playerOwner, out var sel, false);
         if (guard != 0) return guard;
         var npSnapshot = SnapshotNonPlayer(grids, playerOwner);
 
@@ -427,7 +459,7 @@ public static class SaveEngine
         var bundle = DeserializeBundle(saveDir, o.MasterFile);
         var grids = EnumerateGrids(bundle);
         var player = FindPlayerPosition(bundle);
-        int guard = GuardPrelude(bundle, grids, o, player, out string playerOwner, out var sel, false);
+        int guard = GuardPrelude(bundle, grids, o, player, saveDir, out string playerOwner, out var sel, false);
         if (guard != 0) return guard;
         var npSnapshot = SnapshotNonPlayer(grids, playerOwner);
         if (o.NearPlayerM.HasValue && player == null)
@@ -562,7 +594,7 @@ public static class SaveEngine
         var bundle = DeserializeBundle(saveDir, o.MasterFile);
         var grids = EnumerateGrids(bundle);
         var player = FindPlayerPosition(bundle);
-        int guard = GuardPrelude(bundle, grids, o, player, out string playerOwner, out var sel, o.Debris);
+        int guard = GuardPrelude(bundle, grids, o, player, saveDir, out string playerOwner, out var sel, o.Debris);
         if (guard != 0) return guard;
         var actedIndices = new HashSet<int>();
         foreach (var g in sel) actedIndices.Add(g.Index);
@@ -1089,6 +1121,278 @@ public static class SaveEngine
     }
 
     // ========================================================================
+    // Offline DefinitionManager + logging entity proxy (session probe)
+    // ========================================================================
+    // Reading sessioncomponents.vrb offline fails with "PostProcessor X is not
+    // present": the serializer reaches a DefinitionManager whose post-processor
+    // cache is empty (the game fills it from the content pipeline, which we
+    // don't have). Fix: construct a DefinitionManager ourselves, register every
+    // instantiable DefinitionPostProcessor found in the loaded assemblies, and
+    // point the Singleton base's Instance at it so the serializer finds it.
+
+    private static object BuildOfflineDefinitionManager()
+    {
+        Type dmType = null;
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            dmType = asm.GetType("Keen.VRage.Library.Definitions.DefinitionManager");
+            if (dmType != null) break;
+        }
+        if (dmType == null) { CoreEnv.Error("DefinitionManager type not found"); return null; }
+
+        // The Singleton<T> base auto-creates Instance on first access (read-only
+        // property). The serializer reaches THAT instance, so grab it and populate
+        // its cache rather than constructing a separate manager nobody will see.
+        object dm = null;
+        const BindingFlags SF = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        for (Type t = dmType; t != null; t = t.BaseType)
+        {
+            PropertyInfo instP = t.GetProperty("Instance", SF);
+            if (instP != null)
+            {
+                dm = instP.GetValue(null);
+                CoreEnv.Info($"using existing singleton Instance ({dm?.GetType().Name ?? "null"})");
+                break;
+            }
+            FieldInfo instF = t.GetField("Instance", SF);
+            if (instF != null && !instF.IsInitOnly)
+            {
+                dm = instF.GetValue(null);
+                if (dm == null) { dm = Activator.CreateInstance(dmType); instF.SetValue(null, dm); CoreEnv.Info($"created and set Instance field on {t.Name}"); }
+                break;
+            }
+        }
+        if (dm == null) { dm = Activator.CreateInstance(dmType); CoreEnv.Info("constructed DefinitionManager directly (no singleton slot found)"); }
+
+        // Populate _postProcessorCache (Dictionary<Type, DefinitionPostProcessor>).
+        Type ppBase = null;
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            ppBase = asm.GetType("Keen.VRage.Library.Definitions.DefinitionPostProcessor");
+            if (ppBase != null) break;
+        }
+        if (ppBase == null) { CoreEnv.Error("DefinitionPostProcessor type not found"); return dm; }
+
+        var cacheField = dmType.GetField("_postProcessorCache", BindingFlags.NonPublic | BindingFlags.Instance);
+        object cache = cacheField.GetValue(dm);
+        Type cacheType = cache.GetType();
+        PropertyInfo indexer = cacheType.GetProperty("Item");
+
+        int added = 0;
+        var failed = new List<string>();
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            Type[] types;
+            try { types = asm.GetTypes(); }
+            catch (ReflectionTypeLoadException rle) { types = rle.Types; }
+            catch { continue; }
+            if (types == null) continue;
+            foreach (var t in types)
+            {
+                if (t == null || t.IsAbstract || t.IsInterface || t.IsGenericTypeDefinition) continue;
+                if (!ppBase.IsAssignableFrom(t)) continue;
+                object proc = null;
+                try { proc = Activator.CreateInstance(t); }
+                catch
+                {
+                    try
+                    {
+                        ConstructorInfo ctor = t.GetConstructor(
+                            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                            null, Type.EmptyTypes, null);
+                        if (ctor != null) proc = ctor.Invoke(null);
+                    }
+                    catch { }
+                }
+                if (proc == null) { failed.Add(t.FullName); continue; }
+                try { indexer.SetValue(cache, proc, new object[] { t }); added++; }
+                catch (Exception ex) { failed.Add(t.FullName + " -> " + (ex.InnerException?.Message ?? ex.Message)); }
+            }
+        }
+        CoreEnv.Info($"offline DefinitionManager built: {added} post-processors registered, {failed.Count} not instantiable");
+        int shown = 0;
+        foreach (var f in failed)
+        {
+            if (shown++ >= 12) { CoreEnv.Info($"  ... ({failed.Count - 12} more)"); break; }
+            CoreEnv.Info($"  skipped: {f}");
+        }
+        return dm;
+    }
+
+    /// <summary>Entity proxy wrapper: logs every entity-id lookup (reference
+    /// resolution) while delegating to the real proxy. The catalog of entity
+    /// ids referenced from sessioncomponents.vrb = the logged lookup ids.</summary>
+    private sealed class LoggingEntityProxy : Keen.VRage.DCS.Serialization.IEntityProxySerializationContext
+    {
+        private readonly Keen.VRage.DCS.Serialization.EntityProxySerializationContext _inner;
+        public readonly HashSet<int> ReferencedIds = new HashSet<int>();
+        /// <summary>Raw order of GetEntity calls (diagnostic: sweep vs targeted refs).</summary>
+        public readonly List<int> CallOrder = new List<int>();
+        public LoggingEntityProxy(Keen.VRage.DCS.Serialization.EntityProxySerializationContext inner) { _inner = inner; }
+        public Keen.VRage.DCS.Serialization.EntityProxySerializationContext Inner => _inner;
+        public Keen.VRage.DCS.Components.Entity GetEntity(int id) { ReferencedIds.Add(id); CallOrder.Add(id); return _inner.GetEntity(id); }
+        public int GetEntityId(Keen.VRage.DCS.Components.Entity e) { return _inner.GetEntityId(e); }
+    }
+
+    private static SerializationContext MakeSessionReadContext(FileStream fs, LoggingEntityProxy logProxy)
+    {
+        var builder = new Keen.VRage.Library.Utils.ServiceLocatorContext.Builder()
+            .Add(logProxy)
+            .Add<Keen.VRage.DCS.Serialization.IEntityProxySerializationContext>(logProxy)
+            .Add(new OfflineDefinitionContext())
+            .Add<Keen.VRage.Library.Definitions.UnknownDefinitionReferencesContext>(
+                new Keen.VRage.Library.Definitions.UnknownDefinitionReferencesContext());
+        return new SerializationContext(fs, "read", builder);
+    }
+
+    /// <summary>Read a .vrb bundle and return the full set of entity ids its
+    /// proxy registered (used to compare session references against savegame ids).</summary>
+    private static HashSet<int> ReadEntityIdSet(string vrb)
+    {
+        var ids = new HashSet<int>();
+        PushGameMetadataContext();
+        using var fs = File.OpenRead(vrb);
+        using var ctx = MakeReadContext(fs);
+        using var reader = new BinaryArchiveReader(ctx);
+        reader.ReadMainChunk<EntityBundle>();
+        var proxy = ctx.Get<Keen.VRage.DCS.Serialization.IEntityProxySerializationContext>()
+            as Keen.VRage.DCS.Serialization.EntityProxySerializationContext;
+        if (proxy != null) foreach (int id in proxy.IdToEntity.Keys) ids.Add(id);
+        return ids;
+    }
+
+    private static int MinId(HashSet<int> ids) { int m = int.MaxValue; foreach (int i in ids) if (i < m) m = i; return m; }
+    private static int MaxId(HashSet<int> ids) { int m = int.MinValue; foreach (int i in ids) if (i > m) m = i; return m; }
+
+    /// <summary>Report the reference catalog: ids the session file looked up via
+    /// the entity proxy, flagged when they also exist in savegame.vrb.</summary>
+    private static void ReportIdCatalog(string label, LoggingEntityProxy logProxy, HashSet<int> savegameIds)
+    {
+        var refs = new List<int>(logProxy.ReferencedIds);
+        refs.Sort();
+        CoreEnv.Info($"{label} catalog: {refs.Count} entity-id lookups" +
+            (refs.Count > 0 ? $" min={refs[0]} max={refs[^1]}" : ""));
+        int shown = 0;
+        foreach (int id in refs)
+        {
+            if (shown++ >= 40) { CoreEnv.Info($"  ... ({refs.Count - 40} more)"); break; }
+            CoreEnv.Info($"  id={id}{(savegameIds.Contains(id) ? " [IN SAVEGAME]" : "")}");
+        }
+        var ids = new List<int>(logProxy.Inner.IdToEntity.Keys);
+        ids.Sort();
+        int cross = 0;
+        foreach (int id in ids) if (savegameIds.Contains(id)) cross++;
+        CoreEnv.Info($"{label} proxy-registered ids: {ids.Count}" +
+            (ids.Count > 0 ? $" min={ids[0]} max={ids[^1]}" : "") + $", of which {cross} also in savegame.vrb");
+    }
+
+    /// <summary>Decisive classification of the reference set: a strictly sequential
+    /// 0..N-1 call pattern = bulk sweep / registry walk (id-space artifact), scattered
+    /// or repeated ids = targeted semantic references.</summary>
+    private static void ReportCallOrder(LoggingEntityProxy logProxy)
+    {
+        var order = logProxy.CallOrder;
+        CoreEnv.Info($"call-order analysis: {order.Count} GetEntity calls, {logProxy.ReferencedIds.Count} distinct ids");
+        if (order.Count == 0) return;
+        var sb = new StringBuilder();
+        int shown = 0;
+        foreach (int id in order)
+        {
+            if (shown++ >= 30) break;
+            if (sb.Length > 0) sb.Append(", ");
+            sb.Append(id);
+        }
+        CoreEnv.Info($"  first {Math.Min(30, order.Count)} calls in raw order: {sb}");
+        bool ascending = true;
+        for (int i = 1; i < order.Count; i++) if (order[i] <= order[i - 1]) { ascending = false; break; }
+        int inSeq = 0;
+        for (int i = 0; i < order.Count; i++) if (order[i] == i) inSeq++;
+        var repeats = new Dictionary<int, int>();
+        foreach (int id in order) repeats[id] = repeats.GetValueOrDefault(id) + 1;
+        int maxRepeat = 0, repeatId = -1;
+        foreach (var kv in repeats) if (kv.Value > maxRepeat) { maxRepeat = kv.Value; repeatId = kv.Key; }
+        CoreEnv.Info($"  strictly ascending: {ascending}; call i requests id i: {inSeq}/{order.Count}" +
+            (inSeq == order.Count ? "  => PERFECT SEQUENTIAL SWEEP (bulk artifact)" : "  => scattered/targeted (semantic)"));
+        CoreEnv.Info($"  most-referenced id: {repeatId} x{maxRepeat}");
+    }
+
+    // ========================================================================
+    // Session-reference guard (issue #6)
+    // ========================================================================
+    // sessioncomponents.vrb references world entities by the SAME int ids as
+    // savegame.vrb (proven: mapping 1761/1761 confirmed; the session enumerates a
+    // dense id range 0..4121 in sequential call order = its real reference list,
+    // with repeats like id 0 x3; savegame covers those ids plus 4122..6420).
+    // Deleting or moving a grid whose id the session file references leaves a
+    // dangling reference that crashes the game on load. LoadSessionProtection
+    // catalogs those ids; the guard refuses to modify any grid whose entity id
+    // is in the protected set.
+
+    public sealed class SessionProtection
+    {
+        /// <summary>True when the referenced set is complete: no session file, or the read
+        /// succeeded. False = the read failed, so callers must refuse (fail closed).</summary>
+        public bool Available;
+        /// <summary>Every entity id the session file looked up via the entity proxy.</summary>
+        public HashSet<int> ReferencedIds = new();
+        /// <summary>Referenced ids that also exist in savegame.vrb = the protected set.</summary>
+        public HashSet<int> ProtectedIds = new();
+        public string Error;
+    }
+
+    /// <summary>Build the session-protection set for `saveDir`. Requires the savegame id map to be
+    /// captured first (DeserializeBundleFile does that), which every mutating command does.</summary>
+    public static SessionProtection LoadSessionProtection(string saveDir)
+    {
+        var sp = new SessionProtection();
+        string path = Path.Combine(saveDir, "sessioncomponents.vrb");
+        if (!File.Exists(path))
+        {
+            sp.Available = true;
+            CoreEnv.Info("no sessioncomponents.vrb in this save; nothing to protect (session guard not applied).");
+            return sp;
+        }
+        try
+        {
+            foreach (string name in new[] { "Game2.Simulation", "Game2.Game", "VRage.Core.Game" })
+                try { Assembly.Load(name); } catch { /* resolver will handle if needed */ }
+            Type snapType = null;
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                snapType = asm.GetType("Keen.Game2.Simulation.RuntimeSystems.Saves.SessionComponentsSnapshot");
+                if (snapType != null) break;
+            }
+            if (snapType == null) { sp.Error = "SessionComponentsSnapshot type not found in loaded assemblies"; return sp; }
+            PushGameMetadataContext();
+            BuildOfflineDefinitionManager();
+            var realProxy = new Keen.VRage.DCS.Serialization.EntityProxySerializationContext();
+            var logProxy = new LoggingEntityProxy(realProxy);
+            using var fs = File.OpenRead(path);
+            using var ctx = MakeSessionReadContext(fs, logProxy);
+            using var reader = new BinaryArchiveReader(ctx);
+            var mi = typeof(BinaryArchiveReader).GetMethod("ReadMainChunk").MakeGenericMethod(snapType);
+            mi.Invoke(reader, null);
+            sp.ReferencedIds = new HashSet<int>(logProxy.ReferencedIds);
+            if (_loadedIdToEntity == null)
+            {
+                sp.Error = "savegame entity-id map not captured (read savegame.vrb through DeserializeBundleFile first)";
+                return sp;
+            }
+            foreach (int id in sp.ReferencedIds)
+                if (_loadedIdToEntity.ContainsKey(id)) sp.ProtectedIds.Add(id);
+            sp.Available = true;
+            CoreEnv.Info($"sessioncomponents.vrb guard: {sp.ReferencedIds.Count} entity-id references cataloged; " +
+                $"{sp.ProtectedIds.Count} of them point at entities in savegame.vrb and are protected from modification.");
+        }
+        catch (Exception ex)
+        {
+            Exception inner = ex is TargetInvocationException tie ? tie.InnerException ?? ex : ex;
+            sp.Error = $"{inner.GetType().Name}: {Trunc(inner.Message, 200)}";
+        }
+        return sp;
+    }
+
+    // ========================================================================
     // Entity id preservation across read -> write
     // ========================================================================
     // Every Entity reference in a save file is stored as a plain int
@@ -1143,6 +1447,421 @@ public static class SaveEngine
         int min = ids.Count > 0 ? ids[0] : -1;
         int max = ids.Count > 0 ? ids[^1] : -1;
         return $"ids={ids.Count} min={min} max={max} sha={fp}";
+    }
+
+    // ========================================================================
+    // sessioncomponents.vrb probe (diagnostic, read-only)
+    // ========================================================================
+    // sessioncomponents.vrb holds session-component state (procedural generation,
+    // encounters, missions...) and references world entities by the same int ids
+    // as savegame.vrb. Before we can guard grids against session references we
+    // need to know: (a) whether the EntityBundle root type applies to this file,
+    // (b) what other bundle/root types the game DLLs expose, (c) what the archive
+    // reader offers. This probe answers all three without writing anything.
+
+    public static int SessionProbe(string saveDir)
+    {
+        string path = Path.Combine(saveDir, "sessioncomponents.vrb");
+        if (!File.Exists(path)) { CoreEnv.Error($"no sessioncomponents.vrb in '{saveDir}'"); return 1; }
+        CoreEnv.Info($"probing '{path}' ({new FileInfo(path).Length:N0} bytes)");
+
+        // The archive reader told us the exact chunk type: SessionComponentsSnapshot.
+        // Force-load candidate assemblies first (CoreEnv's resolver loads them from GameDir).
+        foreach (string name in new[] { "Game2.Simulation", "Game2.Game", "VRage.Core.Game" })
+            try { Assembly.Load(name); } catch { /* resolver will handle if needed */ }
+        Type snapType = null;
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            snapType = asm.GetType("Keen.Game2.Simulation.RuntimeSystems.Saves.SessionComponentsSnapshot");
+            if (snapType != null) break;
+        }
+        if (snapType == null) { CoreEnv.Error("SessionComponentsSnapshot type not found in loaded assemblies"); return 1; }
+        CoreEnv.Info($"snapshot type: {snapType.FullName} (public={snapType.IsPublic}, asm={snapType.Assembly.GetName().Name})");
+
+        // Catalog baseline: the entity ids savegame.vrb registers. Session
+        // references point at these same ints, so anything the session file
+        // looks up that lands in this set is a savegame entity (a grid, if the
+        // id belongs to one).
+        string savegamePath = Path.Combine(saveDir, "savegame.vrb");
+        // Deserialize savegame.vrb through the normal path so the entity-proxy maps
+        // (_loadedIdToEntity / _loadedEntityToId) are captured — the mapping the
+        // session guard relies on (bundle.Entities[i] -> int id) must be proven here.
+        EntityBundle bundle = null;
+        HashSet<int> savegameIds = new HashSet<int>();
+        if (File.Exists(savegamePath))
+        {
+            bundle = DeserializeBundleFile(savegamePath);
+            if (_loadedIdToEntity != null) foreach (int id in _loadedIdToEntity.Keys) savegameIds.Add(id);
+        }
+        CoreEnv.Info($"savegame.vrb entity ids: {savegameIds.Count}" +
+            (savegameIds.Count > 0 ? $" min={MinId(savegameIds)} max={MaxId(savegameIds)}" : ""));
+
+        // Read the main chunk with the correct root type.
+        object snapshot = null;
+        LoggingEntityProxy logProxy = null;
+        BinaryArchiveReader reader = null;
+        SerializationContext ctx = null;
+        try
+        {
+            PushGameMetadataContext();
+            BuildOfflineDefinitionManager();
+            var realProxy = new Keen.VRage.DCS.Serialization.EntityProxySerializationContext();
+            logProxy = new LoggingEntityProxy(realProxy);
+            using var fs = File.OpenRead(path);
+            ctx = MakeSessionReadContext(fs, logProxy);
+            reader = new BinaryArchiveReader(ctx);
+            var mi = typeof(BinaryArchiveReader).GetMethod("ReadMainChunk").MakeGenericMethod(snapType);
+            snapshot = mi.Invoke(reader, null);
+            CoreEnv.Info("RESULT: SessionComponentsSnapshot read SUCCEEDED");
+        }
+        catch (Exception ex)
+        {
+            Exception inner = ex is TargetInvocationException tie ? tie.InnerException ?? ex : ex;
+            CoreEnv.Info($"RESULT: snapshot read FAILED: {inner.GetType().Name}: {Trunc(inner.Message, 400)}");
+            if (inner.InnerException != null)
+                CoreEnv.Info($"  inner: {inner.InnerException.GetType().Name}: {Trunc(inner.InnerException.Message, 300)}");
+            // Diagnostics even on failure: what the snapshot type looks like, what
+            // chunks the archive index holds, and how definition processors register.
+            DumpTypeShape(snapType);
+            if (reader != null) DumpChunkIndex(reader);
+            DumpProcessorSurface();
+            DumpDefinitionManagerSurface();
+            DumpRegistrationSurface();
+            // Partial catalog: the read died deep in the file; ids looked up
+            // before the failure point may already form a (partial) reference set.
+            if (logProxy != null) ReportIdCatalog("partial", logProxy, savegameIds);
+            return 2;
+        }
+
+        // Full catalog: every entity id the session file referenced.
+        ReportIdCatalog("session", logProxy, savegameIds);
+        ReportCallOrder(logProxy);
+        ReportBuilderIdMapping(bundle, logProxy, savegameIds);
+
+        // Dump the snapshot object's structure (fields + properties, shallow).
+        int dumpLines = 0;
+        DumpStructure(snapshot, 0, 2, new HashSet<object>(EqualityComparer<object>.Default), ref dumpLines);
+
+        // Sibling types in the same namespace (what the snapshot is composed of).
+        CoreEnv.Info("types in Keen.Game2.Simulation.RuntimeSystems.Saves:");
+        foreach (var t in snapType.Assembly.GetTypes())
+            if (t.Namespace == "Keen.Game2.Simulation.RuntimeSystems.Saves")
+                CoreEnv.Info("  " + (t.FullName ?? t.Name));
+        return 0;
+    }
+
+    /// <summary>Proves the mapping the session guard depends on: every bundle.Entities[i]
+    /// resolved through the proxy map captured during savegame.vrb deserialization. Also
+    /// reports which protected ids (session-referenced AND present in savegame) land on
+    /// actual grids — those are the grids the guard will refuse to modify.</summary>
+    private static void ReportBuilderIdMapping(EntityBundle bundle, LoggingEntityProxy logProxy, HashSet<int> savegameIds)
+    {
+        CoreEnv.Info("mapping verification (bundle.Entities[i] -> _loadedEntityToId):");
+        if (bundle == null || bundle.Entities == null || _loadedEntityToId == null)
+        {
+            CoreEnv.Error("  cannot verify: bundle, bundle.Entities or the captured id map is null");
+            return;
+        }
+        int resolved = 0, total = bundle.Entities.Count;
+        for (int i = 0; i < total; i++)
+        {
+            var ent = bundle.Entities[i];
+            if (ent == null) continue;
+            if (_loadedEntityToId.TryGetValue(ent, out _)) resolved++;
+        }
+        CoreEnv.Info($"  {resolved}/{total} entities resolved through the proxy map" +
+            (resolved == total && total > 0 ? " (mapping CONFIRMED)" : resolved == 0 ? " (mapping FAILED — guard cannot trust ids)" : " (partial mapping)"));
+
+        var protectedIds = new HashSet<int>(logProxy.ReferencedIds);
+        protectedIds.IntersectWith(savegameIds);
+        CoreEnv.Info($"  protected ids (session-referenced AND in savegame): {protectedIds.Count}");
+
+        var grids = EnumerateGrids(bundle);
+        int withId = 0, protectedGrids = 0;
+        foreach (var g in grids)
+        {
+            if (g.EntityId >= 0) withId++;
+            if (g.EntityId >= 0 && protectedIds.Contains(g.EntityId))
+            {
+                protectedGrids++;
+                CoreEnv.Info($"  PROTECTED GRID: builder#{g.Index} id={g.EntityId} '{g.Name}' owner={g.Owner}");
+            }
+        }
+        CoreEnv.Info($"  grids: {grids.Count} total, {withId} with a resolved entity id, {protectedGrids} protected");
+        int notOnGrid = protectedIds.Count - protectedGrids;
+        if (notOnGrid > 0)
+            CoreEnv.Info($"  note: {notOnGrid} protected ids are NOT top-level grid entities (child blocks / non-grid entities); " +
+                "the guard currently protects only grids whose own entity id is protected.");
+    }
+
+    // Reflection-based structure dump with cycle guard + line cap.
+    private static void DumpStructure(object obj, int depth, int maxDepth, HashSet<object> visited, ref int lines)
+    {
+        if (obj == null || depth > maxDepth || lines > 400) return;
+        if (!visited.Add(obj)) return;
+        Type t = obj.GetType();
+        if (t.IsPrimitive || obj is string || obj is System.Type) return;
+
+        const BindingFlags F = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        foreach (var f in t.GetFields(F))
+        {
+            if (lines++ > 400) { CoreEnv.Info("  ... (dump truncated)"); return; }
+            object val;
+            try { val = f.GetValue(obj); } catch { continue; }
+            CoreEnv.Info($"{new string(' ', depth * 2)}{t.Name}.{f.Name}: {f.FieldType.Name}" + DescribeValue(val));
+            if (depth < maxDepth) Recurse(val, depth + 1, maxDepth, visited, ref lines);
+        }
+        foreach (var p in t.GetProperties(F))
+        {
+            if (p.GetMethod == null || !p.GetMethod.IsPublic) continue;
+            if (lines++ > 400) { CoreEnv.Info("  ... (dump truncated)"); return; }
+            object val;
+            try { val = p.GetValue(obj); } catch { continue; }
+            CoreEnv.Info($"{new string(' ', depth * 2)}{t.Name}.{p.Name}: {p.PropertyType.Name}" + DescribeValue(val));
+            if (depth < maxDepth) Recurse(val, depth + 1, maxDepth, visited, ref lines);
+        }
+    }
+
+    private static void Recurse(object val, int depth, int maxDepth, HashSet<object> visited, ref int lines)
+    {
+        if (val == null || depth > maxDepth) return;
+        if (val is System.Collections.IEnumerable seq && !(val is string))
+        {
+            int i = 0;
+            foreach (object item in seq)
+            {
+                if (i++ >= 3) break; // sample first few elements only
+                DumpStructure(item, depth, maxDepth, visited, ref lines);
+            }
+        }
+        else DumpStructure(val, depth, maxDepth, visited, ref lines);
+    }
+
+    private static string DescribeValue(object val)
+    {
+        if (val == null) return " = null";
+        if (val is System.Collections.IEnumerable seq && !(val is string))
+        {
+            int n = 0; foreach (var _ in seq) n++;
+            return $" [{n} items]";
+        }
+        string s = val.ToString();
+        if (s != null && s.Length <= 60 && !s.Contains("\n")) return $" = {s}";
+        return "";
+    }
+
+    // Dump the declared members of a type (shape of the snapshot type).
+    private static void DumpTypeShape(Type t)
+    {
+        CoreEnv.Info($"type shape {t.FullName}:");
+        const BindingFlags F = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+        int lines = 0;
+        foreach (var f in t.GetFields(F))
+        {
+            if (lines++ > 80) { CoreEnv.Info("  ... (truncated)"); break; }
+            CoreEnv.Info($"  field {f.Name}: {f.FieldType.Name}{(f.IsStatic ? " (static)" : "")}");
+        }
+        foreach (var p in t.GetProperties(F))
+        {
+            if (lines++ > 80) { CoreEnv.Info("  ... (truncated)"); break; }
+            CoreEnv.Info($"  prop  {p.Name}: {p.PropertyType.Name}");
+        }
+        foreach (var n in t.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
+            CoreEnv.Info($"  nested: {n.Name}");
+    }
+
+    // Enumerate the archive's chunk index (parsed at construction, independent of main-chunk deserialization).
+    private static void DumpChunkIndex(BinaryArchiveReader reader)
+    {
+        try
+        {
+            var fi = typeof(BinaryArchiveReader).GetField("_chunks", BindingFlags.NonPublic | BindingFlags.Instance);
+            var dict = fi?.GetValue(reader) as System.Collections.IEnumerable;
+            if (dict == null) { CoreEnv.Info("chunk index: _chunks unavailable"); return; }
+            int n = 0;
+            foreach (System.Collections.DictionaryEntry e in dict)
+            {
+                if (n++ > 200) { CoreEnv.Info("  ... (truncated)"); break; }
+                CoreEnv.Info($"  chunk '{e.Key}' -> {DescribeEntry(e.Value)}");
+            }
+            CoreEnv.Info($"chunk index: {n} entries");
+        }
+        catch (Exception ex) { CoreEnv.Info($"chunk index dump failed: {ex.GetType().Name}: {Trunc(ex.Message, 200)}"); }
+    }
+
+    private static string DescribeEntry(object entry)
+    {
+        if (entry == null) return "null";
+        var parts = new List<string>();
+        const BindingFlags F = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        foreach (var f in entry.GetType().GetFields(F))
+        {
+            object v;
+            try { v = f.GetValue(entry); } catch { continue; }
+            if (v == null || f.FieldType.IsPrimitive || v is string)
+                parts.Add($"{f.Name}={v}");
+        }
+        return entry.GetType().Name + " {" + string.Join(", ", parts) + "}";
+    }
+
+    // Find the definition-manager / post-processor registration surface.
+    private static void DumpProcessorSurface()
+    {
+        var seen = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            Type[] types;
+            try { types = asm.GetTypes(); }
+            catch (System.Reflection.ReflectionTypeLoadException rtle) { types = rtle.Types; }
+            foreach (var t in types)
+            {
+                if (t == null) continue;
+                string n = t.Name;
+                if (n.Contains("PostProcessor") || n.Contains("DefinitionManager"))
+                    seen.Add($"{t.FullName}  [{asm.GetName().Name}]");
+            }
+        }
+        CoreEnv.Info($"PostProcessor/DefinitionManager types ({seen.Count}):");
+        foreach (string s in seen) CoreEnv.Info("  " + s);
+
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            Type[] types;
+            try { types = asm.GetTypes(); }
+            catch (System.Reflection.ReflectionTypeLoadException rtle) { types = rtle.Types; }
+            foreach (var t in types)
+            {
+                if (t == null || !t.Name.Contains("DefinitionManager")) continue;
+                CoreEnv.Info($"methods of {t.FullName}:");
+                int lines = 0;
+                foreach (var m in t.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static
+                          | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+                {
+                    if (lines++ > 60) { CoreEnv.Info("  ... (truncated)"); break; }
+                    CoreEnv.Info("  " + m);
+                }
+            }
+        }
+    }
+
+    // Dig into the runtime DefinitionManager: how definitions/post-processors are
+    // registered, and whether BlockProgressionCheckpointProcessor exists as a type.
+    private static void DumpDefinitionManagerSurface()
+    {
+        Type dmType = null;
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            dmType = asm.GetType("Keen.VRage.Library.Definitions.DefinitionManager");
+            if (dmType != null) break;
+        }
+        if (dmType == null) { CoreEnv.Info("DefinitionManager type not found"); return; }
+        CoreEnv.Info($"DefinitionManager: {dmType.FullName} [{dmType.Assembly.GetName().Name}]");
+
+        const BindingFlags F = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+        CoreEnv.Info("  static properties:");
+        foreach (var p in dmType.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static))
+            CoreEnv.Info($"    {p.PropertyType.Name} {p.Name}");
+        CoreEnv.Info("  fields:");
+        foreach (var f in dmType.GetFields(F))
+            CoreEnv.Info($"    {(f.IsStatic ? "static " : "")}{f.FieldType.Name} {f.Name}");
+        CoreEnv.Info("  methods (declared):");
+        int lines = 0;
+        foreach (var m in dmType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic
+                  | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+        {
+            if (lines++ > 120) { CoreEnv.Info("    ... (truncated)"); break; }
+            CoreEnv.Info($"    {(m.IsStatic ? "static " : "")}{m.ReturnType.Name} {m.Name}" +
+                $"({string.Join(", ", Array.ConvertAll(m.GetParameters(), p => p.ParameterType.Name))})");
+        }
+
+        // Does the missing processor exist as a type? What interface/ctors does it have?
+        CoreEnv.Info("types whose name contains 'Checkpoint':");
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            Type[] types;
+            try { types = asm.GetTypes(); }
+            catch (System.Reflection.ReflectionTypeLoadException rtle) { types = rtle.Types; }
+            foreach (var t in types)
+            {
+                if (t == null || !t.Name.Contains("Checkpoint")) continue;
+                CoreEnv.Info($"  {t.FullName} [{asm.GetName().Name}]");
+                foreach (var i in t.GetInterfaces()) CoreEnv.Info($"    implements {i.Name}");
+                foreach (var c in t.GetConstructors())
+                    CoreEnv.Info($"    ctor({string.Join(", ", Array.ConvertAll(c.GetParameters(), p => p.ParameterType.Name))})");
+            }
+        }
+    }
+
+    // How does the deserializer obtain the DefinitionManager, and how are
+    // post-processors registered? Dump the construction surfaces of the
+    // registration types plus the entity-proxy's reference handling.
+    private static void DumpRegistrationSurface()
+    {
+        const BindingFlags F = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+        void DumpType(Type t)
+        {
+            if (t == null) { CoreEnv.Info("  type not found"); return; }
+            CoreEnv.Info($"  {t.FullName} [{t.Assembly.GetName().Name}] base={t.BaseType?.Name ?? "?"}");
+            foreach (var i in t.GetInterfaces()) CoreEnv.Info($"    implements {i.Name}");
+            CoreEnv.Info("    ctors:");
+            foreach (var c in t.GetConstructors(F))
+                CoreEnv.Info($"      ({string.Join(", ", Array.ConvertAll(c.GetParameters(), p => p.ParameterType.Name + " " + p.Name))})");
+            CoreEnv.Info("    fields:");
+            foreach (var f in t.GetFields(F))
+            {
+                string gt = f.FieldType.IsGenericType
+                    ? f.FieldType.Name.Substring(0, f.FieldType.Name.IndexOf('`')) + "<" +
+                      string.Join(", ", Array.ConvertAll(f.FieldType.GetGenericArguments(), g => g.Name)) + ">"
+                    : f.FieldType.Name;
+                CoreEnv.Info($"      {(f.IsStatic ? "static " : "")}{gt} {f.Name}");
+            }
+            CoreEnv.Info("    methods:");
+            int lines = 0;
+            foreach (var m in t.GetMethods(F | BindingFlags.DeclaredOnly))
+            {
+                if (lines++ > 60) { CoreEnv.Info("      ... (truncated)"); break; }
+                CoreEnv.Info($"      {(m.IsStatic ? "static " : "")}{m.ReturnType.Name} {m.Name}" +
+                    $"({string.Join(", ", Array.ConvertAll(m.GetParameters(), p => p.ParameterType.Name))})");
+            }
+        }
+
+        CoreEnv.Info("DefinitionManager ctors:");
+        Type dmType = null;
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            dmType = asm.GetType("Keen.VRage.Library.Definitions.DefinitionManager");
+            if (dmType != null) break;
+        }
+        if (dmType != null)
+            foreach (var c in dmType.GetConstructors(F))
+                CoreEnv.Info($"  ({string.Join(", ", Array.ConvertAll(c.GetParameters(), p => p.ParameterType.Name + " " + p.Name))})");
+
+        CoreEnv.Info("DefinitionManagerDefinitionSerializationContext:");
+        DumpType(dmType?.Assembly?.GetType("Keen.VRage.Library.Definitions.DefinitionManagerDefinitionSerializationContext"));
+
+        CoreEnv.Info("EntityProxySerializationContext:");
+        DumpType(typeof(Keen.VRage.DCS.Serialization.EntityProxySerializationContext));
+
+        CoreEnv.Info("IEntityProxySerializationContext interface:");
+        foreach (var m in typeof(Keen.VRage.DCS.Serialization.IEntityProxySerializationContext).GetMethods())
+            CoreEnv.Info($"  {m.ReturnType.Name} {m.Name}({string.Join(", ", Array.ConvertAll(m.GetParameters(), p => p.ParameterType.Name))})");
+
+        Type FindType(string fullName)
+        {
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type t = asm.GetType(fullName);
+                if (t != null) return t;
+            }
+            return null;
+        }
+
+        CoreEnv.Info("DefinitionManager full shape (cache key format):");
+        DumpType(dmType);
+        CoreEnv.Info("DefinitionPostProcessor base:");
+        DumpType(FindType("Keen.VRage.Library.Definitions.DefinitionPostProcessor"));
+        CoreEnv.Info("SubclassOf`1:");
+        DumpType(FindType("Keen.VRage.Library.Utils.SubclassOf`1"));
     }
 
     /// <summary>Resolve the target .vrb for an operation: the explicit masterFile
