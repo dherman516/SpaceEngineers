@@ -1573,4 +1573,73 @@ public static class SaveEngine
             return 2;
         }
     }
+
+    // ========================================================================
+    // Save display name (.container-info Meta.DisplayName)
+    // ========================================================================
+
+    /// <summary>Read Meta.DisplayName from the save folder's .container-info. null = absent/unparseable.</summary>
+    public static string ReadDisplayName(string saveDir) => ReadDisplayNameFile(ContainerInfoPath(saveDir));
+
+    private static string ReadDisplayNameFile(string containerInfoPath)
+    {
+        try
+        {
+            if (!File.Exists(containerInfoPath)) return null;
+            using var doc = JsonDocument.Parse(File.ReadAllText(containerInfoPath));
+            if (!doc.RootElement.TryGetProperty("$Value", out var value)) return null;
+            if (!value.TryGetProperty("Meta", out var meta)) return null;
+            if (!meta.TryGetProperty("DisplayName", out var dn)) return null;
+            return dn.ValueKind == JsonValueKind.String ? dn.GetString() : null;
+        }
+        catch { return null; }
+    }
+
+    /// <summary>
+    /// Set Meta.DisplayName in a .container-info file. Byte-preserving: only the
+    /// DisplayName string token changes, the rest of the JSON stays identical.
+    /// Backs up first, writes a temp file, verifies by re-read, then replaces.
+    /// </summary>
+    public static int SetDisplayName(string containerInfoPath, string newName, string logContext)
+    {
+        string text;
+        try { text = File.ReadAllText(containerInfoPath); }
+        catch (Exception ex) { CoreEnv.Error("failed to read .container-info: " + ex.Message); return 2; }
+
+        var match = Regex.Match(text, "\"DisplayName\"\\s*:\\s*\"(?:[^\"\\\\]|\\\\.)*\"");
+        if (!match.Success)
+        {
+            CoreEnv.Error("DisplayName property not found in .container-info; cannot rename.");
+            return 1;
+        }
+
+        string escaped = newName.Replace("\\", "\\\\").Replace("\"", "\\\"");
+        string newText = Regex.Replace(text, "(\"DisplayName\"\\s*:\\s*)\"(?:[^\"\\\\]|\\\\.)*\"",
+            m => m.Groups[1].Value + "\"" + escaped + "\"");
+
+        string tmp = containerInfoPath + ".new";
+        try
+        {
+            File.WriteAllText(tmp, newText);
+            if (ReadDisplayNameFile(tmp) != newName)
+            {
+                CoreEnv.Error("verification failed: re-read did not show the new DisplayName; original left untouched.");
+                TryDelete(tmp);
+                return 2;
+            }
+            string backup = BackupContainerInfo(containerInfoPath);
+            CoreEnv.Info($"backup: {backup}");
+            File.Move(tmp, containerInfoPath, overwrite: true);
+            CoreEnv.Info($"wrote {containerInfoPath} -> DisplayName='{newName}'");
+            EditLog.Record(Path.GetDirectoryName(containerInfoPath), $"{logContext} ok -> DisplayName='{newName}'");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            CoreEnv.Error("WRITE FAILED: " + ex);
+            EditLog.Record(Path.GetDirectoryName(containerInfoPath), $"{logContext} FAILED: {ex.Message}");
+            TryDelete(tmp);
+            return 2;
+        }
+    }
 }

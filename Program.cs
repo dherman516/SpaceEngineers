@@ -143,8 +143,10 @@ internal static class Program
                 case "power-off": case "poweroff": return CmdPowerOff(saveDir, opts);
                 case "detectors-off": case "detectors_off": case "detectors": return CmdDetectorsOff(saveDir, opts);
                 case "clear-debug-flag": case "clear-debug": return ClearDebugFlag(saveDir, opts.DryRun);
+                case "findstring": return CmdFindString(saveDir, positional.Count > 2 ? positional[2] : null);
+                case "clone": return CmdClone(saveDir, positional.Count > 2 ? positional[2] : null);
                 default:
-                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | delete | move | power-off | detectors-off | clear-debug-flag");
+                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | delete | move | power-off | detectors-off | clear-debug-flag | findstring | clone");
                     return 1;
             }
         }
@@ -797,6 +799,164 @@ internal static class Program
         }
     }
 
+    // ========================================================================
+    // findstring - search decompressed vrb main chunks for a string (read-only)
+    // ========================================================================
+
+    /// <summary>
+    /// Decompresses each .vrb's main chunk in the save folder and searches for a
+    /// pattern in both ASCII and UTF-16 forms. Default pattern = the save's
+    /// DisplayName from .container-info. Read-only; answers "where does this
+    /// string live?" without deserializing the bundle.
+    /// </summary>
+    private static int CmdFindString(string saveDir, string pattern)
+    {
+        if (string.IsNullOrWhiteSpace(pattern))
+        {
+            pattern = SaveEngine.ReadDisplayName(saveDir);
+            if (string.IsNullOrWhiteSpace(pattern))
+            {
+                Console.Error.WriteLine("findstring needs a pattern, and the save has no DisplayName to default to.");
+                return 1;
+            }
+            Console.WriteLine($"No pattern given; using the save's DisplayName '{pattern}'.");
+        }
+
+        Console.WriteLine($"Searching decompressed main chunks of every .vrb in '{saveDir}' for '{pattern}' (ASCII + UTF-16).");
+        int total = 0;
+        foreach (var f in Directory.GetFiles(saveDir, "*.vrb").OrderBy(x => x, StringComparer.Ordinal))
+        {
+            byte[] chunk;
+            try { chunk = MainChunkBytes(f); }
+            catch (Exception ex) { Console.WriteLine($"  {Path.GetFileName(f)}: skipped ({ex.Message})"); continue; }
+
+            var hits = new List<string>();
+            string latin = Encoding.Latin1.GetString(chunk);
+            int idx = 0;
+            while ((idx = latin.IndexOf(pattern, idx, StringComparison.Ordinal)) >= 0)
+            {
+                hits.Add($"ascii@0x{idx:X}");
+                idx += Math.Max(1, pattern.Length);
+                if (hits.Count >= 100) break;
+            }
+            int even = chunk.Length & ~1;
+            string uni = Encoding.Unicode.GetString(chunk, 0, even);
+            idx = 0;
+            while ((idx = uni.IndexOf(pattern, idx, StringComparison.Ordinal)) >= 0)
+            {
+                hits.Add($"utf16@byte0x{idx * 2:X}");
+                idx += Math.Max(1, pattern.Length);
+                if (hits.Count >= 100) break;
+            }
+
+            if (hits.Count == 0)
+                Console.WriteLine($"  {Path.GetFileName(f)}: raw={chunk.Length,9}  no match");
+            else
+            {
+                total += hits.Count;
+                Console.WriteLine($"  {Path.GetFileName(f)}: raw={chunk.Length,9}  {hits.Count} hit(s): {string.Join(", ", hits.Take(20))}{(hits.Count > 20 ? " ..." : "")}");
+            }
+        }
+        Console.WriteLine(total == 0
+            ? "RESULT: the string is NOT present in any vrb main chunk."
+            : $"RESULT: {total} hit(s) across the vrb main chunks.");
+        return 0;
+    }
+
+    // ========================================================================
+    // clone - copy a save to a new folder with a new display name
+    // ========================================================================
+
+    /// <summary>
+    /// Copies the save's root files and Blobs/ into a new folder under SaveGames
+    /// (skipping .autosaves/, .backups/ history and irrelevant generated files),
+    /// then sets the copy's DisplayName to the new name and clears the debug-menu
+    /// flag so the clone loads without the debug popup. The source is untouched.
+    /// </summary>
+    private static int CmdClone(string saveDir, string newName)
+    {
+        if (string.IsNullOrWhiteSpace(newName))
+        {
+            Console.Error.WriteLine("clone needs a new name: SE2SaveEditor.exe <save> clone <newName>");
+            return 1;
+        }
+        foreach (char c in newName)
+            if (Path.GetInvalidFileNameChars().Contains(c))
+            {
+                Console.Error.WriteLine($"new name contains invalid filename characters: '{newName}'");
+                return 1;
+            }
+        if (newName.Length * 2 > 40)
+        {
+            Console.Error.WriteLine($"new name too long: {newName.Length * 2} UTF-16 bytes exceeds the 40-byte limit the game stores internally (max 20 characters).");
+            return 1;
+        }
+
+        string destDir = Path.Combine(SaveEngine.SaveGamesRoot, newName);
+        if (Directory.Exists(destDir))
+        {
+            Console.Error.WriteLine($"destination folder already exists: {destDir}");
+            return 1;
+        }
+
+        Console.WriteLine($"Cloning '{saveDir}' -> '{destDir}'");
+        Directory.CreateDirectory(destDir);
+        int copied = 0;
+        foreach (string file in Directory.GetFiles(saveDir))
+        {
+            string name = Path.GetFileName(file);
+            if (string.Equals(name, "savegame.json", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(name, "editor-log.txt", StringComparison.OrdinalIgnoreCase) ||
+                name.EndsWith(".new", StringComparison.OrdinalIgnoreCase))
+                continue;
+            File.Copy(file, Path.Combine(destDir, name));
+            copied++;
+            Console.WriteLine($"  copied {name} ({new FileInfo(file).Length:N0} bytes)");
+        }
+        foreach (string sub in Directory.GetDirectories(saveDir))
+        {
+            string subName = Path.GetFileName(sub);
+            if (subName.StartsWith(".", StringComparison.Ordinal)) continue; // .autosaves, .backups, .container-info dirs etc.
+            CopyTree(sub, Path.Combine(destDir, subName));
+            Console.WriteLine($"  copied {subName}/");
+        }
+        if (copied == 0)
+        {
+            Console.Error.WriteLine("no root files copied; aborting before rename.");
+            return 2;
+        }
+
+        string ci = SaveEngine.ContainerInfoPath(destDir);
+        if (!File.Exists(ci))
+        {
+            Console.Error.WriteLine("clone copied the folder but .container-info is missing; cannot set DisplayName.");
+            return 2;
+        }
+
+        Console.WriteLine($"Renaming display name -> '{newName}'");
+        int rc = SaveEngine.SetDisplayName(ci, newName, "clone");
+        if (rc != 0) return rc;
+
+        if (SaveEngine.ReadFlag(ci) == true)
+        {
+            Console.WriteLine("Clearing debug-menu flag on the clone (clean load).");
+            rc = SaveEngine.ClearDebugFlag(destDir, dryRun: false);
+            if (rc != 0) return rc;
+        }
+
+        Console.WriteLine($"DONE: clone ready at '{destDir}'. Source '{saveDir}' untouched.");
+        return 0;
+    }
+
+    private static void CopyTree(string src, string dst)
+    {
+        Directory.CreateDirectory(dst);
+        foreach (string f in Directory.GetFiles(src))
+            File.Copy(f, Path.Combine(dst, Path.GetFileName(f)), overwrite: true);
+        foreach (string d in Directory.GetDirectories(src))
+            CopyTree(Path.Combine(src, Path.GetFileName(d)), Path.Combine(dst, Path.GetFileName(d)));
+    }
+
     private static void PrintHelp()
     {
         Console.WriteLine("""
@@ -821,6 +981,10 @@ EDIT COMMANDS (modify only the target file; a backup is taken first)
   detectors-off              Disable ore detectors on selected grids (sets the detector's
                              Broadcast/Enabled flag to false; block power is not changed).
   clear-debug-flag           Remove the debug-menu flag from .container-info.
+  findstring [pattern]       Search decompressed vrb main chunks for a string (ASCII + UTF-16).
+                             Default pattern = the save's DisplayName. Read-only diagnostic.
+  clone <newName>            Copy this save to a new SaveGames folder under <newName>, set the
+                             copy's display name to <newName>, clear its debug flag. Source untouched.
 
 GRID SELECTION (a grid matches if it meets ANY of the given criteria)
   --name <text>              Grid name substring, case-insensitive. Repeatable.
