@@ -51,6 +51,9 @@ internal sealed class MainForm : Form
     private TextBox _txtDebrisPcu;
     private CheckBox _chkDryRun;
     private ListView _lvGrids;
+    private List<GridRow> _gridRows = new();
+    private int _sortColumn = -1;          // -1 = natural order (index)
+    private bool _sortAscending = true;
     private Button _btnRefreshGrids;
     private Button _btnDelete;
     private Button _btnMove;
@@ -129,7 +132,7 @@ internal sealed class MainForm : Form
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));        // top: save picker + info
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));   // middle: controls + grid list
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 210f));  // bottom: action bar + log
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 160f));  // bottom: action bar + log
         Controls.Add(root);
 
         root.Controls.Add(BuildTopPanel(), 0, 0);
@@ -237,20 +240,20 @@ internal sealed class MainForm : Form
         {
             Text = "Select grids",
             Location = new Point(8, 8),
-            Size = new Size(300, 190),
+            Size = new Size(300, 156),
         };
 
-        _rbAll = new RadioButton { Text = "All grids", Location = new Point(12, 24), AutoSize = true, Checked = true };
-        _rbBeyond = new RadioButton { Text = "Beyond distance (km)", Location = new Point(12, 48), AutoSize = true };
-        _rbBelow = new RadioButton { Text = "Below block count", Location = new Point(12, 72), AutoSize = true };
-        _rbName = new RadioButton { Text = "By name fragment(s)", Location = new Point(12, 96), AutoSize = true };
+        _rbAll = new RadioButton { Text = "All grids", Location = new Point(12, 22), AutoSize = true, Checked = true };
+        _rbBeyond = new RadioButton { Text = "Beyond distance (km)", Location = new Point(12, 44), AutoSize = true };
+        _rbBelow = new RadioButton { Text = "Below block count", Location = new Point(12, 66), AutoSize = true };
+        _rbName = new RadioButton { Text = "By name fragment(s)", Location = new Point(12, 88), AutoSize = true };
 
-        _txtValue = new TextBox { Location = new Point(196, 46), Width = 92 };
-        _txtNames = new TextBox { Location = new Point(12, 122), Width = 276 };
+        _txtValue = new TextBox { Location = new Point(196, 42), Width = 92 };
+        _txtNames = new TextBox { Location = new Point(12, 112), Width = 276 };
         var lblNamesHint = new Label
         {
             Text = "Name fragments (comma separated):",
-            Location = new Point(12, 146),
+            Location = new Point(12, 136),
             AutoSize = true,
             ForeColor = Color.DimGray,
         };
@@ -266,19 +269,19 @@ internal sealed class MainForm : Form
         var grpMove = new GroupBox
         {
             Text = "Move target (for Move action)",
-            Location = new Point(8, 206),
-            Size = new Size(300, 150),
+            Location = new Point(8, 172),
+            Size = new Size(300, 122),
         };
 
-        _rbMoveFixed = new RadioButton { Text = "To fixed coordinates:", Location = new Point(12, 24), AutoSize = true };
-        _rbMoveSpread = new RadioButton { Text = "Spread around player (radius m):", Location = new Point(12, 78), AutoSize = true, Checked = true };
+        _rbMoveFixed = new RadioButton { Text = "To fixed coordinates:", Location = new Point(12, 22), AutoSize = true };
+        _rbMoveSpread = new RadioButton { Text = "Spread around player (radius m):", Location = new Point(12, 72), AutoSize = true, Checked = true };
 
-        _txtMoveX = new TextBox { Location = new Point(12, 46), Width = 60 };
-        _txtMoveY = new TextBox { Location = new Point(80, 46), Width = 60 };
-        _txtMoveZ = new TextBox { Location = new Point(148, 46), Width = 60 };
-        _txtMoveRadius = new TextBox { Location = new Point(12, 100), Width = 80 };
-        var lblXyz = new Label { Text = "X / Y / Z", Location = new Point(216, 48), AutoSize = true, ForeColor = Color.DimGray };
-        var lblRadius = new Label { Text = "meters (fan placement)", Location = new Point(100, 102), AutoSize = true, ForeColor = Color.DimGray };
+        _txtMoveX = new TextBox { Location = new Point(12, 44), Width = 60 };
+        _txtMoveY = new TextBox { Location = new Point(80, 44), Width = 60 };
+        _txtMoveZ = new TextBox { Location = new Point(148, 44), Width = 60 };
+        _txtMoveRadius = new TextBox { Location = new Point(12, 94), Width = 80 };
+        var lblXyz = new Label { Text = "X / Y / Z", Location = new Point(216, 46), AutoSize = true, ForeColor = Color.DimGray };
+        var lblRadius = new Label { Text = "meters (fan placement)", Location = new Point(100, 96), AutoSize = true, ForeColor = Color.DimGray };
 
         grpMove.Controls.Add(_rbMoveFixed);
         grpMove.Controls.Add(_rbMoveSpread);
@@ -292,7 +295,7 @@ internal sealed class MainForm : Form
         _chkDebris = new CheckBox
         {
             Text = "Include small debris — DELETE only",
-            Location = new Point(10, 366),
+            Location = new Point(10, 302),
             AutoSize = true,
         };
 
@@ -301,15 +304,15 @@ internal sealed class MainForm : Form
         var lblDebrisPcu = new Label
         {
             Text = "PCU <",
-            Location = new Point(262, 368),
+            Location = new Point(262, 304),
             AutoSize = true,
             ForeColor = Color.DimGray,
         };
-        _txtDebrisPcu = new TextBox { Location = new Point(300, 364), Width = 44, Text = "10" };
+        _txtDebrisPcu = new TextBox { Location = new Point(300, 300), Width = 44, Text = "10" };
         var lblDebrisPcuHint = new Label
         {
             Text = "(1–99, default 10)",
-            Location = new Point(348, 368),
+            Location = new Point(348, 304),
             AutoSize = true,
             ForeColor = Color.DimGray,
         };
@@ -317,27 +320,27 @@ internal sealed class MainForm : Form
         _chkDryRun = new CheckBox
         {
             Text = "Dry run (preview only, writes nothing)",
-            Location = new Point(10, 392),
+            Location = new Point(10, 328),
             AutoSize = true,
             ForeColor = Color.DarkGreen,
         };
 
-        _btnRefreshGrids = new Button { Text = "Refresh grid list", Location = new Point(10, 424), Size = new Size(140, 30) };
+        _btnRefreshGrids = new Button { Text = "Refresh grid list", Location = new Point(10, 356), Size = new Size(140, 30) };
         _btnRefreshGrids.Click += (_, _) => RefreshGrids();
 
-        _btnDelete = new Button { Text = "Delete grids", Location = new Point(158, 424), Size = new Size(150, 30) };
+        _btnDelete = new Button { Text = "Delete grids", Location = new Point(158, 356), Size = new Size(150, 30) };
         _btnDelete.Click += (_, _) => RequestAction("delete");
 
-        _btnMove = new Button { Text = "Move grids", Location = new Point(10, 460), Size = new Size(140, 30) };
+        _btnMove = new Button { Text = "Move grids", Location = new Point(10, 390), Size = new Size(140, 30) };
         _btnMove.Click += (_, _) => RequestAction("move");
 
-        _btnPowerOff = new Button { Text = "Power off", Location = new Point(158, 460), Size = new Size(150, 30) };
+        _btnPowerOff = new Button { Text = "Power off", Location = new Point(158, 390), Size = new Size(150, 30) };
         _btnPowerOff.Click += (_, _) => RequestAction("power-off");
 
-        _btnDetectorsOff = new Button { Text = "Detectors off", Location = new Point(10, 496), Size = new Size(140, 30) };
+        _btnDetectorsOff = new Button { Text = "Detectors off", Location = new Point(10, 424), Size = new Size(140, 30) };
         _btnDetectorsOff.Click += (_, _) => RequestAction("detectors-off");
 
-        _btnClearDebug = new Button { Text = "Clear debug flag", Location = new Point(158, 496), Size = new Size(150, 30) };
+        _btnClearDebug = new Button { Text = "Clear debug flag", Location = new Point(158, 424), Size = new Size(150, 30) };
         _btnClearDebug.Click += (_, _) => RequestAction("clear-debug-flag");
 
         _busyButtons.Add(_btnRefreshGrids);
@@ -380,18 +383,10 @@ internal sealed class MainForm : Form
             MultiSelect = false,
             HideSelection = false,
         };
-        _lvGrids.Columns.Add("#", 46);
-        _lvGrids.Columns.Add("Name", 240);
-        _lvGrids.Columns.Add("Owner", 90);
-        _lvGrids.Columns.Add("Player", 60);
-        _lvGrids.Columns.Add("Blocks", 70);
-        _lvGrids.Columns.Add("PCU", 70);
-        _lvGrids.Columns.Add("Powered", 70);
-        _lvGrids.Columns.Add("Detector", 70);
-        _lvGrids.Columns.Add("Drills", 60);
-        _lvGrids.Columns.Add("Dist (m)", 70);
-        _lvGrids.Columns.Add("Position (x, y, z)", 220);
+        for (int i = 0; i < GridColumnNames.Length; i++)
+            _lvGrids.Columns.Add(GridColumnNames[i], GridColumnWidths[i]);
         _lvGrids.DoubleClick += LvGrids_DoubleClick;
+        _lvGrids.ColumnClick += LvGrids_ColumnClick;
 
         right.Controls.Add(_lvGrids);
 
@@ -624,6 +619,7 @@ internal sealed class MainForm : Form
 
         if (!view.Ok)
         {
+            _gridRows.Clear();
             _lblPlayerInfo.Text = "Could not load this save.";
             _lblDebugFlag.Text = "Debug-menu flag: unknown";
             CoreEnv.Error("Failed to load grids: " + view.Error);
@@ -637,23 +633,39 @@ internal sealed class MainForm : Form
             $"Player owner: {view.PlayerOwner ?? "?"}  [{view.How}]   Player position: {pp}   Grids: {view.Rows.Count}";
         UpdateDebugFlagLabel();
 
-        foreach (var r in view.Rows)
+        _gridRows = view.Rows;
+        ApplySort();
+    }
+
+    /// <summary>Fills the ListView from _gridRows (already sorted).</summary>
+    private void FillGridRows()
+    {
+        _lvGrids.BeginUpdate();
+        try
         {
-            var item = new ListViewItem(r.Index.ToString());
-            item.SubItems.Add(r.Name ?? "?");
-            item.SubItems.Add(r.Owner ?? "?");
-            item.SubItems.Add(r.IsPlayer ? "PLAYER" : "");
-            item.SubItems.Add(r.Blocks.ToString());
-            item.SubItems.Add(r.Pcu.ToString());
-            item.SubItems.Add(r.Powered.HasValue ? (r.Powered.Value ? "on" : "off") : "?");
-            item.SubItems.Add(r.HasOreDetector ? "yes" : "");
-            item.SubItems.Add(r.Drills.ToString());
-            item.SubItems.Add(r.Distance.HasValue ? r.Distance.Value.ToString("F0") : "");
-            item.SubItems.Add(r.Position.HasValue
-                ? $"{r.Position.Value.X:F0}, {r.Position.Value.Y:F0}, {r.Position.Value.Z:F0}"
-                : "");
-            item.Tag = r;
-            _lvGrids.Items.Add(item);
+            _lvGrids.Items.Clear();
+            foreach (var r in _gridRows)
+            {
+                var item = new ListViewItem(r.Index.ToString());
+                item.SubItems.Add(r.Name ?? "?");
+                item.SubItems.Add(r.Owner ?? "?");
+                item.SubItems.Add(r.IsPlayer ? "PLAYER" : "");
+                item.SubItems.Add(r.Blocks.ToString());
+                item.SubItems.Add(r.Pcu.ToString());
+                item.SubItems.Add(r.Powered.HasValue ? (r.Powered.Value ? "on" : "off") : "?");
+                item.SubItems.Add(r.HasOreDetector ? "yes" : "");
+                item.SubItems.Add(r.Drills.ToString());
+                item.SubItems.Add(r.Distance.HasValue ? r.Distance.Value.ToString("F0") : "");
+                item.SubItems.Add(r.Position.HasValue
+                    ? $"{r.Position.Value.X:F0}, {r.Position.Value.Y:F0}, {r.Position.Value.Z:F0}"
+                    : "");
+                item.Tag = r;
+                _lvGrids.Items.Add(item);
+            }
+        }
+        finally
+        {
+            _lvGrids.EndUpdate();
         }
     }
 
@@ -663,6 +675,75 @@ internal sealed class MainForm : Form
         var row = _lvGrids.SelectedItems[0].Tag as GridRow;
         if (row == null || string.IsNullOrEmpty(_currentSave)) return;
         new GridContentsForm(_currentSave, row.Index, row.Name ?? "?", _currentMasterFile).Show(this);
+    }
+
+    // ---------------------------------------------------------------- grid sorting
+
+    private static readonly string[] GridColumnNames =
+        { "#", "Name", "Owner", "Player", "Blocks", "PCU", "Powered", "Detector", "Drills", "Dist (m)", "Position (x, y, z)" };
+    private static readonly int[] GridColumnWidths =
+        { 46, 240, 90, 60, 70, 70, 70, 70, 60, 70, 220 };
+
+    /// <summary>Column header click: sort by that column; repeat click toggles direction.</summary>
+    private void LvGrids_ColumnClick(object sender, ColumnClickEventArgs e)
+    {
+        if (e.Column < 0 || e.Column >= GridColumnNames.Length) return;
+        if (_sortColumn == e.Column) _sortAscending = !_sortAscending;
+        else { _sortColumn = e.Column; _sortAscending = true; }
+
+        for (int i = 0; i < _lvGrids.Columns.Count && i < GridColumnNames.Length; i++)
+            _lvGrids.Columns[i].Text = i == _sortColumn
+                ? GridColumnNames[i] + (_sortAscending ? " ▲" : " ▼")
+                : GridColumnNames[i];
+
+        ApplySort();
+    }
+
+    private void ApplySort()
+    {
+        if (_sortColumn >= 0 && _gridRows.Count > 1)
+        {
+            bool asc = _sortAscending;
+            _gridRows.Sort((a, b) =>
+            {
+                int c = CompareGridRows(a, b);
+                if (c == 0) c = a.Index.CompareTo(b.Index);   // stable, deterministic
+                return asc ? c : -c;
+            });
+        }
+        FillGridRows();
+    }
+
+    private int CompareGridRows(GridRow a, GridRow b) => _sortColumn switch
+    {
+        0 => a.Index.CompareTo(b.Index),
+        1 => string.Compare(a.Name ?? "", b.Name ?? "", StringComparison.OrdinalIgnoreCase),
+        2 => string.Compare(a.Owner ?? "", b.Owner ?? "", StringComparison.OrdinalIgnoreCase),
+        3 => a.IsPlayer.CompareTo(b.IsPlayer),
+        4 => a.Blocks.CompareTo(b.Blocks),
+        5 => a.Pcu.CompareTo(b.Pcu),
+        6 => CompareNullable(a.Powered, b.Powered),
+        7 => a.HasOreDetector.CompareTo(b.HasOreDetector),
+        8 => a.Drills.CompareTo(b.Drills),
+        9 => CompareNullable(a.Distance, b.Distance),
+        10 => ComparePosition(a.Position, b.Position),
+        _ => 0,
+    };
+
+    /// <summary>Nullable struct compare; nulls sort first (ascending).</summary>
+    private static int CompareNullable<T>(T? a, T? b) where T : struct, IComparable<T>
+    {
+        if (a is null) return b is null ? 0 : -1;
+        if (b is null) return 1;
+        return a.Value.CompareTo(b.Value);
+    }
+
+    private static int ComparePosition(WorldPos? a, WorldPos? b)
+    {
+        int c = CompareNullable(a?.X, b?.X);
+        if (c == 0) c = CompareNullable(a?.Y, b?.Y);
+        if (c == 0) c = CompareNullable(a?.Z, b?.Z);
+        return c;
     }
 
     private void UpdateDebugFlagLabel()

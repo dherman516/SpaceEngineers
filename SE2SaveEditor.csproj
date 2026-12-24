@@ -16,7 +16,8 @@
   <ItemGroup>
     <Compile Remove="Core\**" />
     <Compile Remove="Gui\**" />
-    <!-- PowerMonitor.cs is an in-game SE1 script kept here as reference; never compiled. -->
+    <!-- Old Scripts\ holds in-game SE1 scripts kept here as reference; never compiled. -->
+    <Compile Remove="Old Scripts\**" />
     <Compile Remove="PowerMonitor.cs" />
   </ItemGroup>
   <ItemGroup>
