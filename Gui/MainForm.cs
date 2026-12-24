@@ -7,9 +7,9 @@
 // Hard rules honored here:
 //  - Every real write goes through a dry-run preview first, then a confirmation dialog
 //    that shows the exact planned changes and the .backups location.
-//  - The ownership guard is surfaced in the UI: only player grids are modified;
-//    small debris (real PCU below a configurable threshold, default 10, max 99) may be
-//    included in DELETE only (never move/power-off/etc.).
+//  - The ownership guard is surfaced in the UI: only player grids are modified (hard
+//    coded rule). Small non-player debris is never deleted; the debris check only reports
+//    how many grids the rule refused.
 //  - Nothing in this window writes to a save without an explicit confirmation.
 using System.Diagnostics;
 using System.Drawing;
@@ -84,7 +84,7 @@ internal sealed class MainForm : Form
 
         AppendLog("SE2 Save Editor GUI. Select a save, pick an action, then Dry-run first when unsure.", false);
         AppendLog("Ownership guard: only grids owned by your player character are ever modified.", false);
-        AppendLog("Small debris (real PCU below a configurable threshold, default 10) may be included in DELETE only — never in move/power-off/etc.", false);
+        AppendLog("Hard coded rule: only player-owned grids are ever modified. Non-player debris is NEVER deleted — the debris check only reports refused grids.", false);
     }
 
     /// <summary>
@@ -210,7 +210,7 @@ internal sealed class MainForm : Form
             Height = 18,
             AutoEllipsis = true,
             ForeColor = Color.DarkSlateBlue,
-            Text = "Guard: player-owned grids only. Debris exception applies to DELETE only.",
+            Text = "Guard (hard coded): only player-owned grids are ever modified. Non-player debris is never deleted.",
         };
 
         p.Controls.Add(lblSave);
@@ -294,7 +294,7 @@ internal sealed class MainForm : Form
 
         _chkDebris = new CheckBox
         {
-            Text = "Include small debris — DELETE only",
+            Text = "Report refused debris (never deleted)",
             Location = new Point(10, 302),
             AutoSize = true,
         };

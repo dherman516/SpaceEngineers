@@ -994,9 +994,10 @@ GRID SELECTION (a grid matches if it meets ANY of the given criteria)
   --below-pcu <n>            Alias of --below-blocks (still block count; see PCU note).
   --all                      All grids.
 
-DEBRIS EXCEPTION (delete-only)
-  --debris                   Also include small NON-player grids whose real PCU is below the
-                             threshold, regardless of owner. Never applies to move/power-off.
+DEBRIS REPORT (delete-only)
+  --debris                   Report small NON-player grids (real PCU below the threshold) that
+                             the ownership rule refuses. They are NEVER deleted — hard coded
+                             rule: only player-owned grids are ever modified.
   --debris-pcu <n>           Debris cut-off in PCU. Valid 1..99 (default 10); must be < 100.
 
 MOVE OPTIONS
@@ -1030,9 +1031,10 @@ NOTES
     per-block PCU table (832 composites / 416 block defs, extracted from the SDK's vanilla
     content; unknown blocks default to 1 PCU). The debris cut-off (--debris / --debris-pcu)
     uses REAL per-grid PCU. --below-pcu remains an alias of --below-blocks (block count).
-  * Ownership guard: only grids owned by the player identity resolved FROM the save are
-    mutated; explicit --name/--id targeting of a non-player grid is always refused, and there
-    is no --force override. The --debris exception is delete-only and owner-agnostic by design.
+  * Ownership guard (HARD CODED RULE): only grids owned by the player identity resolved FROM
+    the save are mutated. No flag or option can expand the selection to non-player grids;
+    explicit --name/--id targeting of a non-player grid is always refused, and there is no
+    --force override.
   * Only the target file is modified (savegame.vrb, or the file chosen with --subsave).
     sessioncomponents.vrb / assetjournal.vrb / modlist.vrb are never touched (power state
     lives on the grid component inside savegame.vrb).

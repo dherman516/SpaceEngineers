@@ -164,7 +164,7 @@ public static class SaveEngine
         public List<GridInfo> Actionable = new();
         public List<GridInfo> RefusedExplicit = new();
         public int SkippedNonPlayer;
-        public int DebrisCount;
+        public int DebrisRefused;
         public int MatchedCount;
         public string Error;
     }
@@ -214,11 +214,11 @@ public static class SaveEngine
         if (!byName && !byRange) return;
         r.MatchedCount++;
         if (IsPlayerOwner(g.Owner, playerOwner)) { r.Actionable.Add(g); return; }
-        // Debris exception (delete-only, range selections only): grids whose real PCU is below the
-        // threshold may be cleaned up regardless of owner when --debris is set. Explicit --name/--id
-        // targeting of a non-player grid is ALWAYS refused — the ownership guard stays absolute for
-        // explicit targets. Debris is keyed on the grid's REAL PCU (PcuTable.Route), not block count.
-        if (!byName && allowDebris && PcuTable.IsDebris(g.Pcu, debrisThreshold)) { r.Actionable.Add(g); r.DebrisCount++; return; }
+        // HARD CODED RULE: only player-owned grids are ever modified. No flag or option may
+        // expand the selection to non-player grids. Small non-player debris (real PCU below the
+        // threshold, PcuTable.Route) is counted for the report so the user can see the rule
+        // refusing them — they are NEVER added to the actionable set.
+        if (!byName && allowDebris && PcuTable.IsDebris(g.Pcu, debrisThreshold)) { r.DebrisRefused++; return; }
         if (byName) r.RefusedExplicit.Add(g);   // --name/--id hit a non-player grid -> refuse it
         else r.SkippedNonPlayer++;               // range hit a non-player grid -> skip silently
     }
@@ -243,8 +243,8 @@ public static class SaveEngine
             CoreEnv.Info($"REFUSED: grid '{g.Name}' (owner {g.Owner}) is not owned by the player (owner {playerOwner}); it will NOT be modified.");
         if (gs.SkippedNonPlayer > 0)
             CoreEnv.Info($"{gs.SkippedNonPlayer} non-player grids skipped (only player-owned grids are modified).");
-        if (gs.DebrisCount > 0)
-            CoreEnv.Info($"{gs.DebrisCount} small debris grids (PCU<{PcuTable.ResolveDebrisThreshold(o.DebrisPcu)}, any owner) included for cleanup via --debris. PCU route: {PcuTable.Route}.");
+        if (gs.DebrisRefused > 0)
+            CoreEnv.Info($"{gs.DebrisRefused} small non-player debris grids (PCU<{PcuTable.ResolveDebrisThreshold(o.DebrisPcu)}) were NOT deleted — hard coded rule: only player-owned grids are ever modified. PCU route: {PcuTable.Route}.");
         if (gs.Actionable.Count == 0)
         {
             if (gs.MatchedCount == 0) { CoreEnv.Info("no grids matched the selection criteria."); return 3; }
@@ -266,8 +266,9 @@ public static class SaveEngine
         return $"{g.Name}|owner={g.Owner}|pos={p}|power={pw}";
     }
 
-    // excludeIndices: builder indices of grids this operation intentionally removes (debris delete);
-    // those are expected to disappear, so they are not part of the "must be untouched" snapshot.
+    // excludeIndices: builder indices of grids this operation intentionally removes; those are
+    // expected to disappear, so they are not part of the "must be untouched" snapshot.
+    // (Hard coded ownership rule: deletes only remove player-owned grids, so this is normally empty.)
     public static List<string> SnapshotNonPlayer(List<GridInfo> grids, string playerOwner, HashSet<int> excludeIndices = null)
     {
         var list = new List<string>();

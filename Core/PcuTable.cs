@@ -1,5 +1,5 @@
 // ============================================================================
-// PcuTable.cs - PCU handling for the debris exception (delete-only).
+// PcuTable.cs - PCU handling for the debris report (the ownership guard refuses non-player debris).
 // Lives in SE2SaveEditor.Core so the CLI and GUI share one PCU route.
 //
 // Per-grid PCU is NOT persisted in an SE2 save; the game derives it at runtime from
