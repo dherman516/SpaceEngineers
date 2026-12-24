@@ -509,6 +509,12 @@ internal static class Program
         WriteBundleFile(bundle, outPath);
         Console.WriteLine($"WROTE {outPath} ({new FileInfo(outPath).Length} bytes)");
 
+        string origIds = DescribeEntityIds(Path.Combine(dir, "savegame.vrb"));
+        string editedIds = DescribeEntityIds(outPath);
+        Console.WriteLine($"IDS original: {origIds}");
+        Console.WriteLine($"IDS edited:   {editedIds}");
+        Console.WriteLine($"IDS preserved: {(origIds == editedIds ? "YES (exact id set match)" : "NO")}" );
+
         var bundle2 = DeserializeBundleFile(outPath);
         foreach (var eob in bundle2.Builders)
         {

@@ -715,8 +715,21 @@ public static class SaveEngine
 
     public static void WriteBundleFile(EntityBundle bundle, string path)
     {
+        var proxy = new Keen.VRage.DCS.Serialization.EntityProxySerializationContext();
+        if (_loadedIdToEntity != null)
+        {
+            // Pre-seed with the map captured at read time so every entity keeps
+            // its original id (see "Entity id preservation" above). _lastId is
+            // private in the game class, so it goes in via reflection.
+            foreach (var kv in _loadedIdToEntity) proxy.IdToEntity.Add(kv.Key, kv.Value);
+            foreach (var kv in _loadedEntityToId) proxy.EntityToId.Add(kv.Key, kv.Value);
+            var lastIdField = typeof(Keen.VRage.DCS.Serialization.EntityProxySerializationContext)
+                .GetField("_lastId", BindingFlags.NonPublic | BindingFlags.Instance);
+            lastIdField.SetValue(proxy, _loadedLastId);
+            CoreEnv.Info($"entity-id preservation: seeded {_loadedIdToEntity.Count} original ids (next free id = {_loadedLastId})");
+        }
         var builder = new Keen.VRage.Library.Utils.ServiceLocatorContext.Builder()
-            .Add(new Keen.VRage.DCS.Serialization.EntityProxySerializationContext())
+            .Add(proxy)
             .Add(new OfflineDefinitionContext())
             .Add<Keen.VRage.Library.Definitions.UnknownDefinitionReferencesContext>(
                 new Keen.VRage.Library.Definitions.UnknownDefinitionReferencesContext());
@@ -1074,6 +1087,63 @@ public static class SaveEngine
         return new SerializationContext(fs, "read", builder);
     }
 
+    // ========================================================================
+    // Entity id preservation across read -> write
+    // ========================================================================
+    // Every Entity reference in a save file is stored as a plain int
+    // (EntityProxySerializer). sessioncomponents.vrb and the mission object
+    // builder reference those same ints, so a rewritten savegame.vrb MUST keep
+    // the game's original ids, or the game resolves stale references to empty
+    // stubs and crashes on load. After a read we capture the id <-> entity map
+    // from the read context; WriteBundleFile pre-seeds the write context with
+    // it so every entity keeps its original id. Deleted entities leave harmless
+    // gaps; any brand-new entities continue after the highest id seen.
+
+    private static Dictionary<int, Keen.VRage.DCS.Components.Entity> _loadedIdToEntity;
+    private static Dictionary<Keen.VRage.DCS.Components.Entity, int> _loadedEntityToId;
+    private static int _loadedLastId;
+
+    private static void CaptureEntityIdMap(SerializationContext ctx)
+    {
+        var proxy = ctx.Get<Keen.VRage.DCS.Serialization.IEntityProxySerializationContext>()
+            as Keen.VRage.DCS.Serialization.EntityProxySerializationContext;
+        if (proxy == null)
+        {
+            _loadedIdToEntity = null; _loadedEntityToId = null; _loadedLastId = 0;
+            return;
+        }
+        _loadedIdToEntity = new Dictionary<int, Keen.VRage.DCS.Components.Entity>(proxy.IdToEntity);
+        _loadedEntityToId = new Dictionary<Keen.VRage.DCS.Components.Entity, int>(proxy.EntityToId);
+        int max = -1;
+        foreach (int id in proxy.IdToEntity.Keys) if (id > max) max = id;
+        _loadedLastId = max + 1;
+    }
+
+    /// <summary>Diagnostic: read a .vrb and summarize the entity ids its proxy
+    /// references produced (count + fingerprint of the exact id set). Used to
+    /// verify that a rewrite preserved the game's original entity ids. Does not
+    /// touch the static capture used by WriteBundleFile.</summary>
+    public static string DescribeEntityIds(string vrb)
+    {
+        PushGameMetadataContext();
+        using var fs = File.OpenRead(vrb);
+        using var ctx = MakeReadContext(fs);
+        using var reader = new BinaryArchiveReader(ctx);
+        reader.ReadMainChunk<EntityBundle>();
+        var proxy = ctx.Get<Keen.VRage.DCS.Serialization.IEntityProxySerializationContext>()
+            as Keen.VRage.DCS.Serialization.EntityProxySerializationContext;
+        if (proxy == null) return "ids=? (no proxy context)";
+        var ids = new List<int>(proxy.IdToEntity.Keys);
+        ids.Sort();
+        var sb = new StringBuilder();
+        foreach (int id in ids) { sb.Append(id); sb.Append(';'); }
+        byte[] hash = System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()));
+        string fp = Convert.ToHexString(hash, 0, 8);
+        int min = ids.Count > 0 ? ids[0] : -1;
+        int max = ids.Count > 0 ? ids[^1] : -1;
+        return $"ids={ids.Count} min={min} max={max} sha={fp}";
+    }
+
     /// <summary>Resolve the target .vrb for an operation: the explicit masterFile
     /// (an autosave slot or a backup picked in the GUI) or the save's current savegame.vrb.</summary>
     public static string MasterPath(string saveDir, string masterFile = null)
@@ -1089,6 +1159,7 @@ public static class SaveEngine
         using var ctx = MakeReadContext(fs);
         using var reader = new BinaryArchiveReader(ctx);
         var bundle = reader.ReadMainChunk<EntityBundle>();
+        CaptureEntityIdMap(ctx);
         return bundle;
     }
 
