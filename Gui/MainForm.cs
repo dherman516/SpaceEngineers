@@ -52,6 +52,7 @@ internal sealed class MainForm : Form
     private TextBox _txtDebrisPcu;
     private CheckBox _chkDryRun;
     private ListView _lvGrids;
+    private SplitContainer _split;
     private List<GridRow> _gridRows = new();
     private int _sortColumn = -1;          // -1 = natural order (index)
     private bool _sortAscending = true;
@@ -101,6 +102,10 @@ internal sealed class MainForm : Form
     {
         base.OnShown(e);
 
+        // The grid list needs room: pin the splitter so the left controls panel is
+        // only as wide as its content instead of the 50% default.
+        ApplyDefaultSplit();
+
         // Flush any log lines buffered while the handle did not exist yet.
         foreach (var (msg, isError) in _pendingLogs)
             WriteLogLine(msg, isError);
@@ -116,6 +121,22 @@ internal sealed class MainForm : Form
         {
             LoadGridsForCurrent();
         }
+    }
+
+    // Pins the middle splitter so the left controls panel is only as wide as its
+    // content instead of the SplitContainer's 50% default, giving the grid list the
+    // most room. FixedPanel.Panel1 keeps this width while the window resizes.
+    private void ApplyDefaultSplit()
+    {
+        if (_split == null || !_split.IsHandleCreated) return;
+        const int desired = 460;
+        int min = _split.Panel1MinSize;
+        int max = _split.Width - _split.SplitterWidth - _split.Panel2MinSize;
+        if (max < min) max = min;
+        int distance = desired;
+        if (distance < min) distance = min;
+        if (distance > max) distance = max;
+        if (_split.SplitterDistance != distance) _split.SplitterDistance = distance;
     }
 
     private void LoadGridsForCurrent()
@@ -227,7 +248,7 @@ internal sealed class MainForm : Form
 
     private Control BuildMiddlePanel()
     {
-        var split = new SplitContainer
+        var split = _split = new SplitContainer
         {
             Dock = DockStyle.Fill,
             SplitterWidth = 6,
