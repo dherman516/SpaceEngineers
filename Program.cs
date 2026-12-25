@@ -377,14 +377,14 @@ internal static class Program
             : "player identity: NOT FOUND (mutating operations will be refused)");
         Console.WriteLine($"grids: {grids.Count}");
         Console.WriteLine();
-        Console.WriteLine($"{"ID",-6} {"NAME",-42} {"OWNER",-12} {"PLAYER",-7} {"POSITION (m)",-30} {"BLOCKS",-8} {"PCU",-8} {"POWER",-7} {"ORE-DET",-7} {"DRILLS",-7} {"DIST(m)",-8}");
-        Console.WriteLine($"* ID = entity index (what 'blocks --grid' and '--id' accept). BLOCKS = block count. PCU = real per-grid PCU ({PcuTable.Route}). DRILLS = drill composites among child blocks. DIST = meters from player.");
+        Console.WriteLine($"{"ID",-6} {"NAME",-42} {"OWNER",-12} {"PLAYER",-7} {"POSITION (m)",-30} {"BLOCKS",-8} {"PCU",-8} {"POWER",-7} {"ORE-DET",-7} {"DRILLS",-7} {"DAMGD",-7} {"DIST(m)",-8}");
+        Console.WriteLine($"* ID = entity index (what 'blocks --grid' and '--id' accept). BLOCKS = block count. PCU = real per-grid PCU ({PcuTable.Route}). DRILLS = drill composites among child blocks. DAMGD = blocks not at a perfect state (damaged/destroyed fractures; subgrid content included). DIST = meters from player.");
         foreach (var g in grids)
         {
             string isPlayer = IsPlayerOwner(g.Owner, playerOwner) ? "yes" : "no";
             string dist = g.Position.HasValue && player.HasValue ? g.Position.Value.DistanceTo(player.Value).ToString("F0") : "-";
             Console.WriteLine($"{g.Index,-6} {Trunc(g.Name, 40),-42} {Trunc(g.Owner, 10),-12} {isPlayer,-7} {FmtPos(g.Position),-30} " +
-                $"{g.Blocks,-8} {g.Pcu,-8} {(g.Powered.HasValue ? (g.Powered.Value ? "on" : "off") : "?"),-7} {(g.HasOreDetector ? "yes" : "no"),-7} {g.Drills,-7} {dist,-8}");
+                $"{g.Blocks,-8} {g.Pcu,-8} {(g.Powered.HasValue ? (g.Powered.Value ? "on" : "off") : "?"),-7} {(g.HasOreDetector ? "yes" : "no"),-7} {g.Drills,-7} {g.DamagedBlocks,-7} {dist,-8}");
         }
     }
 
@@ -399,7 +399,7 @@ internal static class Program
         var view = ListGridBlocks(saveDir, o.Grid, o.MasterFile);
         if (!view.Ok) { Console.Error.WriteLine("FAILED: " + view.Error); return 1; }
         Console.WriteLine($"grid: {view.GridName}   owner: {view.Owner}{(view.IsPlayer ? " (player)" : "")}");
-        Console.WriteLine($"blocks: {view.Blocks}   subgrids: {view.Subgrids}   PCU: {view.Pcu}   power: {(view.Powered.HasValue ? (view.Powered.Value ? "on" : "off") : "?")}");
+        Console.WriteLine($"blocks: {view.Blocks}   subgrids: {view.Subgrids}   PCU: {view.Pcu}   power: {(view.Powered.HasValue ? (view.Powered.Value ? "on" : "off") : "?")}   damaged: {view.DamagedBlocks}");
         Console.WriteLine();
         Console.WriteLine($"{"BLOCK TYPE",-40} {"QTY",6} {"PCU-U",7} {"PCU",8} {"ON",6} {"OFF",6} {"UNK",6}");
         foreach (var r in view.Rows)
@@ -989,8 +989,9 @@ SAVE
 
 EDIT COMMANDS (modify only the target file; a backup is taken first)
   subsaves                   List every sub-save target: current master, autosave slots, backups.
-  grids                      List grids (diagnostic): name | owner | player | position | blocks | PCU | power | ore-det | drills | distance.
+  grids                      List grids (diagnostic): name | owner | player | position | blocks | PCU | power | ore-det | drills | damaged | distance.
   blocks                     Per-block breakdown of one grid: --grid <index|name> [--fields]. Read-only.
+                             Summary line includes the count of blocks not at a perfect state.
   delete                     Delete selected grids and their child entities.
   move                       Move selected grids (rotation preserved), or the player with --player.
   power-off                  Turn off selected grids (IsTurnedOn=false).
@@ -1031,7 +1032,8 @@ MOVE OPTIONS
 OTHER OPTIONS
   --dry-run                  Print what would change; write nothing.
   --grid <index|name>        Grid for the 'blocks' command (index from 'grids', or exact name).
-  --fields                   With 'blocks': also dump component fields/properties of sample blocks.
+  --fields                   With 'blocks': also dump component fields/properties and per-block
+                             health detail (fractures/damaged count, HealthIntegrity) of sample blocks.
   --gamedir <dir>            Override the Game2 directory.
   --subsave <target>         Which file the edit commands operate on: 'master' (default), an
                              autosave slot number, a .backups file name, or a full path.
