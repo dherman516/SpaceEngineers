@@ -172,20 +172,19 @@ public static class SaveEngine
     {
         public List<GridInfo> Actionable = new();
         public List<GridInfo> RefusedExplicit = new();
-        public List<GridInfo> SessionRefused = new();
         public int SkippedNonPlayer;
         public int DebrisRefused;
         public int MatchedCount;
         public string Error;
     }
 
-    public static GuardedSelection SelectGuarded(List<GridInfo> grids, Options o, WorldPos? player, string playerOwner, bool allowDebris, HashSet<int> sessionProtected, bool allowSessionProtected = false)
+    public static GuardedSelection SelectGuarded(List<GridInfo> grids, Options o, WorldPos? player, string playerOwner, bool allowDebris)
     {
         var r = new GuardedSelection();
         int debrisThreshold = PcuTable.ResolveDebrisThreshold(o.DebrisPcu);
         if (o.All)
         {
-            foreach (var g in grids) Classify(r, g, false, true, playerOwner, allowDebris, debrisThreshold, sessionProtected, allowSessionProtected);
+            foreach (var g in grids) Classify(r, g, false, true, playerOwner, allowDebris, debrisThreshold);
             return r;
         }
         bool hasCriteria = o.Names.Count > 0 || o.Ids.Count > 0 || o.BeyondKm.HasValue || o.BelowBlocks.HasValue;
@@ -214,23 +213,20 @@ public static class SaveEngine
             if (!byRange && o.BeyondKm.HasValue && g.Position.HasValue && player.HasValue)
                 if (g.Position.Value.DistanceTo(player.Value) > o.BeyondKm.Value * 1000.0) byRange = true;
             if (!byRange && o.BelowBlocks.HasValue && g.Blocks < o.BelowBlocks.Value) byRange = true;
-            Classify(r, g, byName, byRange, playerOwner, allowDebris, debrisThreshold, sessionProtected, allowSessionProtected);
+            Classify(r, g, byName, byRange, playerOwner, allowDebris, debrisThreshold);
         }
         return r;
     }
 
-    public static void Classify(GuardedSelection r, GridInfo g, bool byName, bool byRange, string playerOwner, bool allowDebris, int debrisThreshold, HashSet<int> sessionProtected, bool allowSessionProtected = false)
+    public static void Classify(GuardedSelection r, GridInfo g, bool byName, bool byRange, string playerOwner, bool allowDebris, int debrisThreshold)
     {
         if (!byName && !byRange) return;
         r.MatchedCount++;
-        // Session-reference guard (issue #6): a grid whose entity id is referenced from
-        // sessioncomponents.vrb (missions, procedural generation, encounters) is NEVER modified —
-        // deleting or moving it leaves a dangling reference that crashes the game on load.
-        // This outranks the ownership rule: even a player-owned session-referenced grid is refused.
-        // Exception (issue #11): a resequencing DELETE may act on these grids, because it
-        // renumbers ids and rewrites sessioncomponents.vrb in lockstep.
-        if (!allowSessionProtected && sessionProtected != null && g.EntityId >= 0 && sessionProtected.Contains(g.EntityId))
-        { r.SessionRefused.Add(g); return; }
+        // No session-reference guard (issue #23): sessioncomponents.vrb references world
+        // entities by these same int ids, but move/power-off/detectors-off never change an
+        // entity id, so session references stay valid for those operations. A resequencing
+        // delete may act on session-referenced grids because it renumbers ids and rewrites
+        // sessioncomponents.vrb in lockstep. The ownership rule below is the only gate.
         if (IsPlayerOwner(g.Owner, playerOwner)) { r.Actionable.Add(g); return; }
         // HARD CODED RULE: only player-owned grids are ever modified. No flag or option may
         // expand the selection to non-player grids. Small non-player debris (real PCU below the
@@ -244,7 +240,7 @@ public static class SaveEngine
     // Shared prelude for every mutating command. Returns 0 with `sel` filled, or a non-zero
     // exit code when the operation must be refused / has nothing to act on.
     public static int GuardPrelude(EntityBundle bundle, List<GridInfo> grids, Options o, WorldPos? player,
-        string saveDir, out string playerOwner, out List<GridInfo> sel, bool allowDebris, bool allowSessionProtected = false)
+        string saveDir, out string playerOwner, out List<GridInfo> sel, bool allowDebris)
     {
         playerOwner = ResolvePlayerIdentity(bundle, out _);
         sel = null;
@@ -255,24 +251,8 @@ public static class SaveEngine
                 "There is no --force override; this guard is absolute.");
             return 1;
         }
-        // Session-reference guard (issue #6): catalog the entity ids referenced from
-        // sessioncomponents.vrb and refuse to modify any grid carrying one of them.
-        // Fail closed: if the session file exists but cannot be read, the operation
-        // is refused — we cannot prove which grids are session-referenced.
-        var session = LoadSessionProtection(saveDir);
-        if (!session.Available)
-        {
-            CoreEnv.Error($"REFUSING to modify: sessioncomponents.vrb exists but could not be read ({session.Error}). " +
-                "Without a complete reference catalog we cannot prove which grids are session-referenced; " +
-                "no files will be modified.");
-            return 1;
-        }
-        if (allowSessionProtected && session.Available && session.ReferencedIds.Count > 0)
-            CoreEnv.Info("resequencing delete: session-referenced grids are eligible; entity ids will be renumbered and sessioncomponents.vrb rewritten in lockstep with savegame.vrb.");
-        var gs = SelectGuarded(grids, o, player, playerOwner, allowDebris, session.ProtectedIds, allowSessionProtected);
+        var gs = SelectGuarded(grids, o, player, playerOwner, allowDebris);
         if (gs.Error != null) { CoreEnv.Error(gs.Error); return 1; }
-        foreach (var g in gs.SessionRefused)
-            CoreEnv.Info($"REFUSED: grid '{g.Name}' (entity id {g.EntityId}) is referenced from sessioncomponents.vrb; it will NOT be modified (deleting or moving a session-referenced grid can crash the game on load).");
         foreach (var g in gs.RefusedExplicit)
             CoreEnv.Info($"REFUSED: grid '{g.Name}' (owner {g.Owner}) is not owned by the player (owner {playerOwner}); it will NOT be modified.");
         if (gs.SkippedNonPlayer > 0)
@@ -282,10 +262,7 @@ public static class SaveEngine
         if (gs.Actionable.Count == 0)
         {
             if (gs.MatchedCount == 0) { CoreEnv.Info("no grids matched the selection criteria."); return 3; }
-            if (gs.SessionRefused.Count > 0)
-                CoreEnv.Info("session guard: nothing left to act on (every matched grid is referenced from sessioncomponents.vrb); no files modified.");
-            else
-                CoreEnv.Info("ownership guard: nothing left to act on (every matched grid was non-player); no files modified.");
+            CoreEnv.Info("ownership guard: nothing left to act on (every matched grid was non-player); no files modified.");
             return 1;
         }
         sel = gs.Actionable;
@@ -606,8 +583,10 @@ public static class SaveEngine
         // lockstep. Only for the current master save (no --subsave).
         string sessionPath = Path.Combine(saveDir, "sessioncomponents.vrb");
         bool resequence = o.MasterFile == null && File.Exists(sessionPath);
-        int guard = GuardPrelude(bundle, grids, o, player, saveDir, out string playerOwner, out var sel, o.Debris, resequence);
+        int guard = GuardPrelude(bundle, grids, o, player, saveDir, out string playerOwner, out var sel, o.Debris);
         if (guard != 0) return guard;
+        if (resequence)
+            CoreEnv.Info("resequencing delete: sessioncomponents.vrb exists — entity ids will be renumbered and sessioncomponents.vrb rewritten in lockstep with savegame.vrb.");
         var actedIndices = new HashSet<int>();
         foreach (var g in sel) actedIndices.Add(g.Index);
         var npSnapshot = SnapshotNonPlayer(grids, playerOwner, actedIndices);
@@ -1534,82 +1513,6 @@ public static class SaveEngine
     }
 
     // ========================================================================
-    // Session-reference guard (issue #6)
-    // ========================================================================
-    // sessioncomponents.vrb references world entities by the SAME int ids as
-    // savegame.vrb (proven: mapping 1761/1761 confirmed; the session enumerates a
-    // dense id range 0..4121 in sequential call order = its real reference list,
-    // with repeats like id 0 x3; savegame covers those ids plus 4122..6420).
-    // Deleting or moving a grid whose id the session file references leaves a
-    // dangling reference that crashes the game on load. LoadSessionProtection
-    // catalogs those ids; the guard refuses to modify any grid whose entity id
-    // is in the protected set.
-
-    public sealed class SessionProtection
-    {
-        /// <summary>True when the referenced set is complete: no session file, or the read
-        /// succeeded. False = the read failed, so callers must refuse (fail closed).</summary>
-        public bool Available;
-        /// <summary>Every entity id the session file looked up via the entity proxy.</summary>
-        public HashSet<int> ReferencedIds = new();
-        /// <summary>Referenced ids that also exist in savegame.vrb = the protected set.</summary>
-        public HashSet<int> ProtectedIds = new();
-        public string Error;
-    }
-
-    /// <summary>Build the session-protection set for `saveDir`. Requires the savegame id map to be
-    /// captured first (DeserializeBundleFile does that), which every mutating command does.</summary>
-    public static SessionProtection LoadSessionProtection(string saveDir)
-    {
-        var sp = new SessionProtection();
-        string path = Path.Combine(saveDir, "sessioncomponents.vrb");
-        if (!File.Exists(path))
-        {
-            sp.Available = true;
-            CoreEnv.Info("no sessioncomponents.vrb in this save; nothing to protect (session guard not applied).");
-            return sp;
-        }
-        try
-        {
-            foreach (string name in new[] { "Game2.Simulation", "Game2.Game", "VRage.Core.Game" })
-                try { Assembly.Load(name); } catch { /* resolver will handle if needed */ }
-            Type snapType = null;
-            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
-            {
-                snapType = asm.GetType("Keen.Game2.Simulation.RuntimeSystems.Saves.SessionComponentsSnapshot");
-                if (snapType != null) break;
-            }
-            if (snapType == null) { sp.Error = "SessionComponentsSnapshot type not found in loaded assemblies"; return sp; }
-            PushGameMetadataContext();
-            BuildOfflineDefinitionManager();
-            var realProxy = new Keen.VRage.DCS.Serialization.EntityProxySerializationContext();
-            var logProxy = new LoggingEntityProxy(realProxy);
-            using var fs = File.OpenRead(path);
-            using var ctx = MakeSessionReadContext(fs, logProxy);
-            using var reader = new BinaryArchiveReader(ctx);
-            var mi = typeof(BinaryArchiveReader).GetMethod("ReadMainChunk").MakeGenericMethod(snapType);
-            mi.Invoke(reader, null);
-            sp.ReferencedIds = new HashSet<int>(logProxy.ReferencedIds);
-            if (_loadedIdToEntity == null)
-            {
-                sp.Error = "savegame entity-id map not captured (read savegame.vrb through DeserializeBundleFile first)";
-                return sp;
-            }
-            foreach (int id in sp.ReferencedIds)
-                if (_loadedIdToEntity.ContainsKey(id)) sp.ProtectedIds.Add(id);
-            sp.Available = true;
-            CoreEnv.Info($"sessioncomponents.vrb guard: {sp.ReferencedIds.Count} entity-id references cataloged; " +
-                $"{sp.ProtectedIds.Count} of them point at entities in savegame.vrb and are protected from modification.");
-        }
-        catch (Exception ex)
-        {
-            Exception inner = ex is TargetInvocationException tie ? tie.InnerException ?? ex : ex;
-            sp.Error = $"{inner.GetType().Name}: {Trunc(inner.Message, 200)}";
-        }
-        return sp;
-    }
-
-    // ========================================================================
     // Entity id preservation across read -> write
     // ========================================================================
     // Every Entity reference in a save file is stored as a plain int
@@ -1873,7 +1776,7 @@ public static class SaveEngine
         string savegamePath = Path.Combine(saveDir, "savegame.vrb");
         // Deserialize savegame.vrb through the normal path so the entity-proxy maps
         // (_loadedIdToEntity / _loadedEntityToId) are captured — the mapping the
-        // session guard relies on (bundle.Entities[i] -> int id) must be proven here.
+        // resequencing delete relies on (bundle.Entities[i] -> int id) must be proven here.
         EntityBundle bundle = null;
         HashSet<int> savegameIds = new HashSet<int>();
         if (File.Exists(savegamePath))
@@ -2349,10 +2252,10 @@ public static class SaveEngine
         }
     }
 
-    /// <summary>Proves the mapping the session guard depends on: every bundle.Entities[i]
-    /// resolved through the proxy map captured during savegame.vrb deserialization. Also
-    /// reports which protected ids (session-referenced AND present in savegame) land on
-    /// actual grids — those are the grids the guard will refuse to modify.</summary>
+    /// <summary>Proves the mapping the resequencing delete depends on: every
+    /// bundle.Entities[i] resolved through the proxy map captured during savegame.vrb
+    /// deserialization. Also reports which ids (session-referenced AND present in
+    /// savegame) land on actual grids — those are the grids a delete will renumber.</summary>
     private static void ReportBuilderIdMapping(EntityBundle bundle, LoggingEntityProxy logProxy, HashSet<int> savegameIds)
     {
         CoreEnv.Info("mapping verification (bundle.Entities[i] -> _loadedEntityToId):");
