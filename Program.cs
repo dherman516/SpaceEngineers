@@ -41,6 +41,12 @@ internal static class Program
             return args.Length == 0 ? 1 : 0;
         }
 
+        if (args.Length == 1 && (args[0] is "--version" or "-V" or "version"))
+        {
+            Console.WriteLine($"SE2SaveEditor {BuildInfo.Version}");
+            return 0;
+        }
+
         // ---- legacy diagnostic shape: <mode> <target> ----
         if (args[0] is "inspect" or "types" or "identify" or "read" or "write" or "investigate" or "ownership" or "audit" or "dumpchunk" or "chunkdiff")
         {
@@ -115,12 +121,12 @@ internal static class Program
 
         if (positional.Count < 2)
         {
-            Console.Error.WriteLine($"Resolved save '{saveDir}', but no command given. Commands: subsaves | grids | blocks | delete | move | power-off | detectors-off | clear-debug-flag");
+            Console.Error.WriteLine($"Resolved save '{saveDir}', but no command given. Commands: subsaves | grids | blocks | delete | move | power-off | detectors-off | clear-debug-flag | session | session-attrib | session-inspect | session-roundtrip");
             return 1;
         }
 
         // A folder without a current savegame.vrb needs an explicit --subsave target.
-        if (positional[1] != "subsaves" && positional[1] != "session" && opts.MasterFile == null && !File.Exists(Path.Combine(saveDir, "savegame.vrb")))
+        if (positional[1] != "subsaves" && positional[1] != "session" && positional[1] != "session-roundtrip" && opts.MasterFile == null && !File.Exists(Path.Combine(saveDir, "savegame.vrb")))
         {
             Console.Error.WriteLine($"'{saveDir}' has no current savegame.vrb. Pick an autosave slot or backup: add --subsave <slot#|fileName|path>  (list targets: SE2SaveEditor.exe \"{positional[0]}\" subsaves).");
             return 1;
@@ -137,6 +143,15 @@ internal static class Program
             {
                 case "subsaves": return CmdSubsaves(saveDir);
                 case "session": return SaveEngine.SessionProbe(saveDir);
+                case "session-roundtrip": case "sessionroundtrip": return SaveEngine.CmdSessionRoundtrip(saveDir);
+                case "session-attrib": case "sessionattrib": return SaveEngine.SessionAttribution(saveDir);
+                case "session-inspect": case "sessioninspect":
+                {
+                    int ci = -1;
+                    if (positional.Count > 2 && !int.TryParse(positional[2], out ci))
+                    { Console.Error.WriteLine($"component index '{positional[2]}' is not a number"); return 1; }
+                    return SaveEngine.SessionInspect(saveDir, ci);
+                }
                 case "grids": return CmdGrids(saveDir, opts);
                 case "blocks": return CmdBlocks(saveDir, opts);
                 case "delete": return CmdDelete(saveDir, opts);
@@ -147,7 +162,7 @@ internal static class Program
                 case "findstring": return CmdFindString(saveDir, positional.Count > 2 ? positional[2] : null);
                 case "clone": return CmdClone(saveDir, positional.Count > 2 ? positional[2] : null);
                 default:
-                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | delete | move | power-off | detectors-off | clear-debug-flag | findstring | clone | session");
+                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | delete | move | power-off | detectors-off | clear-debug-flag | findstring | clone | session | session-attrib | session-inspect | session-roundtrip");
                     return 1;
             }
         }
@@ -960,9 +975,9 @@ internal static class Program
 
     private static void PrintHelp()
     {
+        Console.WriteLine($"SE2SaveEditor v{BuildInfo.Version} - offline editor for Space Engineers 2 saves. Never launches the game.");
+        Console.WriteLine();
         Console.WriteLine("""
-SE2SaveEditor - offline editor for Space Engineers 2 saves. Never launches the game.
-
 USAGE
   SE2SaveEditor.exe <saveName|path> <command> [options]
   SE2SaveEditor.exe <diagnosticMode> <path>
@@ -988,6 +1003,9 @@ EDIT COMMANDS (modify only the target file; a backup is taken first)
                              copy's display name to <newName>, clear its debug flag. Source untouched.
   session                    Diagnostic: catalog the entity ids sessioncomponents.vrb references
                              and which of them land on grids (session-protection preview). Read-only.
+  session-roundtrip          Test: read sessioncomponents.vrb, write it back with an identity id
+                             map, re-read and verify structure. PASS removes the temp file. Does
+                             not touch the original (temp is <file>.new only).
 
 GRID SELECTION (a grid matches if it meets ANY of the given criteria)
   --name <text>              Grid name substring, case-insensitive. Repeatable.
@@ -1038,8 +1056,10 @@ NOTES
     the save are mutated. No flag or option can expand the selection to non-player grids;
     explicit --name/--id targeting of a non-player grid is always refused, and there is no
     --force override.
-  * Session guard (HARD CODED RULE): any grid whose entity id is referenced from
-    sessioncomponents.vrb is never modified (no delete/move/power-off/detector-off). If
+  * Session guard: grids referenced from sessioncomponents.vrb are refused for
+    move/power-off/detector-off. 'delete' may resequence them: entity ids are renumbered
+    across savegame.vrb + sessioncomponents.vrb in lockstep (requires sessioncomponents.vrb;
+    refused if the flat entity list is not parallel to the builder list). If
     sessioncomponents.vrb exists but cannot be read, all edits are refused (fail closed).
   * Only the target file is modified (savegame.vrb, or the file chosen with --subsave).
     sessioncomponents.vrb / assetjournal.vrb / modlist.vrb are never touched (power state

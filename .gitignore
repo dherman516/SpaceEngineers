@@ -1,6 +1,7 @@
 # Build artifacts
 bin/
 obj/
+dist/
 
 # Save data & backups — real save files never belong in the repo
 *.vrb

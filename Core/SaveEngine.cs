@@ -178,13 +178,13 @@ public static class SaveEngine
         public string Error;
     }
 
-    public static GuardedSelection SelectGuarded(List<GridInfo> grids, Options o, WorldPos? player, string playerOwner, bool allowDebris, HashSet<int> sessionProtected)
+    public static GuardedSelection SelectGuarded(List<GridInfo> grids, Options o, WorldPos? player, string playerOwner, bool allowDebris, HashSet<int> sessionProtected, bool allowSessionProtected = false)
     {
         var r = new GuardedSelection();
         int debrisThreshold = PcuTable.ResolveDebrisThreshold(o.DebrisPcu);
         if (o.All)
         {
-            foreach (var g in grids) Classify(r, g, false, true, playerOwner, allowDebris, debrisThreshold, sessionProtected);
+            foreach (var g in grids) Classify(r, g, false, true, playerOwner, allowDebris, debrisThreshold, sessionProtected, allowSessionProtected);
             return r;
         }
         bool hasCriteria = o.Names.Count > 0 || o.Ids.Count > 0 || o.BeyondKm.HasValue || o.BelowBlocks.HasValue;
@@ -213,12 +213,12 @@ public static class SaveEngine
             if (!byRange && o.BeyondKm.HasValue && g.Position.HasValue && player.HasValue)
                 if (g.Position.Value.DistanceTo(player.Value) > o.BeyondKm.Value * 1000.0) byRange = true;
             if (!byRange && o.BelowBlocks.HasValue && g.Blocks < o.BelowBlocks.Value) byRange = true;
-            Classify(r, g, byName, byRange, playerOwner, allowDebris, debrisThreshold, sessionProtected);
+            Classify(r, g, byName, byRange, playerOwner, allowDebris, debrisThreshold, sessionProtected, allowSessionProtected);
         }
         return r;
     }
 
-    public static void Classify(GuardedSelection r, GridInfo g, bool byName, bool byRange, string playerOwner, bool allowDebris, int debrisThreshold, HashSet<int> sessionProtected)
+    public static void Classify(GuardedSelection r, GridInfo g, bool byName, bool byRange, string playerOwner, bool allowDebris, int debrisThreshold, HashSet<int> sessionProtected, bool allowSessionProtected = false)
     {
         if (!byName && !byRange) return;
         r.MatchedCount++;
@@ -226,7 +226,9 @@ public static class SaveEngine
         // sessioncomponents.vrb (missions, procedural generation, encounters) is NEVER modified —
         // deleting or moving it leaves a dangling reference that crashes the game on load.
         // This outranks the ownership rule: even a player-owned session-referenced grid is refused.
-        if (sessionProtected != null && g.EntityId >= 0 && sessionProtected.Contains(g.EntityId))
+        // Exception (issue #11): a resequencing DELETE may act on these grids, because it
+        // renumbers ids and rewrites sessioncomponents.vrb in lockstep.
+        if (!allowSessionProtected && sessionProtected != null && g.EntityId >= 0 && sessionProtected.Contains(g.EntityId))
         { r.SessionRefused.Add(g); return; }
         if (IsPlayerOwner(g.Owner, playerOwner)) { r.Actionable.Add(g); return; }
         // HARD CODED RULE: only player-owned grids are ever modified. No flag or option may
@@ -241,7 +243,7 @@ public static class SaveEngine
     // Shared prelude for every mutating command. Returns 0 with `sel` filled, or a non-zero
     // exit code when the operation must be refused / has nothing to act on.
     public static int GuardPrelude(EntityBundle bundle, List<GridInfo> grids, Options o, WorldPos? player,
-        string saveDir, out string playerOwner, out List<GridInfo> sel, bool allowDebris)
+        string saveDir, out string playerOwner, out List<GridInfo> sel, bool allowDebris, bool allowSessionProtected = false)
     {
         playerOwner = ResolvePlayerIdentity(bundle, out _);
         sel = null;
@@ -264,7 +266,9 @@ public static class SaveEngine
                 "no files will be modified.");
             return 1;
         }
-        var gs = SelectGuarded(grids, o, player, playerOwner, allowDebris, session.ProtectedIds);
+        if (allowSessionProtected && session.Available && session.ReferencedIds.Count > 0)
+            CoreEnv.Info("resequencing delete: session-referenced grids are eligible; entity ids will be renumbered and sessioncomponents.vrb rewritten in lockstep with savegame.vrb.");
+        var gs = SelectGuarded(grids, o, player, playerOwner, allowDebris, session.ProtectedIds, allowSessionProtected);
         if (gs.Error != null) { CoreEnv.Error(gs.Error); return 1; }
         foreach (var g in gs.SessionRefused)
             CoreEnv.Info($"REFUSED: grid '{g.Name}' (entity id {g.EntityId}) is referenced from sessioncomponents.vrb; it will NOT be modified (deleting or moving a session-referenced grid can crash the game on load).");
@@ -594,7 +598,14 @@ public static class SaveEngine
         var bundle = DeserializeBundle(saveDir, o.MasterFile);
         var grids = EnumerateGrids(bundle);
         var player = FindPlayerPosition(bundle);
-        int guard = GuardPrelude(bundle, grids, o, player, saveDir, out string playerOwner, out var sel, o.Debris);
+        // Resequenced delete (issue #11): sessioncomponents.vrb enumerates a dense
+        // id range that shares the int-id space with savegame.vrb. Removing an
+        // entity without renumbering would desynchronize the two files, so when a
+        // session file exists we delete AND renumber ids, rewriting both files in
+        // lockstep. Only for the current master save (no --subsave).
+        string sessionPath = Path.Combine(saveDir, "sessioncomponents.vrb");
+        bool resequence = o.MasterFile == null && File.Exists(sessionPath);
+        int guard = GuardPrelude(bundle, grids, o, player, saveDir, out string playerOwner, out var sel, o.Debris, resequence);
         if (guard != 0) return guard;
         var actedIndices = new HashSet<int>();
         foreach (var g in sel) actedIndices.Add(g.Index);
@@ -615,12 +626,31 @@ public static class SaveEngine
 
         if (o.DryRun)
         {
-            CoreEnv.Info("[dry-run] would delete the grids above and their child entities; no files written.");
+            CoreEnv.Info("[dry-run] would delete the grids above and their child entities" +
+                (resequence ? " and renumber entity ids across savegame.vrb + sessioncomponents.vrb" : "") +
+                "; no files written.");
             return 0;
         }
 
         int entitiesCount = bundle.Entities?.Count ?? -1;
         bool parallel = entitiesCount == bundle.Builders.Count;
+
+        // Ids of the flat entities about to be removed. Captured BEFORE removal via
+        // the Entities[i] <-> Builders[i] parallelism (same pairing EnumerateGrids
+        // uses). These ids drive the gap-closing renumber.
+        var deletedIds = new HashSet<int>();
+        if (parallel)
+        {
+            for (int i = 0; i < bundle.Builders.Count; i++)
+            {
+                var eob = bundle.Builders[i];
+                if (eob == null || !removalSet.Contains(eob)) continue;
+                var ent = bundle.Entities[i];
+                if (ent != null && _loadedEntityToId.TryGetValue(ent, out int eid)) deletedIds.Add(eid);
+            }
+        }
+        foreach (var g in sel) if (g.EntityId >= 0) deletedIds.Add(g.EntityId);
+
         int removedFlat;
         if (parallel)
         {
@@ -634,6 +664,11 @@ public static class SaveEngine
         }
         else
         {
+            if (resequence)
+            {
+                CoreEnv.Error("cannot resequence-delete: Entities is not parallel to Builders, so removed flat entity ids cannot be determined safely. Nothing was modified.");
+                return 2;
+            }
             CoreEnv.Info($"WARNING: Entities({entitiesCount}) is not parallel to Builders({bundle.Builders.Count}); using manual list surgery.");
             removedFlat = ManualRemove(bundle, removalSet);
         }
@@ -648,9 +683,17 @@ public static class SaveEngine
             removedKeys.Add(GridKey(g));
             if (!string.IsNullOrEmpty(g.Id) && g.Id != "?") removedIds.Add(g.Id);
         }
-        int rc = WriteAndReport(bundle, saveDir, $"delete ({sel.Count} grids, {removalSet.Count} entities)",
-            reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot), o.MasterFile);
-        if (rc != 0) return rc;
+        if (!resequence)
+        {
+            int rc = WriteAndReport(bundle, saveDir, $"delete ({sel.Count} grids, {removalSet.Count} entities)",
+                reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot), o.MasterFile);
+            if (rc != 0) return rc;
+            return VerifyDelete(saveDir, removedKeys, removedIds, o.MasterFile);
+        }
+        int rcSeq = ResequencedDelete(bundle, saveDir, sessionPath, deletedIds,
+            $"delete ({sel.Count} grids, {removalSet.Count} entities)",
+            reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot));
+        if (rcSeq != 0) return rcSeq;
         return VerifyDelete(saveDir, removedKeys, removedIds, o.MasterFile);
     }
 
@@ -746,7 +789,7 @@ public static class SaveEngine
         }
     }
 
-    public static void WriteBundleFile(EntityBundle bundle, string path)
+    public static void WriteBundleFile(EntityBundle bundle, string path, Dictionary<int, int> idRemap = null, int? newLastId = null)
     {
         var proxy = new Keen.VRage.DCS.Serialization.EntityProxySerializationContext();
         if (_loadedIdToEntity != null)
@@ -754,12 +797,29 @@ public static class SaveEngine
             // Pre-seed with the map captured at read time so every entity keeps
             // its original id (see "Entity id preservation" above). _lastId is
             // private in the game class, so it goes in via reflection.
-            foreach (var kv in _loadedIdToEntity) proxy.IdToEntity.Add(kv.Key, kv.Value);
-            foreach (var kv in _loadedEntityToId) proxy.EntityToId.Add(kv.Key, kv.Value);
+            // When idRemap is supplied (resequenced delete), surviving ids are
+            // seeded with their NEW numbers and deleted ids are skipped.
+            int seeded = 0;
+            foreach (var kv in _loadedIdToEntity)
+            {
+                if (idRemap != null)
+                {
+                    if (!idRemap.TryGetValue(kv.Key, out int newId)) continue; // removed entity: no entry
+                    proxy.IdToEntity.Add(newId, kv.Value);
+                    proxy.EntityToId.Add(kv.Value, newId);
+                    seeded++;
+                    continue;
+                }
+                proxy.IdToEntity.Add(kv.Key, kv.Value);
+                proxy.EntityToId.Add(kv.Value, kv.Key);
+                seeded++;
+            }
             var lastIdField = typeof(Keen.VRage.DCS.Serialization.EntityProxySerializationContext)
                 .GetField("_lastId", BindingFlags.NonPublic | BindingFlags.Instance);
-            lastIdField.SetValue(proxy, _loadedLastId);
-            CoreEnv.Info($"entity-id preservation: seeded {_loadedIdToEntity.Count} original ids (next free id = {_loadedLastId})");
+            lastIdField.SetValue(proxy, newLastId ?? _loadedLastId);
+            CoreEnv.Info(idRemap != null
+                ? $"entity-id resequencing: seeded {seeded} surviving ids with new numbers (next free id = {newLastId ?? _loadedLastId})"
+                : $"entity-id preservation: seeded {seeded} original ids (next free id = {_loadedLastId})");
         }
         var builder = new Keen.VRage.Library.Utils.ServiceLocatorContext.Builder()
             .Add(proxy)
@@ -776,9 +836,165 @@ public static class SaveEngine
         string dir = Path.GetDirectoryName(vrb);
         string bakDir = Path.Combine(dir, ".backups");
         Directory.CreateDirectory(bakDir);
-        string dest = Path.Combine(bakDir, $"savegame_{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}.vrb");
+        // Dest name derives from the source file (savegame.vrb -> savegame_<ts>.vrb,
+        // sessioncomponents.vrb -> sessioncomponents_<ts>.vrb) so the two-file
+        // resequenced-delete flow can back up both.
+        string name = Path.GetFileNameWithoutExtension(vrb);
+        string ext = Path.GetExtension(vrb);
+        string dest = Path.Combine(bakDir, $"{name}_{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}{ext}");
         File.Copy(vrb, dest);
         return dest;
+    }
+
+    // ========================================================================
+    // Resequenced delete (issue #11): remove grids from savegame.vrb AND
+    // renumber entity ids across BOTH files in lockstep.
+    // ========================================================================
+    // Scheme:
+    //   D     = ids of the removed flat entities.
+    //   R(s)  = s - |{d in D : d < s}|  for every surviving id s (gap-closing;
+    //           strictly increasing over survivors, hence injective).
+    //   Deleted ids get orphan tail ids above the highest surviving id —
+    //   mirrors the game's tolerated dangling session references (3,564 on
+    //   the current save). Only the SESSION side carries orphan entries; the
+    //   savegame side simply drops removed ids (their entities are gone).
+    //   _lastId = orphanBase + |D|, identical in both write proxies.
+    // Write order: session .new + verify -> savegame .new + verify -> back up
+    // both originals -> move both. Any failure before the moves leaves the
+    // originals untouched.
+    private static int ResequencedDelete(EntityBundle bundle, string saveDir, string sessionPath,
+        HashSet<int> deletedIds, string what, Func<EntityBundle, bool> extraVerify)
+    {
+        string vrb = MasterPath(saveDir, null);
+        string sessionTmp = sessionPath + ".new";
+        string saveTmp = vrb + ".new";
+
+        Type snapType;
+        LoggingEntityProxy logProxy;
+        object snapshot;
+        try
+        {
+            snapshot = ReadSessionSnapshot(sessionPath, out snapType, out logProxy);
+        }
+        catch (Exception ex)
+        {
+            CoreEnv.Error("session read for resequencing failed: " + Trunc(ex.ToString(), 2000) + " Nothing was modified.");
+            return 2;
+        }
+
+        var idToStub = new Dictionary<int, Keen.VRage.DCS.Components.Entity>(logProxy.Inner.IdToEntity);
+        var (compCount, obTypes) = DescribeSessionComponents(snapshot);
+
+        // allIds = session catalog ids UNION savegame ids, sorted ascending.
+        var allIds = new SortedSet<int>(idToStub.Keys);
+        if (_loadedIdToEntity != null)
+            foreach (int id in _loadedIdToEntity.Keys) allIds.Add(id);
+
+        var sortedDel = new List<int>(deletedIds);
+        sortedDel.Sort();
+
+        // Gap-closing pass: walk survivors ascending, counting deletions below each.
+        var idRemap = new Dictionary<int, int>();
+        int maxSurvivor = -1;
+        int delPtr = 0, deletionsBelow = 0;
+        foreach (int s in allIds)
+        {
+            while (delPtr < sortedDel.Count && sortedDel[delPtr] < s) { deletionsBelow++; delPtr++; }
+            if (deletedIds.Contains(s)) continue;
+            idRemap[s] = s - deletionsBelow;
+            if (s > maxSurvivor) maxSurvivor = s;
+        }
+        int orphanBase = maxSurvivor + 1;
+        int orphan = orphanBase;
+        foreach (int d in sortedDel) idRemap[d] = orphan++;
+        int newLastId = orphan;
+
+        // Safety net: the remap must be collision-free (the proof says it is).
+        var seen = new HashSet<int>();
+        foreach (int v in idRemap.Values)
+            if (!seen.Add(v))
+            {
+                CoreEnv.Error("resequencing bug: id collision in the remap; nothing was modified.");
+                return 2;
+            }
+
+        CoreEnv.Info($"resequencing plan: {idToStub.Count} session catalog ids, {allIds.Count} total ids, " +
+            $"{sortedDel.Count} removed ids, {sortedDel.Count} orphan tail ids from {orphanBase} up; new lastId={newLastId}");
+
+        // Savegame-side remap: survivors only. Removed ids are dropped entirely -
+        // WriteBundleFile skips ids missing from the map, and the removed entities
+        // are gone from the bundle, so orphan entries would be inert there.
+        var savegameRemap = new Dictionary<int, int>();
+        if (_loadedIdToEntity != null)
+            foreach (int id in _loadedIdToEntity.Keys)
+                if (!deletedIds.Contains(id)) savegameRemap[id] = idRemap[id];
+
+        try
+        {
+            // 1) sessioncomponents.vrb.new, then verify by re-read
+            WriteSessionSnapshot(snapshot, snapType, sessionTmp, idToStub, idRemap, newLastId);
+            CoreEnv.Info($"wrote {sessionTmp} ({new FileInfo(sessionTmp).Length:N0} bytes)");
+            if (VerifySessionRewrite(sessionTmp, compCount, obTypes, new HashSet<int>(idRemap.Values)) != 0)
+            {
+                CoreEnv.Error("session rewrite verification failed; nothing was modified.");
+                TryDelete(sessionTmp);
+                return 2;
+            }
+
+            // 2) savegame.vrb.new, then verify by re-read
+            WriteBundleFile(bundle, saveTmp, savegameRemap, newLastId);
+            var reRead = DeserializeBundleFile(saveTmp);
+            if (reRead.Builders.Count == 0)
+            {
+                CoreEnv.Error("verification failed: re-read savegame bundle is empty; nothing was modified.");
+                TryDelete(sessionTmp); TryDelete(saveTmp);
+                return 2;
+            }
+            if (extraVerify != null && !extraVerify(reRead))
+            {
+                CoreEnv.Error("ownership guard: a non-player grid would be modified; nothing was modified.");
+                TryDelete(sessionTmp); TryDelete(saveTmp);
+                return 2;
+            }
+            CoreEnv.Info($"re-read verified: Builders={reRead.Builders.Count} Entities={reRead.Entities?.Count ?? -1}");
+
+            // 3) back up both originals
+            string bakSession = BackupFile(sessionPath);
+            string bakSave = BackupFile(vrb);
+            CoreEnv.Info($"backup: {bakSession}");
+            CoreEnv.Info($"backup: {bakSave}");
+
+            // 4) move both into place. Savegame first; if the session move fails,
+            // restore savegame from its backup so the pair stays consistent.
+            File.Move(saveTmp, vrb, overwrite: true);
+            try
+            {
+                File.Move(sessionTmp, sessionPath, overwrite: true);
+            }
+            catch (Exception moveEx)
+            {
+                CoreEnv.Error("session move failed after savegame was replaced; restoring savegame from backup. " + moveEx.Message);
+                try { File.Copy(bakSave, vrb, overwrite: true); }
+                catch (Exception restoreEx) { CoreEnv.Error($"FATAL: could not restore savegame from {bakSave}: {restoreEx.Message}"); }
+                TryDelete(sessionTmp);
+                EditLog.Record(saveDir, $"WRITE FAILED (resequenced): session move failed; savegame restored from backup");
+                return 2;
+            }
+
+            CoreEnv.Info($"wrote {sessionPath} ({new FileInfo(sessionPath).Length:N0} bytes)");
+            CoreEnv.Info($"wrote {vrb} ({new FileInfo(vrb).Length:N0} bytes)");
+            CoreEnv.Info($"DONE: {what}. Entity ids renumbered consistently across both files; originals backed up.");
+            EditLog.Record(saveDir, $"WRITE ok (resequenced): {what} -> {vrb} + {sessionPath}; backups: {bakSave}, {bakSession}");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Exception inner = ex is TargetInvocationException tie ? tie.InnerException ?? ex : ex;
+            CoreEnv.Error("WRITE FAILED (resequenced delete): " + Trunc(inner.ToString(), 2000) + " Originals left untouched.");
+            EditLog.Record(saveDir, $"WRITE FAILED (resequenced): {inner.Message}");
+            TryDelete(sessionTmp); TryDelete(saveTmp);
+            return 2;
+        }
     }
 
     public static void TryDelete(string path)
@@ -1450,6 +1666,177 @@ public static class SaveEngine
     }
 
     // ========================================================================
+    // sessioncomponents.vrb read / rewrite (issue #11 resequencing support)
+    // ========================================================================
+    // sessioncomponents.vrb references world entities by the same int ids as
+    // savegame.vrb, through the entity proxy. On delete we renumber ids and
+    // rewrite this file with a write proxy pre-seeded so every old id maps to
+    // its new id. Ids of removed entities get orphan tail ids (above the highest
+    // surviving id): the game tolerates dangling session refs (3,564 of them on
+    // the current save), so a deleted id pointing at nothing is harmless.
+
+    private static Type FindSessionSnapshotType()
+    {
+        foreach (string name in new[] { "Game2.Simulation", "Game2.Game", "VRage.Core.Game" })
+            try { Assembly.Load(name); } catch { /* resolver will handle if needed */ }
+        Type snapType = null;
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            snapType = asm.GetType("Keen.Game2.Simulation.RuntimeSystems.Saves.SessionComponentsSnapshot");
+            if (snapType != null) break;
+        }
+        return snapType;
+    }
+
+    /// <summary>Read sessioncomponents.vrb with a logging proxy. Returns the
+    /// snapshot object (valid after the context is disposed, same as the
+    /// attribution probe); exposes the proxy (ReferencedIds + id&lt;-&gt;stub maps)
+    /// and the snapshot type for generic reads/writes.</summary>
+    private static object ReadSessionSnapshot(string path, out Type snapType, out LoggingEntityProxy logProxy)
+    {
+        snapType = FindSessionSnapshotType();
+        if (snapType == null) throw new InvalidOperationException("SessionComponentsSnapshot type not found in loaded assemblies");
+        PushGameMetadataContext();
+        BuildOfflineDefinitionManager();
+        var realProxy = new Keen.VRage.DCS.Serialization.EntityProxySerializationContext();
+        logProxy = new LoggingEntityProxy(realProxy);
+        using var fs = File.OpenRead(path);
+        using var ctx = MakeSessionReadContext(fs, logProxy);
+        using var reader = new BinaryArchiveReader(ctx);
+        var mi = typeof(BinaryArchiveReader).GetMethod("ReadMainChunk").MakeGenericMethod(snapType);
+        try { return mi.Invoke(reader, null); }
+        catch (Exception ex)
+        {
+            Exception inner = ex is TargetInvocationException tie ? tie.InnerException ?? ex : ex;
+            throw new InvalidOperationException($"session read failed: {inner.GetType().Name}: {Trunc(inner.Message, 300)}", inner);
+        }
+    }
+
+    /// <summary>Describe the snapshot structure for round-trip verification:
+    /// component count and per-component ObjectBuilder type names.</summary>
+    private static (int count, List<string> obTypes) DescribeSessionComponents(object snapshot)
+    {
+        int count = 0;
+        var obTypes = new List<string>();
+        var compsObj = GetMember(snapshot, "Components");
+        if (compsObj is System.Collections.IEnumerable seq)
+            foreach (object c in seq)
+            {
+                count++;
+                object ob = GetMember(c, "ObjectBuilder");
+                obTypes.Add(ob != null ? ob.GetType().Name : "?");
+            }
+        return (count, obTypes);
+    }
+
+    /// <summary>Write a session snapshot back to disk with entity ids remapped.
+    /// idToStub: id-&gt;stub map from the READ proxy; idRemap: every old catalog id
+    /// to its final id (identity for survivors, orphan tail ids for deleted ones).
+    /// newLastId: the proxy's next-free-id counter after remapping.</summary>
+    private static void WriteSessionSnapshot(object snapshot, Type snapType, string path,
+        Dictionary<int, Keen.VRage.DCS.Components.Entity> idToStub, Dictionary<int, int> idRemap, int newLastId)
+    {
+        var proxy = new Keen.VRage.DCS.Serialization.EntityProxySerializationContext();
+        foreach (var kv in idToStub)
+        {
+            if (!idRemap.TryGetValue(kv.Key, out int newId)) continue;
+            proxy.IdToEntity.Add(newId, kv.Value);
+            proxy.EntityToId.Add(kv.Value, newId);
+        }
+        var lastIdField = typeof(Keen.VRage.DCS.Serialization.EntityProxySerializationContext)
+            .GetField("_lastId", BindingFlags.NonPublic | BindingFlags.Instance);
+        lastIdField.SetValue(proxy, newLastId);
+        // NOTE: EntityProxySerializationContext is itself a keyed service registered
+        // under IEntityProxySerializationContext - do NOT add it a second time under
+        // the interface (Dictionary.Add throws). Same pattern as WriteBundleFile.
+        var builder = new Keen.VRage.Library.Utils.ServiceLocatorContext.Builder()
+            .Add(proxy)
+            .Add(new OfflineDefinitionContext())
+            .Add<Keen.VRage.Library.Definitions.UnknownDefinitionReferencesContext>(
+                new Keen.VRage.Library.Definitions.UnknownDefinitionReferencesContext());
+        var wctx = new SerializationContext(File.Create(path), "write", builder);
+        using var writer = new BinaryArchiveWriter(wctx, leaveContextOpen: false);
+        var mi = typeof(BinaryArchiveWriter).GetMethod("AddMainChunk").MakeGenericMethod(snapType);
+        mi.Invoke(writer, new object[] { snapshot, Keen.VRage.Library.Serialization.Binary.Archive.CompressionType.Brotli });
+    }
+
+    /// <summary>Re-read a rewritten session file with a fresh empty proxy and
+    /// compare against the original: component count, OB type sequence, and every
+    /// referenced id must be inside the expected new-id set.</summary>
+    private static int VerifySessionRewrite(string writtenPath, int expectedCompCount,
+        List<string> expectedObTypes, HashSet<int> allowedIds)
+    {
+        Type snapType;
+        LoggingEntityProxy logProxy;
+        object snapshot = ReadSessionSnapshot(writtenPath, out snapType, out logProxy);
+        var (count, obTypes) = DescribeSessionComponents(snapshot);
+        bool ok = true;
+        if (count != expectedCompCount)
+        { CoreEnv.Error($"verify: component count {count} != expected {expectedCompCount}"); ok = false; }
+        if (obTypes.Count != expectedObTypes.Count)
+        { CoreEnv.Error($"verify: OB type count {obTypes.Count} != expected {expectedObTypes.Count}"); ok = false; }
+        else
+            for (int i = 0; i < obTypes.Count; i++)
+                if (obTypes[i] != expectedObTypes[i])
+                { CoreEnv.Error($"verify: OB type #{i} '{obTypes[i]}' != expected '{expectedObTypes[i]}'"); ok = false; break; }
+        int badRefs = 0;
+        foreach (int id in logProxy.ReferencedIds) if (!allowedIds.Contains(id)) badRefs++;
+        if (badRefs > 0)
+        { CoreEnv.Error($"verify: {badRefs} referenced ids outside the expected new-id set"); ok = false; }
+        CoreEnv.Info($"verify: components={count} lookups={logProxy.ReferencedIds.Count} badRefs={badRefs}");
+        return ok ? 0 : 2;
+    }
+
+    /// <summary>Test command: read sessioncomponents.vrb, write it back with an
+    /// identity id map to a .new temp file, re-read and compare structure. PASS
+    /// deletes the temp file and returns 0; FAIL keeps it and returns 2. Proves
+    /// the write path before delete resequencing relies on it.</summary>
+    public static int CmdSessionRoundtrip(string saveDir)
+    {
+        string path = Path.Combine(saveDir, "sessioncomponents.vrb");
+        if (!File.Exists(path)) { CoreEnv.Error($"no sessioncomponents.vrb in '{saveDir}'"); return 1; }
+
+        Type snapType;
+        LoggingEntityProxy logProxy;
+        object snapshot;
+        try { snapshot = ReadSessionSnapshot(path, out snapType, out logProxy); }
+        catch (Exception ex) { CoreEnv.Error(ex.Message); return 2; }
+
+        var idToStub = new Dictionary<int, Keen.VRage.DCS.Components.Entity>(logProxy.Inner.IdToEntity);
+        var idRemap = new Dictionary<int, int>();
+        foreach (int id in idToStub.Keys) idRemap[id] = id;
+        var lastIdField = typeof(Keen.VRage.DCS.Serialization.EntityProxySerializationContext)
+            .GetField("_lastId", BindingFlags.NonPublic | BindingFlags.Instance);
+        int newLastId = (int)lastIdField.GetValue(logProxy.Inner);
+        var (compCount, obTypes) = DescribeSessionComponents(snapshot);
+        CoreEnv.Info($"round-trip: {idToStub.Count} catalog ids, {compCount} components, lastId={newLastId}");
+
+        var allowed = new HashSet<int>(idRemap.Values);
+        string tmp = path + ".new";
+        try
+        {
+            WriteSessionSnapshot(snapshot, snapType, tmp, idToStub, idRemap, newLastId);
+            CoreEnv.Info($"wrote {tmp} ({new FileInfo(tmp).Length:N0} bytes)");
+            int rc = VerifySessionRewrite(tmp, compCount, obTypes, allowed);
+            if (rc == 0)
+            {
+                CoreEnv.Info("PASS: identity round-trip reproduced the session file");
+                TryDelete(tmp);
+                return 0;
+            }
+            CoreEnv.Error("FAIL: round-trip verification failed; kept " + tmp);
+            return 2;
+        }
+        catch (Exception ex)
+        {
+            Exception inner = ex is TargetInvocationException tie ? tie.InnerException ?? ex : ex;
+            CoreEnv.Error("round-trip FAILED: " + Trunc(inner.ToString(), 2500));
+            TryDelete(tmp);
+            return 2;
+        }
+    }
+
+    // ========================================================================
     // sessioncomponents.vrb probe (diagnostic, read-only)
     // ========================================================================
     // sessioncomponents.vrb holds session-component state (procedural generation,
@@ -1548,6 +1935,417 @@ public static class SaveEngine
             if (t.Namespace == "Keen.Game2.Simulation.RuntimeSystems.Saves")
                 CoreEnv.Info("  " + (t.FullName ?? t.Name));
         return 0;
+    }
+
+    // ========================================================================
+    // Session component attribution (issue #11)
+    // ========================================================================
+    // sessioncomponents.vrb = SessionComponentsSnapshot.Components (ComponentInfo[]);
+    // each component may carry an ObjectBuilder whose graph references world
+    // entities. Entity references are stored as plain ints in the serialized form
+    // (see the entity-id-preservation notes above), so we walk every component's
+    // ObjectBuilder reflectively and collect int values landing in the savegame
+    // id range (candidates, flagged with * when the proxy actually looked them up
+    // during deserialization) plus Entity-typed fields resolved through the id
+    // map (exact). Top-level grid ids resolve to grid names against THIS
+    // directory's savegame.vrb - ids renumber between saves, so never compare raw
+    // ids across saves; compare grid names and per-component counts. Run on the
+    // backup and the live save and diff per component: the component that held
+    // the deleted grid's reference is the tracker the guard must recognize.
+
+    public static int SessionAttribution(string saveDir)
+    {
+        string path = Path.Combine(saveDir, "sessioncomponents.vrb");
+        string savegamePath = Path.Combine(saveDir, "savegame.vrb");
+        if (!File.Exists(path)) { CoreEnv.Error($"no sessioncomponents.vrb in '{saveDir}'"); return 1; }
+        if (!File.Exists(savegamePath)) { CoreEnv.Error($"no savegame.vrb in '{saveDir}'"); return 1; }
+
+        // Grid id -> name, resolved against this directory's savegame.vrb only.
+        EntityBundle bundle = DeserializeBundleFile(savegamePath);
+        var savegameIds = new HashSet<int>();
+        if (_loadedIdToEntity != null) foreach (int id in _loadedIdToEntity.Keys) savegameIds.Add(id);
+        var grids = EnumerateGrids(bundle);
+        var gridIdToName = new Dictionary<int, string>();
+        foreach (var g in grids) if (g.EntityId >= 0) gridIdToName[g.EntityId] = g.Name;
+        CoreEnv.Info($"savegame.vrb: {savegameIds.Count} entity ids; {gridIdToName.Count}/{grids.Count} grids mapped to entity ids");
+
+        foreach (string name in new[] { "Game2.Simulation", "Game2.Game", "VRage.Core.Game" })
+            try { Assembly.Load(name); } catch { /* resolver will handle if needed */ }
+        Type snapType = null;
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            snapType = asm.GetType("Keen.Game2.Simulation.RuntimeSystems.Saves.SessionComponentsSnapshot");
+            if (snapType != null) break;
+        }
+        if (snapType == null) { CoreEnv.Error("SessionComponentsSnapshot type not found in loaded assemblies"); return 1; }
+
+        object snapshot = null;
+        LoggingEntityProxy logProxy = null;
+        try
+        {
+            PushGameMetadataContext();
+            BuildOfflineDefinitionManager();
+            var realProxy = new Keen.VRage.DCS.Serialization.EntityProxySerializationContext();
+            logProxy = new LoggingEntityProxy(realProxy);
+            using var fs = File.OpenRead(path);
+            using var ctx = MakeSessionReadContext(fs, logProxy);
+            using var reader = new BinaryArchiveReader(ctx);
+            var mi = typeof(BinaryArchiveReader).GetMethod("ReadMainChunk").MakeGenericMethod(snapType);
+            snapshot = mi.Invoke(reader, null);
+        }
+        catch (Exception ex)
+        {
+            Exception inner = ex is TargetInvocationException tie ? tie.InnerException ?? ex : ex;
+            CoreEnv.Error($"sessioncomponents.vrb read failed: {inner.GetType().Name}: {Trunc(inner.Message, 300)}");
+            return 2;
+        }
+
+        object compsObj = GetMember(snapshot, "Components");
+        var components = new List<object>();
+        if (compsObj is System.Collections.IEnumerable seq) foreach (object c in seq) components.Add(c);
+        CoreEnv.Info($"sessioncomponents.vrb: {components.Count} components; session catalog: {logProxy.ReferencedIds.Count} id lookups");
+
+        var attributed = new HashSet<int>();
+        int idx = 0;
+        foreach (object ci in components)
+        {
+            string compName = ComponentName(ci) ?? $"component#{idx}";
+            object ob = GetMember(ci, "ObjectBuilder");
+            var intCands = new SortedSet<int>();
+            var exact = new SortedSet<int>();
+            if (ob != null)
+            {
+                try { CollectEntityRefs(ob, 0, new HashSet<object>(new RefEqComparer()), savegameIds, intCands, exact, _loadedEntityToId); }
+                catch (Exception ex) { CoreEnv.Info($"        (walk incomplete: {ex.GetType().Name}: {Trunc(ex.Message, 120)})"); }
+            }
+            var gridNames = new SortedSet<string>(StringComparer.Ordinal);
+            var otherIds = new List<int>();
+            var annotated = new List<string>();
+            foreach (int id in intCands)
+            {
+                string mark = logProxy.ReferencedIds.Contains(id) ? "*" : "";
+                string gname = null;
+                bool isGrid = gridIdToName.TryGetValue(id, out gname);
+                if (isGrid)
+                {
+                    gridNames.Add(gname);
+                    // Decisive line for the backup-vs-live diff: lookedup=1 means the
+                    // serializer actually requested this id during deserialization
+                    // (a real entity reference), not an incidental int collision.
+                    CoreEnv.Info($"GRID|{idx}|{id}|{gname}|{(mark.Length > 0 ? 1 : 0)}");
+                }
+                else otherIds.Add(id);
+                annotated.Add(isGrid ? $"{id}{mark}->{gname}" : $"{id}{mark}");
+            }
+            foreach (int id in exact)
+            {
+                if (gridIdToName.TryGetValue(id, out string gname)) gridNames.Add(gname);
+                else if (!otherIds.Contains(id)) otherIds.Add(id);
+                annotated.Add($"{id} (entity-ref)");
+            }
+            CoreEnv.Info($"[{idx,3}] {compName}  ob={(ob != null ? ob.GetType().Name : "null")}  intCands={intCands.Count} exact={exact.Count}" +
+                (gridNames.Count > 0 ? $"  grids: {string.Join("; ", gridNames)}" : ""));
+            int shown = 0;
+            foreach (string a in annotated)
+            {
+                if (shown++ >= 12) { CoreEnv.Info($"        ... ({annotated.Count - 12} more ids)"); break; }
+                CoreEnv.Info($"        id {a}");
+            }
+            // Machine-readable line for the backup-vs-live diff (grid names are stable
+            // across saves; raw ids are not).
+            CoreEnv.Info($"COMP|{idx}|{compName}|{(ob != null ? ob.GetType().Name : "-")}|{intCands.Count}|{exact.Count}|" +
+                string.Join(";", gridNames) + "|" + string.Join(";", otherIds));
+            foreach (int id in intCands) attributed.Add(id);
+            foreach (int id in exact) attributed.Add(id);
+            idx++;
+        }
+
+        CoreEnv.Info($"attribution coverage: {attributed.Count} distinct ids attributed out of {logProxy.ReferencedIds.Count} catalog lookups" +
+            (attributed.Count < logProxy.ReferencedIds.Count
+                ? " (unattributed ids were looked up during deserialization but not retained in component graphs, or live outside ObjectBuilders)"
+                : ""));
+        return 0;
+    }
+
+    /// <summary>Field-level dump of session components: which field/collection of each
+    /// ObjectBuilder holds savegame entity ids, and which of those land on grids.
+    /// compIndex &lt; 0: dump only components that reference at least one grid id.
+    /// compIndex &gt;= 0: dump that single component in full. Read-only.</summary>
+    public static int SessionInspect(string saveDir, int compIndex = -1)
+    {
+        string path = Path.Combine(saveDir, "sessioncomponents.vrb");
+        string savegamePath = Path.Combine(saveDir, "savegame.vrb");
+        if (!File.Exists(path)) { CoreEnv.Error($"no sessioncomponents.vrb in '{saveDir}'"); return 1; }
+        if (!File.Exists(savegamePath)) { CoreEnv.Error($"no savegame.vrb in '{saveDir}'"); return 1; }
+
+        // Grid id -> name, resolved against this directory's savegame.vrb only.
+        EntityBundle bundle = DeserializeBundleFile(savegamePath);
+        var savegameIds = new HashSet<int>();
+        if (_loadedIdToEntity != null) foreach (int id in _loadedIdToEntity.Keys) savegameIds.Add(id);
+        var grids = EnumerateGrids(bundle);
+        var gridIdToName = new Dictionary<int, string>();
+        foreach (var g in grids) if (g.EntityId >= 0) gridIdToName[g.EntityId] = g.Name;
+        CoreEnv.Info($"savegame.vrb: {savegameIds.Count} entity ids; {gridIdToName.Count}/{grids.Count} grids mapped to entity ids");
+
+        foreach (string name in new[] { "Game2.Simulation", "Game2.Game", "VRage.Core.Game" })
+            try { Assembly.Load(name); } catch { /* resolver will handle if needed */ }
+        Type snapType = null;
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            snapType = asm.GetType("Keen.Game2.Simulation.RuntimeSystems.Saves.SessionComponentsSnapshot");
+            if (snapType != null) break;
+        }
+        if (snapType == null) { CoreEnv.Error("SessionComponentsSnapshot type not found in loaded assemblies"); return 1; }
+
+        object snapshot = null;
+        LoggingEntityProxy logProxy = null;
+        try
+        {
+            PushGameMetadataContext();
+            BuildOfflineDefinitionManager();
+            var realProxy = new Keen.VRage.DCS.Serialization.EntityProxySerializationContext();
+            logProxy = new LoggingEntityProxy(realProxy);
+            using var fs = File.OpenRead(path);
+            using var ctx = MakeSessionReadContext(fs, logProxy);
+            using var reader = new BinaryArchiveReader(ctx);
+            var mi = typeof(BinaryArchiveReader).GetMethod("ReadMainChunk").MakeGenericMethod(snapType);
+            snapshot = mi.Invoke(reader, null);
+        }
+        catch (Exception ex)
+        {
+            Exception inner = ex is TargetInvocationException tie ? tie.InnerException ?? ex : ex;
+            CoreEnv.Error($"sessioncomponents.vrb read failed: {inner.GetType().Name}: {Trunc(inner.Message, 300)}");
+            return 2;
+        }
+
+        object compsObj = GetMember(snapshot, "Components");
+        var components = new List<object>();
+        if (compsObj is System.Collections.IEnumerable seq) foreach (object c in seq) components.Add(c);
+        if (compIndex >= 0 && compIndex >= components.Count)
+        { CoreEnv.Error($"component index {compIndex} out of range (0..{components.Count - 1})"); return 1; }
+        CoreEnv.Info($"sessioncomponents.vrb: {components.Count} components" +
+            (compIndex >= 0 ? $"; dumping component #{compIndex}" : "; dumping grid-referencing components"));
+
+        CoreEnv.Info($"snapshot: {snapType.FullName}");
+        DumpObFields("  ", snapshot, savegameIds, gridIdToName, 1, "Components");
+
+        int idx = 0;
+        foreach (object ci in components)
+        {
+            if (compIndex >= 0 && idx != compIndex) { idx++; continue; }
+            string compName = ComponentName(ci) ?? $"component#{idx}";
+            object ob = GetMember(ci, "ObjectBuilder");
+            if (compIndex < 0 && ob != null)
+            {
+                // Summary mode: only dump components that reference at least one grid id.
+                var intCands = new SortedSet<int>();
+                var exact = new SortedSet<int>();
+                try { CollectEntityRefs(ob, 0, new HashSet<object>(new RefEqComparer()), savegameIds, intCands, exact, _loadedEntityToId); }
+                catch { /* walk best-effort */ }
+                bool anyGrid = false;
+                foreach (int id in intCands) if (gridIdToName.ContainsKey(id)) { anyGrid = true; break; }
+                if (!anyGrid) foreach (int id in exact) if (gridIdToName.ContainsKey(id)) { anyGrid = true; break; }
+                if (!anyGrid) { idx++; continue; }
+            }
+            CoreEnv.Info("");
+            CoreEnv.Info($"==== component #{idx}  {compName}  wrapper={ci.GetType().Name}  ob={(ob != null ? ob.GetType().FullName : "null")} ====");
+            if (ob != null) DumpObFields("  ", ob, savegameIds, gridIdToName, 1);
+            else CoreEnv.Info("  (ObjectBuilder is null)");
+            idx++;
+        }
+        return 0;
+    }
+
+    /// <summary>Walks an object's field hierarchy (declared-only per base type, skipping
+    /// compiler-generated backing fields) and describes each value. skipField omits one
+    /// named field (used to avoid dumping the Components list itself).</summary>
+    private static void DumpObFields(string indent, object obj, HashSet<int> savegameIds,
+        Dictionary<int, string> gridIdToName, int depth, string skipField = null)
+    {
+        Type t = obj.GetType();
+        const BindingFlags F = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+        while (t != null && t != typeof(object))
+        {
+            foreach (var f in t.GetFields(F))
+            {
+                if (f.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false)) continue;
+                if (skipField != null && f.Name == skipField) { CoreEnv.Info($"{indent}{f.Name} = <skipped>"); continue; }
+                object val; try { val = f.GetValue(obj); } catch { continue; }
+                DescribeValue(indent, f.Name, f.FieldType, val, savegameIds, gridIdToName, depth);
+            }
+            t = t.BaseType;
+        }
+    }
+
+    private static void DescribeValue(string indent, string name, Type type, object val,
+        HashSet<int> savegameIds, Dictionary<int, string> gridIdToName, int depth)
+    {
+        if (val == null) { CoreEnv.Info($"{indent}{name} = null : {ShortType(type)}"); return; }
+        if (val is int iv)
+        {
+            CoreEnv.Info($"{indent}{name} = {iv} : {ShortType(type)}  [{IdFlag(iv, savegameIds, gridIdToName)}]");
+            return;
+        }
+        if (type.IsPrimitive || val is string || val is System.Enum)
+        {
+            CoreEnv.Info($"{indent}{name} = {Trunc(val.ToString(), 100)} : {ShortType(type)}");
+            return;
+        }
+        if (val is System.Collections.IEnumerable seq)
+        {
+            int count = -1;
+            try { PropertyInfo cp = type.GetProperty("Count"); if (cp != null) count = (int)cp.GetValue(val); } catch { }
+            CoreEnv.Info($"{indent}{name} : {ShortType(type)} count={count}");
+            if (depth >= 4) { CoreEnv.Info($"{indent}  (depth cap)"); return; }
+            int i = 0;
+            try
+            {
+                foreach (object item in seq)
+                {
+                    if (i >= 200) { CoreEnv.Info($"{indent}  ... capped at 200 items"); break; }
+                    try { DescribeValue(indent + "  ", $"[{i}]", item.GetType(), item, savegameIds, gridIdToName, depth + 1); }
+                    catch (Exception ex) { CoreEnv.Info($"{indent}  [{i}] <unreadable: {ex.GetType().Name}>"); }
+                    i++;
+                }
+            }
+            catch (Exception ex) { CoreEnv.Info($"{indent}  (enumeration failed: {ex.GetType().Name}: {Trunc(ex.Message, 120)})"); }
+            return;
+        }
+        if (depth >= 4) { CoreEnv.Info($"{indent}{name} : {val.GetType().Name} (depth cap)"); return; }
+        CoreEnv.Info($"{indent}{name} : {val.GetType().Name}");
+        DumpObFields(indent + "  ", val, savegameIds, gridIdToName, depth + 1);
+    }
+
+    private static string IdFlag(int id, HashSet<int> savegameIds, Dictionary<int, string> gridIdToName)
+    {
+        if (!savegameIds.Contains(id)) return "not-in-savegame";
+        if (gridIdToName.TryGetValue(id, out string gname)) return $"GRID '{gname}'";
+        return "entity";
+    }
+
+    private static string ShortType(Type t)
+    {
+        if (t.IsGenericType)
+        {
+            int tick = t.Name.IndexOf('`');
+            string n = tick > 0 ? t.Name.Substring(0, tick) : t.Name;
+            var args = t.GetGenericArguments();
+            var names = new List<string>(args.Length);
+            foreach (var a in args) names.Add(a.Name);
+            return $"{n}<{string.Join(",", names)}>";
+        }
+        return t.Name;
+    }
+
+    /// <summary>Reference-equality comparer: object graphs are walked by identity,
+    /// never by Equals (types may override it).</summary>
+    private sealed class RefEqComparer : IEqualityComparer<object>
+    {
+        public new bool Equals(object a, object b) => ReferenceEquals(a, b);
+        public int GetHashCode(object obj) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
+    }
+
+    /// <summary>Reflective member get: fields first (any visibility), then public
+    /// properties without index parameters.</summary>
+    private static object GetMember(object obj, string name)
+    {
+        if (obj == null) return null;
+        Type t = obj.GetType();
+        const BindingFlags F = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        foreach (var f in t.GetFields(F))
+            if (f.Name == name) { try { return f.GetValue(obj); } catch { return null; } }
+        foreach (var p in t.GetProperties(F))
+            if (p.Name == name && p.GetMethod != null && p.GetMethod.IsPublic && p.GetIndexParameters().Length == 0)
+                { try { return p.GetValue(obj); } catch { return null; } }
+        return null;
+    }
+
+    private static string ComponentName(object ci)
+    {
+        object sid = GetMember(ci, "StringId");
+        if (sid != null)
+        {
+            object s = GetMember(sid, "String");
+            if (s is string ss && !string.IsNullOrWhiteSpace(ss)) return ss;
+        }
+        object n = GetMember(ci, "Name");
+        if (n is string ns && !string.IsNullOrWhiteSpace(ns)) return ns;
+        return null;
+    }
+
+    /// <summary>Walk an object graph (depth-capped, identity cycle-guarded) collecting
+    /// int fields whose values land in the savegame id range (candidates) and
+    /// Entity-typed fields resolved to ids (exact).</summary>
+    private static void CollectEntityRefs(object obj, int depth, HashSet<object> visited,
+        HashSet<int> savegameIds, SortedSet<int> intCands, SortedSet<int> exact,
+        Dictionary<Keen.VRage.DCS.Components.Entity, int> entityToId)
+    {
+        if (obj == null || depth > 8 || !visited.Add(obj)) return;
+        Type t = obj.GetType();
+        if (t.IsPrimitive || obj is string || t.IsEnum || obj is System.Type) return;
+        const BindingFlags F = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        foreach (var f in t.GetFields(F))
+        {
+            object val;
+            try { val = f.GetValue(obj); } catch { continue; }
+            if (val == null) continue;
+            if (f.FieldType == typeof(int))
+            {
+                int iv = (int)val;
+                if (savegameIds.Contains(iv)) intCands.Add(iv);
+                continue;
+            }
+            if (val is Keen.VRage.DCS.Components.Entity ent)
+            {
+                if (entityToId != null && entityToId.TryGetValue(ent, out int eid)) exact.Add(eid);
+                continue;
+            }
+            VisitRef(val, depth, visited, savegameIds, intCands, exact, entityToId);
+        }
+        foreach (var p in t.GetProperties(F))
+        {
+            if (p.GetMethod == null || !p.GetMethod.IsPublic || p.GetIndexParameters().Length > 0) continue;
+            object val;
+            try { val = p.GetValue(obj); } catch { continue; }
+            if (val == null) continue;
+            if (p.PropertyType == typeof(int))
+            {
+                int iv = (int)val;
+                if (savegameIds.Contains(iv)) intCands.Add(iv);
+                continue;
+            }
+            if (val is Keen.VRage.DCS.Components.Entity ent)
+            {
+                if (entityToId != null && entityToId.TryGetValue(ent, out int eid)) exact.Add(eid);
+                continue;
+            }
+            VisitRef(val, depth, visited, savegameIds, intCands, exact, entityToId);
+        }
+    }
+
+    private static void VisitRef(object val, int depth, HashSet<object> visited,
+        HashSet<int> savegameIds, SortedSet<int> intCands, SortedSet<int> exact,
+        Dictionary<Keen.VRage.DCS.Components.Entity, int> entityToId)
+    {
+        if (val is System.Collections.IEnumerable seq && !(val is string))
+        {
+            int i = 0;
+            try
+            {
+                foreach (object item in seq)
+                {
+                    if (i++ >= 2000) break; // cap pathological collections
+                    try { CollectEntityRefs(item, depth + 1, visited, savegameIds, intCands, exact, entityToId); }
+                    catch { /* skip unreadable items */ }
+                }
+            }
+            catch { /* lazy collections (e.g. DictionaryReader) can fail to enumerate */ }
+        }
+        else
+        {
+            try { CollectEntityRefs(val, depth + 1, visited, savegameIds, intCands, exact, entityToId); }
+            catch { /* skip unreadable values */ }
+        }
     }
 
     /// <summary>Proves the mapping the session guard depends on: every bundle.Entities[i]

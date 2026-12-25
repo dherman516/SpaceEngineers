@@ -42,9 +42,10 @@ internal sealed class MainForm : Form
     private Label _lblGuard;
 
     // Middle: selection / move controls + grid list
-    private RadioButton _rbAll, _rbBeyond, _rbBelow, _rbName;
+    private RadioButton _rbAll, _rbBeyond, _rbBelow, _rbName, _rbIds, _rbSelection;
     private RadioButton _rbMoveFixed, _rbMoveSpread;
     private TextBox _txtValue;
+    private TextBox _txtIds;
     private TextBox _txtNames;
     private TextBox _txtMoveX, _txtMoveY, _txtMoveZ, _txtMoveRadius;
     private CheckBox _chkDebris;
@@ -69,7 +70,7 @@ internal sealed class MainForm : Form
 
     public MainForm()
     {
-        Text = "SE2 Save Editor (offline)";
+        Text = $"SE2 Save Editor v{BuildInfo.Version} (offline)";
         Width = 1240;
         Height = 800;
         MinimumSize = new Size(980, 600);
@@ -82,7 +83,7 @@ internal sealed class MainForm : Form
         BuildUi();
         RefreshSaves();
 
-        AppendLog("SE2 Save Editor GUI. Select a save, pick an action, then Dry-run first when unsure.", false);
+        AppendLog($"SE2 Save Editor GUI v{BuildInfo.Version}. Select a save, pick an action, then Dry-run first when unsure.", false);
         AppendLog("Ownership guard: only grids owned by your player character are ever modified.", false);
         AppendLog("Hard coded rule: only player-owned grids are ever modified. Non-player debris is NEVER deleted — the debris check only reports refused grids.", false);
     }
@@ -210,7 +211,7 @@ internal sealed class MainForm : Form
             Height = 18,
             AutoEllipsis = true,
             ForeColor = Color.DarkSlateBlue,
-            Text = "Guard (hard coded): only player-owned grids are modified; grids referenced from sessioncomponents.vrb are never modified; non-player debris is never deleted.",
+            Text = "Guard (hard coded): only player-owned grids are modified; session-referenced grids are refused for move/power-off/detector-off but can be deleted via entity-id resequencing; non-player debris is never deleted.",
         };
 
         p.Controls.Add(lblSave);
@@ -240,20 +241,30 @@ internal sealed class MainForm : Form
         {
             Text = "Select grids",
             Location = new Point(8, 8),
-            Size = new Size(300, 156),
+            Size = new Size(300, 228),
         };
 
         _rbAll = new RadioButton { Text = "All grids", Location = new Point(12, 22), AutoSize = true, Checked = true };
         _rbBeyond = new RadioButton { Text = "Beyond distance (km)", Location = new Point(12, 44), AutoSize = true };
         _rbBelow = new RadioButton { Text = "Below block count", Location = new Point(12, 66), AutoSize = true };
-        _rbName = new RadioButton { Text = "By name fragment(s)", Location = new Point(12, 88), AutoSize = true };
+        _rbIds = new RadioButton { Text = "By object ID(s)", Location = new Point(12, 88), AutoSize = true };
+        var lblIdsHint = new Label
+        {
+            Text = "(builder # from the list, or debug name)",
+            Location = new Point(112, 90),
+            AutoSize = true,
+            ForeColor = Color.DimGray,
+        };
+        _rbSelection = new RadioButton { Text = "Selected row(s) in grid list", Location = new Point(12, 134), AutoSize = true };
+        _rbName = new RadioButton { Text = "By name fragment(s)", Location = new Point(12, 156), AutoSize = true };
 
         _txtValue = new TextBox { Location = new Point(196, 42), Width = 92 };
-        _txtNames = new TextBox { Location = new Point(12, 112), Width = 276 };
+        _txtIds = new TextBox { Location = new Point(12, 110), Width = 276 };
+        _txtNames = new TextBox { Location = new Point(12, 178), Width = 276 };
         var lblNamesHint = new Label
         {
             Text = "Name fragments (comma separated):",
-            Location = new Point(12, 136),
+            Location = new Point(12, 202),
             AutoSize = true,
             ForeColor = Color.DimGray,
         };
@@ -261,15 +272,19 @@ internal sealed class MainForm : Form
         grpSelection.Controls.Add(_rbAll);
         grpSelection.Controls.Add(_rbBeyond);
         grpSelection.Controls.Add(_rbBelow);
+        grpSelection.Controls.Add(_rbIds);
+        grpSelection.Controls.Add(lblIdsHint);
+        grpSelection.Controls.Add(_rbSelection);
         grpSelection.Controls.Add(_rbName);
         grpSelection.Controls.Add(_txtValue);
+        grpSelection.Controls.Add(_txtIds);
         grpSelection.Controls.Add(_txtNames);
         grpSelection.Controls.Add(lblNamesHint);
 
         var grpMove = new GroupBox
         {
             Text = "Move target (for Move action)",
-            Location = new Point(8, 172),
+            Location = new Point(8, 244),
             Size = new Size(300, 122),
         };
 
@@ -295,7 +310,7 @@ internal sealed class MainForm : Form
         _chkDebris = new CheckBox
         {
             Text = "Report refused debris (never deleted)",
-            Location = new Point(10, 302),
+            Location = new Point(10, 374),
             AutoSize = true,
         };
 
@@ -304,15 +319,15 @@ internal sealed class MainForm : Form
         var lblDebrisPcu = new Label
         {
             Text = "PCU <",
-            Location = new Point(262, 304),
+            Location = new Point(262, 376),
             AutoSize = true,
             ForeColor = Color.DimGray,
         };
-        _txtDebrisPcu = new TextBox { Location = new Point(300, 300), Width = 44, Text = "10" };
+        _txtDebrisPcu = new TextBox { Location = new Point(300, 372), Width = 44, Text = "10" };
         var lblDebrisPcuHint = new Label
         {
             Text = "(1–99, default 10)",
-            Location = new Point(348, 304),
+            Location = new Point(348, 376),
             AutoSize = true,
             ForeColor = Color.DimGray,
         };
@@ -320,27 +335,27 @@ internal sealed class MainForm : Form
         _chkDryRun = new CheckBox
         {
             Text = "Dry run (preview only, writes nothing)",
-            Location = new Point(10, 328),
+            Location = new Point(10, 400),
             AutoSize = true,
             ForeColor = Color.DarkGreen,
         };
 
-        _btnRefreshGrids = new Button { Text = "Refresh grid list", Location = new Point(10, 356), Size = new Size(140, 30) };
+        _btnRefreshGrids = new Button { Text = "Refresh grid list", Location = new Point(10, 428), Size = new Size(140, 30) };
         _btnRefreshGrids.Click += (_, _) => RefreshGrids();
 
-        _btnDelete = new Button { Text = "Delete grids", Location = new Point(158, 356), Size = new Size(150, 30) };
+        _btnDelete = new Button { Text = "Delete grids", Location = new Point(158, 428), Size = new Size(150, 30) };
         _btnDelete.Click += (_, _) => RequestAction("delete");
 
-        _btnMove = new Button { Text = "Move grids", Location = new Point(10, 390), Size = new Size(140, 30) };
+        _btnMove = new Button { Text = "Move grids", Location = new Point(10, 462), Size = new Size(140, 30) };
         _btnMove.Click += (_, _) => RequestAction("move");
 
-        _btnPowerOff = new Button { Text = "Power off", Location = new Point(158, 390), Size = new Size(150, 30) };
+        _btnPowerOff = new Button { Text = "Power off", Location = new Point(158, 462), Size = new Size(150, 30) };
         _btnPowerOff.Click += (_, _) => RequestAction("power-off");
 
-        _btnDetectorsOff = new Button { Text = "Detectors off", Location = new Point(10, 424), Size = new Size(140, 30) };
+        _btnDetectorsOff = new Button { Text = "Detectors off", Location = new Point(10, 496), Size = new Size(140, 30) };
         _btnDetectorsOff.Click += (_, _) => RequestAction("detectors-off");
 
-        _btnClearDebug = new Button { Text = "Clear debug flag", Location = new Point(158, 424), Size = new Size(150, 30) };
+        _btnClearDebug = new Button { Text = "Clear debug flag", Location = new Point(158, 496), Size = new Size(150, 30) };
         _btnClearDebug.Click += (_, _) => RequestAction("clear-debug-flag");
 
         _busyButtons.Add(_btnRefreshGrids);
@@ -387,6 +402,14 @@ internal sealed class MainForm : Form
             _lvGrids.Columns.Add(GridColumnNames[i], GridColumnWidths[i]);
         _lvGrids.DoubleClick += LvGrids_DoubleClick;
         _lvGrids.ColumnClick += LvGrids_ColumnClick;
+        _lvGrids.SelectedIndexChanged += (_, _) =>
+        {
+            // Clicking a row makes "Selected row(s)" the active selection mode so
+            // action buttons operate on that row (issue #1). Refreshes clear the
+            // selection first, so this only fires on genuine user clicks.
+            if (_lvGrids.SelectedItems.Count > 0)
+                _rbSelection.Checked = true;
+        };
 
         right.Controls.Add(_lvGrids);
 
@@ -954,6 +977,31 @@ internal sealed class MainForm : Form
             }
             o.BelowBlocks = blocks;
         }
+        else if (_rbIds.Checked)
+        {
+            var ids = _txtIds.Text.Split(',', ';', '\n')
+                .Select(t => t.Trim())
+                .Where(t => t.Length > 0)
+                .ToList();
+            if (ids.Count == 0)
+            {
+                CoreEnv.Error("By object ID: enter at least one object ID (builder # from the grid list, or a debug name).");
+                return null;
+            }
+            o.Ids = ids;
+        }
+        else if (_rbSelection.Checked)
+        {
+            var ids = new List<string>();
+            foreach (ListViewItem item in _lvGrids.SelectedItems)
+                if (item.Tag is GridRow row) ids.Add(row.Index.ToString());
+            if (ids.Count == 0)
+            {
+                CoreEnv.Error("Selected row(s): click at least one row in the grid list first.");
+                return null;
+            }
+            o.Ids = ids;
+        }
         else if (_rbName.Checked)
         {
             var names = _txtNames.Text.Split(',', ';', '\n')
@@ -969,7 +1017,7 @@ internal sealed class MainForm : Form
         }
         else
         {
-            CoreEnv.Error("Choose a selection mode (All / Beyond / Below / By name).");
+            CoreEnv.Error("Choose a selection mode (All / Beyond / Below / By object ID / Selected row(s) / By name).");
             return null;
         }
 

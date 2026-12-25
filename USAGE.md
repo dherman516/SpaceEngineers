@@ -1,7 +1,9 @@
 # SE2SaveEditor — Usage
 
 An **offline** editor for Space Engineers 2 save files. It reads **and writes** `savegame.vrb`
-without ever launching the game, and it only ever touches `savegame.vrb` — no other save file.
+without ever launching the game. It writes `savegame.vrb`; a resequencing delete also rewrites
+`sessioncomponents.vrb` in lockstep (see Safety model). `assetjournal.vrb`, `modlist.vrb` and
+`snapshots.vrb` are never touched.
 
 It ships as three pieces:
 
@@ -9,27 +11,35 @@ It ships as three pieces:
 - **CLI** (`SE2SaveEditor.exe`) — the command-line tool described below.
 - **GUI** (`SE2SaveEditor.Gui.exe`) — a thin WinForms window over the same Core library.
 
-Build (Release, both 0 warnings / 0 errors):
+Build and deploy every flavor together — one solution covers Core + CLI + GUI:
 
 ```powershell
-dotnet build SE2SaveEditor\SE2SaveEditor.csproj   -c Release   # CLI
-dotnet build SE2SaveEditor\Gui\SE2SaveEditor.Gui.csproj -c Release   # GUI
+dotnet build SE2SaveEditor\SE2SaveEditor.sln -c Release   # builds all three projects
+& SE2SaveEditor\deploy.ps1                               # then publishes both exes into SE2SaveEditor\dist\
 ```
 
-Executables (absolute paths under `C:\Users\dherm\Documents\Strata\Workspace`):
+The binaries report their version: `SE2SaveEditor.exe --version` (CLI) and the GUI window title /
+startup log. The version is set in `Directory.Build.props` at the repo root (single source of
+truth — bump it when releasing).
 
-- CLI: `SE2SaveEditor\bin\Release\net9.0\SE2SaveEditor.exe`
-- GUI: `SE2SaveEditor\Gui\bin\Release\net9.0-windows\SE2SaveEditor.Gui.exe`
+Executables:
+
+- **Deployed (recommended):** `SE2SaveEditor\dist\` — `SE2SaveEditor.exe` (CLI) and
+  `SE2SaveEditor.Gui.exe` (GUI) plus the shared Core dll, produced by `deploy.ps1`.
+- Per-project outputs: CLI `SE2SaveEditor\bin\Release\net9.0\SE2SaveEditor.exe`,
+  GUI `SE2SaveEditor\Gui\bin\Release\net9.0-windows\SE2SaveEditor.Gui.exe`.
 
 ---
 
 ## Safety model — read this first
 
-- **Only `savegame.vrb` is modified.** `sessioncomponents.vrb`, `assetjournal.vrb`, `modlist.vrb`
-  and `snapshots.vrb` are never touched. Power state, position and ore-detector broadcast all live
-  on the grid component inside `savegame.vrb`.
-- **A timestamped backup is taken before every write.** The current `savegame.vrb` is copied to
-  `<saveDir>\.backups\savegame_<yyyyMMdd-HHmmss-fff>.vrb`. The backup path is printed.
+- **`savegame.vrb` is modified by every mutating command.** `sessioncomponents.vrb` is rewritten only
+  by **resequencing delete** (see below), which renumbers entity ids across both files in lockstep.
+  `assetjournal.vrb`, `modlist.vrb` and `snapshots.vrb` are never touched. Power state, position and
+  ore-detector broadcast all live on the grid component inside `savegame.vrb`.
+- **A timestamped backup is taken before every write.** The current file(s) are copied to
+  `<saveDir>\.backups\<name>_<yyyyMMdd-HHmmss-fff>.<ext>` — resequencing delete backs up **both**
+  `savegame.vrb` and `sessioncomponents.vrb`. The backup paths are printed.
 - **Write pipeline:** the edited bundle is written to a temp file, re-read and verified, then the
   original `savegame.vrb` is backed up and replaced. If verification fails, the original is left
   untouched and the tool exits non-zero.
@@ -65,7 +75,9 @@ CLI, so the safety rules are identical — the window just wraps them:
 
 - **Grid list** — name | owner | player? | position | blocks | **PCU** | power | ore-det, plus the
   resolved player position and player identity at the top.
-- **Select grids** — All / Beyond distance / Below block count / By name fragment(s).
+- **Select grids** — All / Beyond distance / Below block count / **By object ID(s)** (the `#` builder
+  number from the grid list, or a debug name; comma-separated) / **Selected row(s) in grid list**
+  (clicking a row switches to this mode automatically) / By name fragment(s).
 - **Move target** — fixed X/Y/Z or spread around the player (radius).
 - **Include small debris — DELETE only** checkbox, with a **PCU <** threshold box (**default 10**,
   valid **1–99**). The threshold is validated before the action runs; an invalid value is reported in
@@ -108,6 +120,25 @@ identity id; that value is the "player identity". Only grids whose `Owner` equal
 
 This guard is absolute for `delete`, `move`, `power-off` and `detectors-off`. The **debris exception**
 below is the one deliberate, delete-only, owner-agnostic carve-out.
+
+---
+
+## Session guard and resequencing delete
+
+`sessioncomponents.vrb` holds dense entity-id references used by session bookkeeping (encounters,
+procedural-generation state, etc.). Every mutating command catalogues these references first:
+
+- `move`, `power-off` and `detectors-off` **refuse** any grid whose entity id is session-referenced
+  (exit `1`). These commands only rewrite `savegame.vrb`, so a renumber would leave the session file
+  pointing at the wrong entities.
+- `delete` **may** remove session-referenced grids by **resequencing**: entity ids are renumbered
+  across `savegame.vrb` and `sessioncomponents.vrb` in lockstep (gap-closing renumber, mirroring what
+  the game itself does on delete). Both files are backed up, both are written to temp files, both are
+  re-read and verified, then both are replaced. If either verification fails, nothing is touched.
+- Requirements: `sessioncomponents.vrb` must exist and be readable, and the flat entity list must be
+  parallel to the builder list. Otherwise delete refuses and nothing is modified.
+- Known limitation: raw integer entity ids embedded inside component payloads do not go through the
+  id-remapping proxy and keep their old values; the game leaves these counts unchanged on delete too.
 
 ---
 
