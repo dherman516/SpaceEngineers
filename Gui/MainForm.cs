@@ -806,17 +806,16 @@ internal sealed class MainForm : Form
         _lvGrids.ContextMenuStrip = menu;
     }
 
-    /// <summary>Hidden columns get DisplayIndex -1 (they stay in the collection, so
-    /// Columns[i] still matches GridColumnNames[i] for sorting); visible columns are
-    /// re-stacked left-to-right in creation order.</summary>
+    /// <summary>Hiding a column sets its Width to 0; showing restores its saved width.
+    /// The column stays in the collection at its natural DisplayIndex, so Columns[i] still
+    /// lines up with GridColumnNames[i] / SubItems[i] for sorting and row rendering, and a
+    /// zero-width column collapses so the visible ones sit flush left. DisplayIndex is
+    /// deliberately never touched: the .NET 9 setter rejects -1 (it throws
+    /// ArgumentOutOfRangeException), which is why #9's original hide-by-DisplayIndex crashed.</summary>
     private void ApplyColumnVisibility()
     {
         for (int i = 0; i < _lvGrids.Columns.Count && i < _colVisible.Length; i++)
-            if (!_colVisible[i]) _lvGrids.Columns[i].DisplayIndex = -1;
-
-        int order = 0;
-        for (int i = 0; i < _lvGrids.Columns.Count && i < _colVisible.Length; i++)
-            if (_colVisible[i]) _lvGrids.Columns[i].DisplayIndex = order++;
+            _lvGrids.Columns[i].Width = _colVisible[i] ? GridColumnWidths[i] : 0;
     }
 
     private void ApplySort()
