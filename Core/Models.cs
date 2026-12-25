@@ -65,6 +65,10 @@ public sealed class GridInfo
     public bool HasOreDetector;
     /// <summary>Drill block count: child entities whose composite GUID resolves to a drill name. Computed by EnumerateGrids.</summary>
     public int Drills;
+    /// <summary>Grid health (issue #3): number of blocks NOT at a perfect state - any fracture with
+    /// Integrity &lt; 1 (damaged or destroyed) on the block's BreakableBlockObjectBuilder. Includes
+    /// subgrid content, mirroring Blocks/PCU. Computed by EnumerateGrids.</summary>
+    public int DamagedBlocks;
     public int Index;
     /// <summary>The int entity id the game uses for cross-file references (sessioncomponents.vrb,
     /// missions, procedural generation). Resolved from the read context's entity-proxy map during
@@ -127,6 +131,8 @@ public sealed class GridRow
     public bool? Powered;
     public bool HasOreDetector;
     public int Drills;
+    /// <summary>Blocks not at a perfect state (issue #3); mirrors GridInfo.DamagedBlocks.</summary>
+    public int DamagedBlocks;
     /// <summary>Distance from the player position in meters; null if the grid or player position is unknown.</summary>
     public double? Distance;
 }
@@ -168,6 +174,8 @@ public sealed class GridBlocksView
     public bool? Powered;
     /// <summary>Child entities that are themselves grids (subgrids); listed separately, not block-counted.</summary>
     public int Subgrids;
+    /// <summary>Blocks not at a perfect state within this grid (issue #3), subgrid content included.</summary>
+    public int DamagedBlocks;
     public List<BlockAggRow> Rows = new();
 }
 

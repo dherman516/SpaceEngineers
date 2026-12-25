@@ -110,6 +110,7 @@ public static class SaveEngine
                     if (c != null && c.GetType().Name.Contains("OreDetector")) g.HasOreDetector = true;
                 var dg = DefinitionGuidOf(child);
                 if (dg != null && PcUResearch.PcUCosts.IsDrill(dg)) g.Drills++;
+                if (BlockNotPerfect(child)) g.DamagedBlocks++;
             });
             grids.Add(g);
         }
@@ -2820,6 +2821,7 @@ public static class SaveEngine
                     Powered = g.Powered,
                     HasOreDetector = g.HasOreDetector,
                     Drills = g.Drills,
+                    DamagedBlocks = g.DamagedBlocks,
                     Distance = g.Position.HasValue && view.PlayerPos.HasValue
                         ? g.Position.Value.DistanceTo(view.PlayerPos.Value)
                         : (double?)null,
@@ -2872,6 +2874,99 @@ public static class SaveEngine
         return false;
     }
 
+    // ========================================================================
+    // Grid health (issue #3): "# of blocks not at a perfect state".
+    //
+    // Per the decompiled game model (VRage.Game), a breakable block entity carries a
+    // BreakableBlockObjectBuilder component with a DamagedFractures list of
+    // FractureIntegrity { float Integrity; FractureId Fracture }. The game's own helpers
+    // treat Integrity <= 0 as destroyed (IsDead) and 0 < Integrity < 1 as damaged
+    // (IsDamaged); a block is at a perfect state when the list is null/empty (undamaged,
+    // the common case) or every entry has Integrity == 1.
+    //
+    // Field reads ONLY - never invoke unknown property getters (reflection invoke-stub
+    // creation can hard-crash the CLR with 0x80131506, uncatchable).
+    //
+    // Empirical check on a real save (_roundtrip): undamaged powerable blocks serialize with
+    // HealthIntegrity=1, and a damaged thruster with 5 fractures carries HealthIntegrity~0.64 -
+    // corroborating, but HealthIntegrity lives on CubeBlockObjectBuilder for non-powerable blocks
+    // (walls) whose default value is unverified, so the predicate stays fractures-only.
+    // ========================================================================
+
+    private static readonly Dictionary<Type, FieldInfo> DamagedFracturesFieldCache = new();
+    private static FieldInfo _fractureIntegrityField;
+    private static bool _fractureIntegrityFieldResolved;
+
+    /// <summary>True when this block entity is NOT at a perfect state: any entry in the
+    /// BreakableBlockObjectBuilder's DamagedFractures list has Integrity &lt; 1 (damaged or
+    /// destroyed). Null/empty list = perfect. Non-breakable entities are perfect by definition.</summary>
+    public static bool BlockNotPerfect(EntityObjectBuilder child)
+    {
+        if (child == null) return false;
+        try
+        {
+            const BindingFlags B = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+            foreach (var c in ComponentsOf(child))
+            {
+                if (c == null || c.GetType().Name != "BreakableBlockObjectBuilder") continue;
+                var t = c.GetType();
+                if (!DamagedFracturesFieldCache.TryGetValue(t, out var f))
+                {
+                    f = t.GetField("DamagedFractures", B);
+                    DamagedFracturesFieldCache[t] = f;
+                }
+                if (f?.GetValue(c) is not System.Collections.IEnumerable list) continue;
+                foreach (var elem in list)
+                {
+                    if (elem == null) continue;
+                    if (!_fractureIntegrityFieldResolved)
+                    {
+                        _fractureIntegrityField = elem.GetType().GetField("Integrity", B);
+                        _fractureIntegrityFieldResolved = true;
+                    }
+                    if (_fractureIntegrityField?.GetValue(elem) is float v && v < 1f) return true;
+                }
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    /// <summary>Diagnostic detail line for 'blocks --fields': fracture count, damaged count,
+    /// and the raw HealthIntegrity value when the PowerableBlockObjectBuilder carries one.</summary>
+    private static string BlockHealthDetail(EntityObjectBuilder child)
+    {
+        try
+        {
+            const BindingFlags B = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+            int fractures = 0, damaged = 0;
+            string hi = null;
+            foreach (var c in ComponentsOf(child))
+            {
+                if (c == null) continue;
+                var tn = c.GetType().Name;
+                if (tn == "BreakableBlockObjectBuilder")
+                {
+                    var list = c.GetType().GetField("DamagedFractures", B)?.GetValue(c) as System.Collections.IEnumerable;
+                    if (list == null) continue;
+                    foreach (var elem in list)
+                    {
+                        if (elem == null) continue;
+                        fractures++;
+                        if (elem.GetType().GetField("Integrity", B)?.GetValue(elem) is float v && v < 1f) damaged++;
+                    }
+                }
+                else if (tn == "PowerableBlockObjectBuilder" || tn == "CubeBlockObjectBuilder")
+                {
+                    var v = c.GetType().GetField("HealthIntegrity", B)?.GetValue(c);
+                    hi = v is float f ? f.ToString("R") : (v?.ToString() ?? "?");
+                }
+            }
+            return $"  health: fractures={fractures} damaged={damaged} HealthIntegrity={hi ?? "n/a"}";
+        }
+        catch (Exception ex) { return $"  health: (read failed: {ex.Message})"; }
+    }
+
     /// <summary>Per-block-type breakdown of one grid: qty, PCU/unit, total PCU, powered on/off/unknown.
     /// Child entities that are themselves grids are counted in Subgrids; their child blocks still
     /// aggregate into this grid (consistent with g.Blocks / g.Pcu, which include subgrid content).</summary>
@@ -2906,6 +3001,7 @@ public static class SaveEngine
                 if (isGrid) { view.Subgrids++; return; }
                 if (!isBlock) return;
                 view.Blocks++;
+                if (BlockNotPerfect(child)) view.DamagedBlocks++;
                 string guid = DefinitionGuidOf(child);
                 string name;
                 if (guid != null && PcUResearch.PcUCosts.TryGetName(guid, out string n) && !string.IsNullOrWhiteSpace(n)) name = n;
@@ -2957,6 +3053,7 @@ public static class SaveEngine
                 if (!isBlock) return;
                 seen++;
                 lines.Add($"block #{seen}  entity={child.GetType().Name}  def={DefinitionGuidOf(child) ?? "?"}");
+                lines.Add(BlockHealthDetail(child));
                 foreach (var c in ComponentsOf(child))
                 {
                     if (c == null) continue;

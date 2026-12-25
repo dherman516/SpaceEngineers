@@ -740,6 +740,7 @@ internal sealed class MainForm : Form
                 item.SubItems.Add(r.Powered.HasValue ? (r.Powered.Value ? "on" : "off") : "?");
                 item.SubItems.Add(r.HasOreDetector ? "yes" : "");
                 item.SubItems.Add(r.Drills.ToString());
+                item.SubItems.Add(r.DamagedBlocks.ToString());
                 item.SubItems.Add(r.Distance.HasValue ? r.Distance.Value.ToString("F0") : "");
                 item.SubItems.Add(r.Position.HasValue
                     ? $"{r.Position.Value.X:F0}, {r.Position.Value.Y:F0}, {r.Position.Value.Z:F0}"
@@ -765,9 +766,9 @@ internal sealed class MainForm : Form
     // ---------------------------------------------------------------- grid sorting
 
     private static readonly string[] GridColumnNames =
-        { "#", "Name", "Owner", "Player", "Blocks", "PCU", "Powered", "Detector", "Drills", "Dist (m)", "Position (x, y, z)" };
+        { "#", "Name", "Owner", "Player", "Blocks", "PCU", "Powered", "Detector", "Drills", "Damaged", "Dist (m)", "Position (x, y, z)" };
     private static readonly int[] GridColumnWidths =
-        { 46, 240, 90, 60, 70, 70, 70, 70, 60, 70, 220 };
+        { 46, 240, 90, 60, 70, 70, 70, 70, 60, 60, 70, 220 };
 
     /// <summary>Column header click: sort by that column; repeat click toggles direction.</summary>
     private void LvGrids_ColumnClick(object sender, ColumnClickEventArgs e)
@@ -844,8 +845,9 @@ internal sealed class MainForm : Form
         6 => CompareNullable(a.Powered, b.Powered),
         7 => a.HasOreDetector.CompareTo(b.HasOreDetector),
         8 => a.Drills.CompareTo(b.Drills),
-        9 => CompareNullable(a.Distance, b.Distance),
-        10 => ComparePosition(a.Position, b.Position),
+        9 => a.DamagedBlocks.CompareTo(b.DamagedBlocks),
+        10 => CompareNullable(a.Distance, b.Distance),
+        11 => ComparePosition(a.Position, b.Position),
         _ => 0,
     };
 
