@@ -52,6 +52,8 @@ internal sealed class MainForm : Form
     private TextBox _txtDebrisPcu;
     private CheckBox _chkDryRun;
     private ListView _lvGrids;
+    private SplitContainer _split;
+    private bool[] _colVisible;              // per-column visibility for the grid list (issue #9)
     private List<GridRow> _gridRows = new();
     private int _sortColumn = -1;          // -1 = natural order (index)
     private bool _sortAscending = true;
@@ -101,6 +103,10 @@ internal sealed class MainForm : Form
     {
         base.OnShown(e);
 
+        // The grid list needs room: pin the splitter so the left controls panel is
+        // only as wide as its content instead of the 50% default.
+        ApplyDefaultSplit();
+
         // Flush any log lines buffered while the handle did not exist yet.
         foreach (var (msg, isError) in _pendingLogs)
             WriteLogLine(msg, isError);
@@ -118,6 +124,35 @@ internal sealed class MainForm : Form
         }
     }
 
+    // Pins the middle splitter so the left controls panel is only as wide as its
+    // content instead of the SplitContainer's 50% default, giving the grid list the
+    // most room. FixedPanel.Panel1 keeps this width while the window resizes.
+    // The default sits one pixel past the right edge of the widest left-panel
+    // control (the option group boxes), so no dead space is left over.
+    private void ApplyDefaultSplit()
+    {
+        if (_split == null || !_split.IsHandleCreated) return;
+
+        // Measure the widest child of the left controls panel.
+        int contentRight = 0;
+        if (_split.Panel1.Controls.Count > 0)
+        {
+            var leftPanel = _split.Panel1.Controls[0];
+            foreach (Control c in leftPanel.Controls)
+                if (c.Right > contentRight) contentRight = c.Right;
+        }
+        // One pixel past the boxes; fall back to 460 if measurement fails.
+        int desired = contentRight > 0 ? contentRight + 1 : 460;
+
+        int min = _split.Panel1MinSize;
+        int max = _split.Width - _split.SplitterWidth - _split.Panel2MinSize;
+        if (max < min) max = min;
+        int distance = desired;
+        if (distance < min) distance = min;
+        if (distance > max) distance = max;
+        if (_split.SplitterDistance != distance) _split.SplitterDistance = distance;
+    }
+
     private void LoadGridsForCurrent()
     {
         if (_currentSave == null && _saves.Count > 0)
@@ -133,7 +168,7 @@ internal sealed class MainForm : Form
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));        // top: save picker + info
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));   // middle: controls + grid list
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 160f));  // bottom: action bar + log
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 170f));  // bottom: log + action buttons + status
         Controls.Add(root);
 
         root.Controls.Add(BuildTopPanel(), 0, 0);
@@ -227,14 +262,14 @@ internal sealed class MainForm : Form
 
     private Control BuildMiddlePanel()
     {
-        var split = new SplitContainer
+        var split = _split = new SplitContainer
         {
             Dock = DockStyle.Fill,
             SplitterWidth = 6,
             FixedPanel = FixedPanel.Panel1,
         };
 
-        // ---- Left: selection + move + actions
+        // ---- Left: selection + move + debris options
         var left = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
 
         var grpSelection = new GroupBox
@@ -307,55 +342,69 @@ internal sealed class MainForm : Form
         grpMove.Controls.Add(lblXyz);
         grpMove.Controls.Add(lblRadius);
 
+        var grpDebris = new GroupBox
+        {
+            Text = "Debris actions",
+            Location = new Point(8, 370),
+            Size = new Size(300, 74),
+        };
+
         _chkDebris = new CheckBox
         {
             Text = "Report refused debris (never deleted)",
-            Location = new Point(10, 374),
+            Location = new Point(12, 20),
             AutoSize = true,
         };
 
-        // Debris PCU threshold (configurable 1..99, default 10). Placed inline to
-        // the right of the checkbox; validated in BuildOptions.
+        // Debris PCU threshold (configurable 1..99, default 10). Sits on its own row
+        // under the checkbox inside the Debris actions box; validated in BuildOptions.
         var lblDebrisPcu = new Label
         {
             Text = "PCU <",
-            Location = new Point(262, 376),
+            Location = new Point(12, 48),
             AutoSize = true,
             ForeColor = Color.DimGray,
         };
-        _txtDebrisPcu = new TextBox { Location = new Point(300, 372), Width = 44, Text = "10" };
+        _txtDebrisPcu = new TextBox { Location = new Point(56, 44), Width = 44, Text = "10" };
         var lblDebrisPcuHint = new Label
         {
             Text = "(1–99, default 10)",
-            Location = new Point(348, 376),
+            Location = new Point(104, 48),
             AutoSize = true,
             ForeColor = Color.DimGray,
         };
+
+        grpDebris.Controls.Add(_chkDebris);
+        grpDebris.Controls.Add(lblDebrisPcu);
+        grpDebris.Controls.Add(_txtDebrisPcu);
+        grpDebris.Controls.Add(lblDebrisPcuHint);
 
         _chkDryRun = new CheckBox
         {
             Text = "Dry run (preview only, writes nothing)",
-            Location = new Point(10, 400),
+            Location = new Point(10, 450),
             AutoSize = true,
             ForeColor = Color.DarkGreen,
         };
 
-        _btnRefreshGrids = new Button { Text = "Refresh grid list", Location = new Point(10, 428), Size = new Size(140, 30) };
+        // Action buttons are laid out in the flat row under the log window
+        // (see BuildBottomPanel); they are only created here.
+        _btnRefreshGrids = new Button { Text = "Refresh grid list", Size = new Size(140, 30) };
         _btnRefreshGrids.Click += (_, _) => RefreshGrids();
 
-        _btnDelete = new Button { Text = "Delete grids", Location = new Point(158, 428), Size = new Size(150, 30) };
+        _btnDelete = new Button { Text = "Delete grids", Size = new Size(150, 30) };
         _btnDelete.Click += (_, _) => RequestAction("delete");
 
-        _btnMove = new Button { Text = "Move grids", Location = new Point(10, 462), Size = new Size(140, 30) };
+        _btnMove = new Button { Text = "Move grids", Size = new Size(140, 30) };
         _btnMove.Click += (_, _) => RequestAction("move");
 
-        _btnPowerOff = new Button { Text = "Power off", Location = new Point(158, 462), Size = new Size(150, 30) };
+        _btnPowerOff = new Button { Text = "Power off", Size = new Size(150, 30) };
         _btnPowerOff.Click += (_, _) => RequestAction("power-off");
 
-        _btnDetectorsOff = new Button { Text = "Detectors off", Location = new Point(10, 496), Size = new Size(140, 30) };
+        _btnDetectorsOff = new Button { Text = "Detectors off", Size = new Size(140, 30) };
         _btnDetectorsOff.Click += (_, _) => RequestAction("detectors-off");
 
-        _btnClearDebug = new Button { Text = "Clear debug flag", Location = new Point(158, 496), Size = new Size(150, 30) };
+        _btnClearDebug = new Button { Text = "Clear debug flag", Size = new Size(150, 30) };
         _btnClearDebug.Click += (_, _) => RequestAction("clear-debug-flag");
 
         _busyButtons.Add(_btnRefreshGrids);
@@ -371,19 +420,10 @@ internal sealed class MainForm : Form
 
         left.Controls.Add(grpSelection);
         left.Controls.Add(grpMove);
-        left.Controls.Add(_chkDebris);
-        left.Controls.Add(lblDebrisPcu);
-        left.Controls.Add(_txtDebrisPcu);
-        left.Controls.Add(lblDebrisPcuHint);
+        left.Controls.Add(grpDebris);
         left.Controls.Add(_chkDryRun);
-        left.Controls.Add(_btnRefreshGrids);
-        left.Controls.Add(_btnDelete);
-        left.Controls.Add(_btnMove);
-        left.Controls.Add(_btnPowerOff);
-        left.Controls.Add(_btnDetectorsOff);
-        left.Controls.Add(_btnClearDebug);
         // Safety net: if the control column is taller than the pane (small window),
-        // a scrollbar appears so no action button is ever unreachable.
+        // a scrollbar appears so no control is ever unreachable.
         left.AutoScroll = true;
 
         // ---- Right: grid list
@@ -400,6 +440,9 @@ internal sealed class MainForm : Form
         };
         for (int i = 0; i < GridColumnNames.Length; i++)
             _lvGrids.Columns.Add(GridColumnNames[i], GridColumnWidths[i]);
+        _colVisible = new bool[GridColumnNames.Length];
+        Array.Fill(_colVisible, true);
+        BuildColumnMenu();
         _lvGrids.DoubleClick += LvGrids_DoubleClick;
         _lvGrids.ColumnClick += LvGrids_ColumnClick;
         _lvGrids.SelectedIndexChanged += (_, _) =>
@@ -420,7 +463,10 @@ internal sealed class MainForm : Form
 
     private Control BuildBottomPanel()
     {
-        var p = new Panel { Dock = DockStyle.Fill };
+        var p = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+        p.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));   // log
+        p.RowStyles.Add(new RowStyle(SizeType.Absolute, 40f));   // flat action-button row
+        p.RowStyles.Add(new RowStyle(SizeType.Absolute, 26f));   // status bar
 
         _txtLog = new RichTextBox
         {
@@ -431,7 +477,22 @@ internal sealed class MainForm : Form
             WordWrap = false,
         };
 
-        var statusBar = new Panel { Dock = DockStyle.Bottom, Height = 26 };
+        // Flat horizontal row of action buttons under the log window (issue #9).
+        var buttonBar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Padding = new Padding(8, 4, 8, 2),
+        };
+        buttonBar.Controls.Add(_btnRefreshGrids);
+        buttonBar.Controls.Add(_btnDelete);
+        buttonBar.Controls.Add(_btnMove);
+        buttonBar.Controls.Add(_btnPowerOff);
+        buttonBar.Controls.Add(_btnDetectorsOff);
+        buttonBar.Controls.Add(_btnClearDebug);
+
+        var statusBar = new Panel { Dock = DockStyle.Fill };
         _btnOpenLog = new Button
         {
             Text = "Open edit log",
@@ -452,8 +513,9 @@ internal sealed class MainForm : Form
         statusBar.Controls.Add(_lblStatus);
         statusBar.Controls.Add(_btnOpenLog);
 
-        p.Controls.Add(_txtLog);
-        p.Controls.Add(statusBar);
+        p.Controls.Add(_txtLog, 0, 0);
+        p.Controls.Add(buttonBar, 0, 1);
+        p.Controls.Add(statusBar, 0, 2);
         return p;
     }
 
@@ -720,6 +782,40 @@ internal sealed class MainForm : Form
                 : GridColumnNames[i];
 
         ApplySort();
+    }
+
+    /// <summary>Right-click menu on the grid list: toggle column visibility (issue #9).
+    /// Owner and Position are the usual suspects, but every column can be hidden.</summary>
+    private void BuildColumnMenu()
+    {
+        var menu = new ContextMenuStrip();
+        menu.Items.Add(new ToolStripMenuItem("Show / hide columns") { Enabled = false });
+        for (int i = 0; i < GridColumnNames.Length; i++)
+        {
+            int idx = i;
+            var item = new ToolStripMenuItem(GridColumnNames[idx]) { Checked = _colVisible[idx] };
+            item.Click += (_, _) =>
+            {
+                _colVisible[idx] = !_colVisible[idx];
+                item.Checked = _colVisible[idx];
+                ApplyColumnVisibility();
+            };
+            menu.Items.Add(item);
+        }
+        _lvGrids.ContextMenuStrip = menu;
+    }
+
+    /// <summary>Hidden columns get DisplayIndex -1 (they stay in the collection, so
+    /// Columns[i] still matches GridColumnNames[i] for sorting); visible columns are
+    /// re-stacked left-to-right in creation order.</summary>
+    private void ApplyColumnVisibility()
+    {
+        for (int i = 0; i < _lvGrids.Columns.Count && i < _colVisible.Length; i++)
+            if (!_colVisible[i]) _lvGrids.Columns[i].DisplayIndex = -1;
+
+        int order = 0;
+        for (int i = 0; i < _lvGrids.Columns.Count && i < _colVisible.Length; i++)
+            if (_colVisible[i]) _lvGrids.Columns[i].DisplayIndex = order++;
     }
 
     private void ApplySort()
