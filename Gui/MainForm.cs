@@ -49,12 +49,14 @@ internal sealed class MainForm : Form
     private TextBox _txtNames;
     private TextBox _txtMoveX, _txtMoveY, _txtMoveZ, _txtMoveRadius;
     private CheckBox _chkDebris;
+    private CheckBox _chkPlayerOnly;   // grid list: show only player-owned rows (default ON)
     private TextBox _txtDebrisPcu;
     private CheckBox _chkDryRun;
     private ListView _lvGrids;
     private SplitContainer _split;
     private bool[] _colVisible;              // per-column visibility for the grid list (issue #9)
     private List<GridRow> _gridRows = new();
+    private GridListView _lastView;            // last loaded view, for the count label
     private int _sortColumn = -1;          // -1 = natural order (index)
     private bool _sortAscending = true;
     private Button _btnRefreshGrids;
@@ -246,7 +248,7 @@ internal sealed class MainForm : Form
             Height = 18,
             AutoEllipsis = true,
             ForeColor = Color.DarkSlateBlue,
-            Text = "Guard (hard coded): only player-owned grids are modified; session-referenced grids are refused for move/power-off/detector-off but can be deleted via entity-id resequencing; non-player debris is never deleted.",
+            Text = "Guard (hard coded): only player-owned grids are modified; move/power-off/detectors-off never change entity ids, so session references stay valid; delete renumbers ids and rewrites sessioncomponents.vrb in lockstep; non-player debris is never deleted.",
         };
 
         p.Controls.Add(lblSave);
@@ -454,7 +456,17 @@ internal sealed class MainForm : Form
                 _rbSelection.Checked = true;
         };
 
+        _chkPlayerOnly = new CheckBox
+        {
+            Text = "Show player-owned only",
+            Checked = true,
+            Dock = DockStyle.Top,
+            Height = 26,
+        };
+        _chkPlayerOnly.CheckedChanged += (_, _) => { UpdatePlayerInfoLabel(); ApplySort(); };
+
         right.Controls.Add(_lvGrids);
+        right.Controls.Add(_chkPlayerOnly);
 
         split.Panel1.Controls.Add(left);
         split.Panel2.Controls.Add(right);
@@ -705,21 +717,36 @@ internal sealed class MainForm : Form
         if (!view.Ok)
         {
             _gridRows.Clear();
+            _lastView = null;
             _lblPlayerInfo.Text = "Could not load this save.";
             _lblDebugFlag.Text = "Debug-menu flag: unknown";
             CoreEnv.Error("Failed to load grids: " + view.Error);
             return;
         }
 
-        string pp = view.PlayerPos.HasValue
-            ? $"{view.PlayerPos.Value.X:F0}, {view.PlayerPos.Value.Y:F0}, {view.PlayerPos.Value.Z:F0}"
-            : "?";
-        _lblPlayerInfo.Text =
-            $"Player owner: {view.PlayerOwner ?? "?"}  [{view.How}]   Player position: {pp}   Grids: {view.Rows.Count}";
+        _lastView = view;
+        UpdatePlayerInfoLabel();
         UpdateDebugFlagLabel();
 
         _gridRows = view.Rows;
         ApplySort();
+    }
+
+    /// <summary>Rebuilds the player-info label; the grid count reflects the display filter.</summary>
+    private void UpdatePlayerInfoLabel()
+    {
+        var view = _lastView;
+        if (view == null) return;
+        string pp = view.PlayerPos.HasValue
+            ? $"{view.PlayerPos.Value.X:F0}, {view.PlayerPos.Value.Y:F0}, {view.PlayerPos.Value.Z:F0}"
+            : "?";
+        int shown = 0;
+        foreach (var r in view.Rows) if (r.IsPlayer) shown++;
+        string count = _chkPlayerOnly.Checked
+            ? $"Grids: {shown} of {view.Rows.Count} (player-owned only)"
+            : $"Grids: {view.Rows.Count}";
+        _lblPlayerInfo.Text =
+            $"Player owner: {view.PlayerOwner ?? "?"}  [{view.How}]   Player position: {pp}   {count}";
     }
 
     /// <summary>Fills the ListView from _gridRows (already sorted).</summary>
@@ -731,6 +758,7 @@ internal sealed class MainForm : Form
             _lvGrids.Items.Clear();
             foreach (var r in _gridRows)
             {
+                if (_chkPlayerOnly != null && _chkPlayerOnly.Checked && !r.IsPlayer) continue;
                 var item = new ListViewItem(r.Index.ToString());
                 item.SubItems.Add(r.Name ?? "?");
                 item.SubItems.Add(r.Owner ?? "?");

@@ -1058,14 +1058,17 @@ NOTES
     the save are mutated. No flag or option can expand the selection to non-player grids;
     explicit --name/--id targeting of a non-player grid is always refused, and there is no
     --force override.
-  * Session guard: grids referenced from sessioncomponents.vrb are refused for
-    move/power-off/detector-off. 'delete' may resequence them: entity ids are renumbered
-    across savegame.vrb + sessioncomponents.vrb in lockstep (requires sessioncomponents.vrb;
-    refused if the flat entity list is not parallel to the builder list). If
-    sessioncomponents.vrb exists but cannot be read, all edits are refused (fail closed).
-  * Only the target file is modified (savegame.vrb, or the file chosen with --subsave).
-    sessioncomponents.vrb / assetjournal.vrb / modlist.vrb are never touched (power state
-    lives on the grid component inside savegame.vrb).
+  * Session files: sessioncomponents.vrb references world entities by the same int ids as
+    savegame.vrb. There is no session guard — move/power-off/detectors-off never change an
+    entity id, so session references stay valid for those operations. 'delete' on the master
+    save may remove session-referenced grids by resequencing: entity ids are renumbered
+    across savegame.vrb + sessioncomponents.vrb in lockstep (refused if the session file
+    cannot be read or the flat entity list is not parallel to the builder list).
+  * Every command modifies only the target file (savegame.vrb, or the file chosen with
+    --subsave), except 'delete' on the master save, which also rewrites
+    sessioncomponents.vrb to keep the shared id space consistent. assetjournal.vrb /
+    modlist.vrb are never touched (power state lives on the grid component inside
+    savegame.vrb).
   * Safety: the edited bundle is written to a temp file, re-read and verified, then the
     original target is backed up to a .backups\ folder next to it and replaced. --dry-run
     writes nothing. Use 'subsaves' to list every target.

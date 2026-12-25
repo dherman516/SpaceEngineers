@@ -123,20 +123,21 @@ below is the one deliberate, delete-only, owner-agnostic carve-out.
 
 ---
 
-## Session guard and resequencing delete
+## Session references and resequencing delete
 
 `sessioncomponents.vrb` holds dense entity-id references used by session bookkeeping (encounters,
-procedural-generation state, etc.). Every mutating command catalogues these references first:
+procedural-generation state, etc.), sharing the same int id space as `savegame.vrb`. There is no
+session guard — the ownership guard above is the only gate, because:
 
-- `move`, `power-off` and `detectors-off` **refuse** any grid whose entity id is session-referenced
-  (exit `1`). These commands only rewrite `savegame.vrb`, so a renumber would leave the session file
-  pointing at the wrong entities.
-- `delete` **may** remove session-referenced grids by **resequencing**: entity ids are renumbered
-  across `savegame.vrb` and `sessioncomponents.vrb` in lockstep (gap-closing renumber, mirroring what
-  the game itself does on delete). Both files are backed up, both are written to temp files, both are
-  re-read and verified, then both are replaced. If either verification fails, nothing is touched.
-- Requirements: `sessioncomponents.vrb` must exist and be readable, and the flat entity list must be
-  parallel to the builder list. Otherwise delete refuses and nothing is modified.
+- `move`, `power-off` and `detectors-off` never change entity ids (position writes and bit flips
+  only), so grids the session references stay valid. These commands only rewrite `savegame.vrb`.
+- `delete` removes session-referenced grids by **resequencing** when `sessioncomponents.vrb` exists:
+  entity ids are renumbered across `savegame.vrb` and `sessioncomponents.vrb` in lockstep
+  (gap-closing renumber, mirroring what the game itself does on delete). Both files are backed up,
+  both are written to temp files, both are re-read and verified, then both are replaced. If either
+  verification fails, nothing is touched.
+- Requirements: when `sessioncomponents.vrb` exists it must be readable and the flat entity list must
+  be parallel to the builder list. Otherwise delete refuses and nothing is modified.
 - Known limitation: raw integer entity ids embedded inside component payloads do not go through the
   id-remapping proxy and keep their old values; the game leaves these counts unchanged on delete too.
 
