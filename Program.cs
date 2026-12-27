@@ -121,7 +121,7 @@ internal static class Program
 
         if (positional.Count < 2)
         {
-            Console.Error.WriteLine($"Resolved save '{saveDir}', but no command given. Commands: subsaves | grids | blocks | delete | move | power-off | detectors-off | clear-debug-flag | session | session-attrib | session-inspect | session-roundtrip");
+            Console.Error.WriteLine($"Resolved save '{saveDir}', but no command given. Commands: subsaves | grids | blocks | bbox | delete | move | power-off | detectors-off | clear-debug-flag | session | session-attrib | session-inspect | session-roundtrip");
             return 1;
         }
 
@@ -154,6 +154,7 @@ internal static class Program
                 }
                 case "grids": return CmdGrids(saveDir, opts);
                 case "blocks": return CmdBlocks(saveDir, opts);
+                case "bbox": return CmdBbox(saveDir, opts);
                 case "delete": return CmdDelete(saveDir, opts);
                 case "move": return CmdMove(saveDir, opts);
                 case "power-off": case "poweroff": return CmdPowerOff(saveDir, opts);
@@ -162,7 +163,7 @@ internal static class Program
                 case "findstring": return CmdFindString(saveDir, positional.Count > 2 ? positional[2] : null);
                 case "clone": return CmdClone(saveDir, positional.Count > 2 ? positional[2] : null);
                 default:
-                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | delete | move | power-off | detectors-off | clear-debug-flag | findstring | clone | session | session-attrib | session-inspect | session-roundtrip");
+                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | bbox | delete | move | power-off | detectors-off | clear-debug-flag | findstring | clone | session | session-attrib | session-inspect | session-roundtrip");
                     return 1;
             }
         }
@@ -411,6 +412,291 @@ internal static class Program
             foreach (var line in GridBlockFieldInventory(saveDir, o.Grid, masterFile: o.MasterFile)) Console.WriteLine(line);
         }
         return 0;
+    }
+
+    // ========================================================================
+    // Research probe (issue #17): bounding box / transform anchor semantics.
+    //
+    // Prints the grid's absolute Position (WorldTransformComponentObjectBuilder)
+    // and every block/subgrid entity's grid-relative transform
+    // (ChildTransformComponentObjectBuilder -> TransformWithEulerHint chain),
+    // then computes the local bounding box of the relative positions.
+    // Field reads ONLY - never invokes property getters (reflection invoke on
+    // unknown getters can hard-crash the CLR).
+    // ========================================================================
+
+    private const BindingFlags ProbeFieldFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+
+    private static int CmdBbox(string saveDir, Options o)
+    {
+        if (string.IsNullOrWhiteSpace(o.Grid))
+        {
+            Console.Error.WriteLine("'bbox' needs --grid <index|name> (indices/names come from 'grids').");
+            return 1;
+        }
+
+        var bundle = DeserializeBundle(saveDir, o.MasterFile);
+        var grids = EnumerateGrids(bundle);
+        var g = ResolveGridLocal(grids, o.Grid);
+        if (g == null)
+        {
+            Console.Error.WriteLine($"no grid matched '{o.Grid}' (use a grid index or exact name; see 'grids')");
+            return 3;
+        }
+
+        Console.WriteLine($"grid: {g.Name}   index: {g.Index}   blocks: {g.Blocks}   PCU: {g.Pcu}");
+        Console.WriteLine($"absolute Position (WorldTransform): {FmtPos(g.Position)}");
+
+        // --- one-time layout diagnostics: what fields actually carry the transforms ---
+        foreach (var c in ComponentsOf(g.Eob))
+        {
+            if (c == null) continue;
+            string tn = c.GetType().Name;
+            if (tn.Contains("WorldTransformComponentObjectBuilder"))
+            {
+                Console.WriteLine();
+                Console.WriteLine($"--- {tn} field layout (vector-like fields show values) ---");
+                DumpLayout(c, 0, values: true, cap: 4);
+            }
+            else if (tn.EndsWith("CubeGridObjectBuilder"))
+            {
+                Console.WriteLine();
+                Console.WriteLine($"--- {tn} field layout (names/types only) ---");
+                DumpLayout(c, 0, values: false, cap: 1);
+            }
+        }
+
+        // --- walk the hierarchy with depth tracking (blocks inside a subgrid are
+        //     relative to the SUBGRID, so depth matters) ---
+        var seen = new HashSet<EntityObjectBuilder>();
+        var stack = new Stack<(EntityObjectBuilder Eob, int Depth)>();
+        stack.Push((g.Eob, 0));
+
+        var rows = new List<BboxRow>();
+        int blocksSeen = 0, subgridsSeen = 0, otherWithTransform = 0, relMissing = 0;
+
+        while (stack.Count > 0)
+        {
+            var (cur, depth) = stack.Pop();
+            if (cur == null || !seen.Add(cur) || depth > 64) continue;
+
+            if (depth > 0)
+            {
+                bool isGrid = false, isBlock = false;
+                object childTransform = null;
+                foreach (var c in ComponentsOf(cur))
+                {
+                    if (c == null) continue;
+                    string tn = c.GetType().Name;
+                    if (tn.EndsWith("CubeGridObjectBuilder")) isGrid = true;
+                    if (tn == "BreakableBlockObjectBuilder" || tn == "PowerableBlockObjectBuilder" || tn == "CubeBlockObjectBuilder") isBlock = true;
+                    if (tn.Contains("ChildTransformComponentObjectBuilder")) childTransform = c;
+                }
+
+                if (isGrid) subgridsSeen++;
+                else if (isBlock) blocksSeen++;
+
+                if (childTransform != null && (isGrid || isBlock))
+                {
+                    if (TryReadRelativeTransform(childTransform, out double x, out double y, out double z, out string rot))
+                        rows.Add(new BboxRow { Depth = depth, Kind = isGrid ? "subgrid" : "block", Name = ProbeBlockName(cur), X = x, Y = y, Z = z, Rot = rot });
+                    else relMissing++;
+                }
+                else if (childTransform != null) otherWithTransform++;
+            }
+
+            foreach (var c in ComponentsOf(cur))
+            {
+                if (c == null || c.GetType().Name != "HierarchyComponentObjectBuilder") continue;
+                var children = c.GetType().GetField("Children")?.GetValue(c);
+                foreach (var child in EnumerateChildren(children))
+                    stack.Push((child, depth + 1));
+            }
+        }
+
+        Console.WriteLine();
+        Console.WriteLine($"entities with ChildTransform: blocks={blocksSeen} subgrids={subgridsSeen}  (non-block attachments/inventory skipped: {otherWithTransform}, rel transform unreadable: {relMissing})");
+        Console.WriteLine();
+        Console.WriteLine($"{"DEPTH",-6} {"KIND",-8} {"NAME",-40} {"REL X",-14} {"REL Y",-14} {"REL Z",-14} {"ROT"}");
+        foreach (var r in rows.OrderBy(r => r.Depth).ThenBy(r => r.Kind).ThenBy(r => r.X).ThenBy(r => r.Y).ThenBy(r => r.Z))
+            Console.WriteLine($"{r.Depth,-6} {r.Kind,-8} {Trunc(r.Name, 38),-40} {r.X,-14:F3} {r.Y,-14:F3} {r.Z,-14:F3} {r.Rot}");
+
+        if (rows.Count == 0)
+        {
+            Console.WriteLine();
+            Console.WriteLine("no block/subgrid entities carried a readable ChildTransform.");
+            return 0;
+        }
+
+        double minX = rows.Min(r => r.X), maxX = rows.Max(r => r.X);
+        double minY = rows.Min(r => r.Y), maxY = rows.Max(r => r.Y);
+        double minZ = rows.Min(r => r.Z), maxZ = rows.Max(r => r.Z);
+        int atZero = rows.Count(r => r.X == 0 && r.Y == 0 && r.Z == 0);
+
+        Console.WriteLine();
+        Console.WriteLine("--- local bounding box of RELATIVE positions (grid space) ---");
+        Console.WriteLine($"min: ({minX:F3}, {minY:F3}, {minZ:F3})");
+        Console.WriteLine($"max: ({maxX:F3}, {maxY:F3}, {maxZ:F3})");
+        Console.WriteLine($"extent: ({maxX - minX:F3}, {maxY - minY:F3}, {maxZ - minZ:F3})");
+        Console.WriteLine($"center: ({(minX + maxX) / 2:F3}, {(minY + maxY) / 2:F3}, {(minZ + maxZ) / 2:F3})");
+        Console.WriteLine($"entities at exactly (0,0,0): {atZero} of {rows.Count}");
+        Console.WriteLine();
+        Console.WriteLine("note: block entities are pieces, not necessarily single cubes; extent is measured between piece anchors. Blocks inside a subgrid are relative to the SUBGRID (see DEPTH column), so the bbox above mixes spaces when subgrids exist.");
+        return 0;
+    }
+
+    private sealed class BboxRow
+    {
+        public int Depth;
+        public string Kind;
+        public string Name;
+        public double X, Y, Z;
+        public string Rot;
+    }
+
+    // Inline copy of the private ResolveGrid lookup (index match, then exact
+    // case-insensitive name, then case-insensitive substring).
+    private static GridInfo ResolveGridLocal(List<GridInfo> grids, string nameOrIndex)
+    {
+        if (int.TryParse(nameOrIndex, out int idx))
+            return grids.FirstOrDefault(x => x.Index == idx);
+        return grids.FirstOrDefault(x => string.Equals(x.Name, nameOrIndex, StringComparison.OrdinalIgnoreCase))
+            ?? grids.FirstOrDefault(x => x.Name != null && x.Name.Contains(nameOrIndex, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string ProbeBlockName(EntityObjectBuilder child)
+    {
+        string guid = DefinitionGuidOf(child);
+        if (guid != null && PcUResearch.PcUCosts.TryGetName(guid, out string n) && !string.IsNullOrWhiteSpace(n)) return n;
+        if (guid != null) return "(unknown) " + guid.Substring(0, Math.Min(8, guid.Length));
+        return "(no definition)";
+    }
+
+    /// <summary>Reads ChildTransformComponentObjectBuilder.TransformWithEulerHint (field only),
+    /// walks the transform chain for a Position-like vector, and reads any Orientation/Rotation
+    /// quaternion. Returns false when nothing readable is found.</summary>
+    private static bool TryReadRelativeTransform(object childTransformComp, out double x, out double y, out double z, out string rot)
+    {
+        x = y = z = 0; rot = "";
+        if (childTransformComp == null) return false;
+
+        object hint = null;
+        var f = childTransformComp.GetType().GetField("TransformWithEulerHint", ProbeFieldFlags);
+        if (f != null) { try { hint = f.GetValue(childTransformComp); } catch { hint = null; } }
+        if (hint == null) return false;
+
+        if (!TryFindPosition(hint, 0, out x, out y, out z)) return false;
+        rot = FindRotationInfo(hint, 0);
+        return true;
+    }
+
+    /// <summary>Depth-capped field walk: the first field named "Position" whose value has numeric
+    /// X/Y/Z fields wins; otherwise recurse into Transform/Euler/Rotation/Orientation fields.</summary>
+    private static bool TryFindPosition(object instance, int depth, out double x, out double y, out double z)
+    {
+        x = y = z = 0;
+        if (instance == null || depth > 4) return false;
+        FieldInfo[] fields;
+        try { fields = instance.GetType().GetFields(ProbeFieldFlags); }
+        catch { return false; }
+
+        foreach (var f in fields)
+        {
+            if (f.Name != "Position") continue;
+            object v;
+            try { v = f.GetValue(instance); } catch { continue; }
+            if (TryReadXYZ(v, out x, out y, out z)) return true;
+        }
+        foreach (var f in fields)
+        {
+            string ft = f.FieldType.Name;
+            if (!ft.Contains("Transform") && !ft.Contains("Euler") && !ft.Contains("Rotation") && !ft.Contains("Orientation")) continue;
+            object v;
+            try { v = f.GetValue(instance); } catch { continue; }
+            if (TryFindPosition(v, depth + 1, out x, out y, out z)) return true;
+        }
+        return false;
+    }
+
+    private static bool TryReadXYZ(object v, out double x, out double y, out double z)
+    {
+        x = y = z = 0;
+        if (v == null) return false;
+        var t = v.GetType();
+        var xf = t.GetField("X", ProbeFieldFlags);
+        var yf = t.GetField("Y", ProbeFieldFlags);
+        var zf = t.GetField("Z", ProbeFieldFlags);
+        if (xf == null || yf == null || zf == null) return false;
+        try
+        {
+            x = Convert.ToDouble(xf.GetValue(v));
+            y = Convert.ToDouble(yf.GetValue(v));
+            z = Convert.ToDouble(zf.GetValue(v));
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Best-effort rotation readout: first Orientation/Rotation field with X/Y/Z/W.</summary>
+    private static string FindRotationInfo(object instance, int depth)
+    {
+        if (instance == null || depth > 4) return "";
+        FieldInfo[] fields;
+        try { fields = instance.GetType().GetFields(ProbeFieldFlags); }
+        catch { return ""; }
+
+        foreach (var f in fields)
+        {
+            if (!f.Name.Contains("Orientation") && !f.Name.Contains("Rotation")) continue;
+            object v;
+            try { v = f.GetValue(instance); } catch { continue; }
+            if (v == null) continue;
+            var t = v.GetType();
+            var xf = t.GetField("X", ProbeFieldFlags); var yf = t.GetField("Y", ProbeFieldFlags);
+            var zf = t.GetField("Z", ProbeFieldFlags); var wf = t.GetField("W", ProbeFieldFlags);
+            if (xf != null && yf != null && zf != null && wf != null)
+            {
+                try
+                {
+                    return $"{f.Name}({Convert.ToDouble(xf.GetValue(v)):F3}, {Convert.ToDouble(yf.GetValue(v)):F3}, {Convert.ToDouble(zf.GetValue(v)):F3}, {Convert.ToDouble(wf.GetValue(v)):F3})";
+                }
+                catch { }
+            }
+            string inner = FindRotationInfo(v, depth + 1);
+            if (inner.Length > 0) return inner;
+        }
+        return "";
+    }
+
+    /// <summary>Print a type's fields as "name: TypeName" (plus values for vector-like fields
+    /// when values=true). Field reads only; recurses up to `cap` levels.</summary>
+    private static void DumpLayout(object instance, int depth, bool values, int cap)
+    {
+        if (instance == null || depth > cap) return;
+        var t = instance.GetType();
+        Console.WriteLine($"  [{t.Name}]");
+        FieldInfo[] fields;
+        try { fields = t.GetFields(ProbeFieldFlags); }
+        catch { return; }
+        foreach (var f in fields)
+        {
+            if (f.Name.StartsWith("<")) continue;
+            object v = null;
+            string extra = "";
+            if (values)
+            {
+                try { v = f.GetValue(instance); } catch { v = null; }
+                if (v != null)
+                {
+                    var vt = v.GetType();
+                    if (vt.IsPrimitive || v is string || v is decimal) extra = " = " + v;
+                    else if (TryReadXYZ(v, out double x, out double y, out double z)) extra = $" = ({x:F3}, {y:F3}, {z:F3})";
+                }
+            }
+            Console.WriteLine($"    {f.Name}: {f.FieldType.Name}{extra}");
+            if (values && v != null && !v.GetType().IsPrimitive && !(v is string) && depth < cap)
+                DumpLayout(v, depth + 1, values, cap);
+        }
     }
 
     private static void ReadSave(string dir)
@@ -992,6 +1278,9 @@ EDIT COMMANDS (modify only the target file; a backup is taken first)
   grids                      List grids (diagnostic): name | owner | player | position | blocks | PCU | power | ore-det | drills | damaged | distance.
   blocks                     Per-block breakdown of one grid: --grid <index|name> [--fields]. Read-only.
                              Summary line includes the count of blocks not at a perfect state.
+  bbox                       Research probe (issue #17): dump a grid's absolute Position and every
+                             block/subgrid entity's grid-relative transform (ChildTransform), then
+                             compute the local bounding box. --grid <index|name>. Read-only.
   delete                     Delete selected grids and their child entities.
   move                       Move selected grids (rotation preserved), or the player with --player.
   power-off                  Turn off selected grids (IsTurnedOn=false).
@@ -1031,7 +1320,7 @@ MOVE OPTIONS
 
 OTHER OPTIONS
   --dry-run                  Print what would change; write nothing.
-  --grid <index|name>        Grid for the 'blocks' command (index from 'grids', or exact name).
+  --grid <index|name>        Grid for the 'blocks' and 'bbox' commands (index from 'grids', or exact name).
   --fields                   With 'blocks': also dump component fields/properties and per-block
                              health detail (fractures/damaged count, HealthIntegrity) of sample blocks.
   --gamedir <dir>            Override the Game2 directory.
