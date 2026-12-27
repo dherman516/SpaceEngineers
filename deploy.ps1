@@ -1,5 +1,6 @@
-# deploy.ps1 - Build every flavor (Core library, CLI exe, GUI exe) and deploy them
-# into one folder: dist\. Safe to run from anywhere.
+# deploy.ps1 - Full clean (removes every bin\, obj\ and dist\ under the repo), then
+# builds every flavor (Core library, CLI exe, GUI exe) and deploys them into one
+# folder: dist\. Safe to run from anywhere.
 #
 #   & "C:\Users\dherm\Documents\Strata\Workspace\SE2SaveEditor\deploy.ps1"
 #
@@ -12,6 +13,20 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $sln  = Join-Path $root 'SE2SaveEditor.sln'
 $dist = Join-Path $root 'dist'
+
+Write-Host '== Cleaning previous build artifacts =='
+$stale = Get-ChildItem $root -Recurse -Directory -Force |
+    Where-Object {
+        $_.Name -in @('bin', 'obj') -and
+        $_.FullName.StartsWith($root + '\') -and
+        $_.FullName -notmatch '\\(bin|obj)\\'
+    }
+if ($stale) {
+    $stale | ForEach-Object { '  removing ' + $_.FullName }
+    $stale | Remove-Item -Recurse -Force
+} else {
+    '  nothing to clean'
+}
 
 Write-Host '== Building solution (Core + CLI + GUI) =='
 dotnet build $sln -c Release --nologo -v q
