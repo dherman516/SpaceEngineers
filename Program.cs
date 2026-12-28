@@ -155,6 +155,7 @@ internal static class Program
                 case "grids": return CmdGrids(saveDir, opts);
                 case "blocks": return CmdBlocks(saveDir, opts);
                 case "bbox": return CmdBbox(saveDir, opts);
+                case "export": return CmdExportGeometry(saveDir, opts);
                 case "anchor": return CmdAnchor(saveDir, opts);
                 case "delete": return CmdDelete(saveDir, opts);
                 case "move": return CmdMove(saveDir, opts);
@@ -608,6 +609,93 @@ internal static class Program
         Console.WriteLine($"world extent: ({wMaxX - wMinX:F3}, {wMaxY - wMinY:F3}, {wMaxZ - wMinZ:F3})");
         Console.WriteLine($"world center: ({(wMinX + wMaxX) / 2:F3}, {(wMinY + wMaxY) / 2:F3}, {(wMinZ + wMaxZ) / 2:F3})");
         Console.WriteLine($"built from {ownBlocks.Count} direct blocks; unknown block sizes default to {PcUResearch.BlockSizes.DefaultSizeMeters} m.");
+        return 0;
+    }
+
+    // ========================================================================
+    // export geometry (issue #17 follow-up): dump grid geometry as JSON for the
+    // offline HTML 3D viewer. Outputs block anchors + sizes in grid-local space,
+    // plus the grid's world transform and orientation.
+    // ========================================================================
+
+    private static int CmdExportGeometry(string saveDir, Options o)
+    {
+        if (string.IsNullOrWhiteSpace(o.Grid))
+        {
+            Console.Error.WriteLine("'export' needs --grid <index|name> (indices/names come from 'grids').");
+            return 1;
+        }
+
+        var bundle = DeserializeBundle(saveDir, o.MasterFile);
+        var grids = EnumerateGrids(bundle);
+        var g = ResolveGridLocal(grids, o.Grid);
+        if (g == null)
+        {
+            Console.Error.WriteLine($"no grid matched '{o.Grid}' (use a grid index or exact name; see 'grids')");
+            return 3;
+        }
+
+        var geo = new GridGeometryBundle
+        {
+            Ok = true,
+            GridName = g.Name ?? "?",
+            GridIndex = g.Index,
+            Owner = g.Owner ?? "?",
+            IsPlayer = g.Owner == "Player",
+            Position = g.Position ?? new WorldPos(0, 0, 0),
+        };
+
+        if (!TryReadGridOrientation(g.Eob, out double qx, out double qy, out double qz, out double qw))
+        {
+            qx = 0; qy = 0; qz = 0; qw = 1;
+            geo.HasOrientation = false;
+        }
+        else
+        {
+            geo.Qx = qx; geo.Qy = qy; geo.Qz = qz; geo.Qw = qw;
+            geo.HasOrientation = true;
+        }
+
+        if (!TryCollectGridGeometry(g.Eob, out var blocks, out int unknownSizeCount, out int unreadableCount))
+        {
+            Console.Error.WriteLine($"no blocks found in grid '{o.Grid}' (use 'blocks' to list block types)");
+            return 3;
+        }
+
+        geo.Blocks = blocks;
+        geo.UnknownSizeCount = unknownSizeCount;
+        geo.UnreadableCount = unreadableCount;
+        geo.PlayerPos = FindPlayerPosition(bundle);
+
+        // Emit JSON
+        var sb = new StringBuilder();
+        sb.Append("{\n");
+        sb.Append($"  \"gridName\": \"{geo.GridName}\",\n");
+        sb.Append($"  \"gridIndex\": {geo.GridIndex},\n");
+        sb.Append($"  \"owner\": \"{geo.Owner}\",\n");
+        sb.Append($"  \"isPlayer\": {geo.IsPlayer.ToString().ToLowerInvariant()},\n");
+        sb.Append($"  \"position\": {{ \"x\": {geo.Position.X}, \"y\": {geo.Position.Y}, \"z\": {geo.Position.Z} }},\n");
+        sb.Append($"  \"orientation\": {{ \"qx\": {geo.Qx}, \"qy\": {geo.Qy}, \"qz\": {geo.Qz}, \"qw\": {geo.Qw} }},\n");
+        sb.Append($"  \"hasOrientation\": {geo.HasOrientation.ToString().ToLowerInvariant()},\n");
+        if (geo.PlayerPos.HasValue)
+        {
+            var p = geo.PlayerPos.Value;
+            sb.Append($"  \"playerPos\": {{ \"x\": {p.X}, \"y\": {p.Y}, \"z\": {p.Z} }},\n");
+        }
+        sb.Append($"  \"unknownSizeCount\": {geo.UnknownSizeCount},\n");
+        sb.Append($"  \"unreadableCount\": {geo.UnreadableCount},\n");
+        sb.Append("  \"blocks\": [\n");
+        for (int i = 0; i < blocks.Count; i++)
+        {
+            var b = blocks[i];
+            sb.Append($"    {{ \"x\": {b.X}, \"y\": {b.Y}, \"z\": {b.Z}, \"size\": {b.Size}, \"guid\": \"{b.Guid}\" }}");
+            if (i < blocks.Count - 1) sb.Append(",");
+            sb.Append("\n");
+        }
+        sb.Append("  ]\n");
+        sb.Append("}\n");
+
+        Console.Write(sb.ToString());
         return 0;
     }
 

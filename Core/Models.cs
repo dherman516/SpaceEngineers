@@ -137,6 +137,32 @@ public sealed class GridRow
     public double? Distance;
 }
 
+/// <summary>Per-block geometry for the 3D viewer (grid-local anchor + size).</summary>
+public sealed class BlockGeometry
+{
+    public double X, Y, Z;
+    public double Size;
+    public string Guid = "?";
+}
+
+/// <summary>Grid geometry bundle for the offline HTML viewer: world transform + per-block data.</summary>
+public sealed class GridGeometryBundle
+{
+    public bool Ok;
+    public string Error;
+    public string GridName = "?";
+    public int GridIndex;
+    public string Owner = "?";
+    public bool IsPlayer;
+    public WorldPos Position;
+    public double Qx, Qy, Qz, Qw;
+    public bool HasOrientation;
+    public List<BlockGeometry> Blocks = new();
+    public int UnknownSizeCount;
+    public int UnreadableCount;
+    public WorldPos? PlayerPos;
+}
+
 /// <summary>Result of listing a save's grids for the GUI.</summary>
 public sealed class GridListView
 {
