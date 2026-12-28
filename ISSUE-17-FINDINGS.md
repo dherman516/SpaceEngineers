@@ -1,7 +1,8 @@
-# Issue #17 — Grid Bounding Box: Research Findings & Design Proposal
+# Issue #17 — Grid Bounding Box: Findings & Implementation
 
-Status: research complete, awaiting approval before implementation.
-Branch: `research/issue-17-bounding-box` (base: `main` @ `2877fa8`; probe WIP @ `c0f3ac2`).
+Status: implemented and verified on save copies; ready for PR.
+Branch: `feature/issue-17-grid-bbox` (research was on `research/issue-17-bounding-box`, base
+`main` @ `2877fa8`; probe WIP @ `c0f3ac2`).
 
 Issue text: *"Determine the grid's bounding box. Determine how SE2 relates a grid to a
 position. is it the center point of the grid? when we move it make the distance from the
@@ -113,16 +114,30 @@ each piece and then AABB min/max'd in world space — not a naive anchor min/max
 - Grid 115 anchor bbox: min `(-2.75, -12, -6)`, max `(11.5, 8, 1.25)`, extent `(14.25, 20, 7.25)`.
   The physical bbox is larger by up to one piece size per axis.
 
-**Open item — anchor convention (center vs min-corner):**
+**RESOLVED — anchor convention: MIN-CORNER.** A piece anchor is the block's minimum corner; the
+block extends in the positive direction per axis: extent = `a_p … a_p + s_p`. Encoded as
+`SaveEngine.AnchorIsMinCorner` (public const, documented, one-line flip to center/max if ever
+needed).
 
-- *Center-anchored:* extent = `a_p ± s_p/2`.
-- *Corner-anchored:* extent = `a_p … a_p + s_p`.
-- Evidence leans **corner/min-anchored**: the `InteriorWallPillarFlat250` block-model dummy sits at
-  `Y=1.4`, which only fits inside a 2.5 m pillar if the model origin is at the bottom. Not
-  conclusive.
-- Impact: the convention shifts the bbox by half a piece size per axis, changing where the
-  "nearest edge" lands. **Verify empirically during implementation** (read a model's bounding box,
-  or place two known-size blocks adjacently and measure).
+Evidence chain, strongest first:
+
+1. **Structural (primary):** the reference editor's `GridShaper.cs`
+   (`SpaceEditor_ref\Algorithms`) indexes grid cells from the **min corner extending positive** —
+   same engine lineage as the save format. Its ShapeDB uses exactly the 2.5 / 0.5 / 0.25 m tiers.
+2. **Lattice (rules out center-anchor for 0.25 m):** across 184 grids / 59,501 pieces, per-axis
+   anchor coordinates land on the 0.25 m lattice 178,500 times (of 178,503 = 59,501 × 3 axes),
+   half-lattice 0, off-lattice 3. Per-size adjacency residues: 0.25 m → 2,169 corner / 0 center /
+   0 other.
+3. **Pairwise delta-vote:** min 8, max 6, center 2, none 45 (61 informative pairs) — leans min.
+   (0.5 m residues are ambiguous: 8,451 corner / 9,159 center, because 0.5 pieces neighbor smaller
+   0.25 detail pieces; 2.5 m: 714 / 717 / 2,700 other, since 2.5 pieces often neighbor smaller
+   pieces and the anchor lands mid-face.)
+4. **Overlap test — INCONCLUSIVE, documented:** 1,126,920 grid-pair overlap counts were near-
+   identical under each hypothesis (min 1,194 / max 1,141 / center 1,168 overall; non-debris
+   1,025 / 979 / 997). Keen's own content contains genuine interpenetrations (top offenders: grid
+   190 "Raider Cargo Ship" 641, grid 1128 "Nova35 Shipwreck" 498, grid 184 "Blockade Runner" 618),
+   so overlap cannot discriminate. Grid 181 ("Base") is overlap-free under all three hypotheses.
+   No further runs were spent on this discriminator.
 
 ## 5. Subgrid transform composition
 
@@ -136,29 +151,21 @@ world = Position_grid + R_grid · ( a_sub + R_sub · a_piece )      (piece insid
   must handle arbitrary depth. The probe already walks with a depth cap of 64 and records a DEPTH
   column; the bbox formula must use composed transforms, not raw relative anchors.
 
-## 6. Proposed move semantics
+## 6. Move semantics (resolved — user decision)
 
-Current `CmdMove` (SaveEngine.cs L434–497):
+The old pivot-based `CmdMove` (exact-coords `--to`, pivot-distance fan) was replaced:
 
-- `--to <x,y,z>`: sets `Position` to exact coords (pivot semantics).
-- `--near-player <m>`: fans grids horizontally (golden-angle fan, radii `r = maxR·(i+1)/count`,
-  angle `a = i·2.39996…`, Y fixed to the player's Y), placing each **pivot** at distance `r` from
-  the player. This is the center-point semantics issue #17 must replace.
-
-Proposal:
-
-- **Nearest-edge semantics for `--near-player`:**
-  1. Compute the grid's world bbox (physical, per §4).
-  2. Find the nearest point `N` on the bbox to the player position `P`.
-  3. Target: distance from nearest edge to `P` = `D` (the `--near-player <D>` value).
-  4. Translate the grid along the `N→P` ray so the nearest-edge distance becomes exactly `D`.
-  5. Translation only — keep the grid's rotation.
-  6. Keep the golden-angle fan for distributing *multiple* grids (direction only); replace the
-     pivot-distance placement with edge-distance placement.
+- **`--to <x,y,z>` is edge-based** (user override of the earlier pivot recommendation): the grid's
+  rotated **local min corner** is placed at the target. Implementation: rotate the local box min
+  corner by the grid quaternion, `Position = target − R·lo`. Rotation is kept.
+- **`--near-player <D>` is nearest-edge:** each grid is placed along a golden-angle fan direction
+  `d = (cos a, 0, sin a)`, `a = i·2.39996…`; the 8 rotated box corners are projected onto `d` and
+  `Position = player + (D − pMin)·d`, so the **nearest edge lands exactly D meters** from the
+  player point. Verified: D=100 → measured gap 100.0 m; D=250 → 250.0 m.
 - **Player position** = the `CompositeCharacterServer` transform origin point. (The character
-  capsule extent is an ambiguity — use the point; noted as an open question.)
-- **`--to`:** recommend keeping pivot semantics (sets `Position` exactly). Flag as an open question
-  — should `--to` also become edge-based, or stay pivot-based?
+  capsule extent remains an ambiguity — the point is used; noted, unchanged.)
+- Multi-select `--to` warns that the selected grids will stack at the same spot.
+- Orientation fallback: if the grid quaternion is unreadable, identity is assumed with a warning.
 
 ## 7. Related issues discovered during research
 
@@ -179,15 +186,40 @@ Proposal:
 - **Piece-size fallback:** the 184 composites without a size suffix need the generous-default policy
   (§3).
 
-## 8. Open questions for the user
+## 8. Open questions — resolved
 
-1. **Anchor convention** (center vs min-corner): resolve empirically during implementation, or is
-   the answer known?
-2. **`--to` semantics:** keep pivot-based, or also make it edge-based?
-3. **Default size** for the 184 suffix-less composites: 2.5 m acceptable, or a different generous
-   default?
-4. **Exact vs safe bbox for v1:** exact (requires resolving the anchor convention) or a safe
-   over-approximation (anchor bbox + generous margin) to ship first?
+1. **Anchor convention:** MIN-CORNER, locked (§4 evidence chain). One-line flip:
+   `SaveEngine.AnchorIsMinCorner`.
+2. **`--to` semantics:** edge-based — local min corner placed at the target (user decision, §6).
+3. **Default size:** 2.5 m (`PcUResearch.BlockSizes.DefaultSizeMeters`), applied per-piece with a
+   warning naming the unknown count per grid; pending explicit user confirmation of the value.
+4. **Exact vs safe bbox:** shipped exact under min-corner with the generous 2.5 m fallback — unknown
+   sizes err generous (lands farther, never collides).
+
+## 9. Implementation & verification (this branch)
+
+- `bbox --grid <index|name>`: anchor-position table + a WORLD-SPACE section (grid-local box,
+  orientation quaternion, world min/max/extent/center, block count, unknown-size note).
+- `move` rewritten edge-based (§6); dry-run prints the local box, orientation and computed target.
+- Shared issue-17 logic lives in `Core\SaveEngine.cs` (`AnchorIsMinCorner`, `TryComputeGridLocalBox`,
+  `TryReadGridOrientation`, `RotateByQuat`, `DirectChildrenOf`) so the GUI shares it; `Program.cs`
+  reaches it via `using static`. `Core\BlockSizes.cs`: ~666 composite GUIDs → meters (0.25 / 0.5 /
+  2.5 tiers, lowercase GUID keys), `DefaultSizeMeters = 2.5`.
+- Reflection rule kept: FIELD READS ONLY in probe code (property getters can crash the CLR with
+  0x80131506). The quaternion walk starts at the `TransformWithEulerHint` **field** value;
+  `TryReadXYZW` requires X/Y/Z/W all present, so a `Vector3D` (no W) is never mistaken for a
+  quaternion.
+
+Verified on `%TEMP%\se2_bbox_probe` copies (live save untouched):
+
+- Clean build via `deploy.ps1`: 0 errors, 1 pre-existing warning (CS8669 in BlockSizes.cs).
+- Grid 181 ("Base", 60 blocks): local box `(-6.250, -1.250, -52.250) .. (18.750, 13.500, 50.250)`,
+  orientation `(-0.4888, -0.2076, 0.6362, 0.5596)`, world extent `(97.686, 56.108, 66.391)`.
+- Move dry-run local box matches the bbox output exactly; hand-computed `--to 0,0,0` target
+  `(-44.6, 20.1, 19.3)` matches the tool's computed position.
+- Real move on throwaway copy (`%TEMP%\se2_bbox_move`): `--near-player 250` → position
+  `(4333720.7, 518.9, -2154332.3)`; reload shows identical extent and rotation, nearest edge
+  exactly 250.0 m from the player; backup written; non-player grids verified untouched.
 
 ---
 
