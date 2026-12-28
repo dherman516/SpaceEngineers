@@ -145,7 +145,7 @@ public sealed class BlockGeometry
     public string Guid = "?";
 }
 
-/// <summary>Grid geometry bundle for the offline HTML viewer: world transform + per-block data.</summary>
+/// <summary>Grid geometry bundle for the export CLI and the GUI 3D viewer (issue #32): world transform + per-block data.</summary>
 public sealed class GridGeometryBundle
 {
     public bool Ok;
@@ -160,6 +160,9 @@ public sealed class GridGeometryBundle
     public List<BlockGeometry> Blocks = new();
     public int UnknownSizeCount;
     public int UnreadableCount;
+    /// <summary>True when the grid's local extent box could be computed (TryComputeGridLocalBox).</summary>
+    public bool HasBox;
+    public double LoX, LoY, LoZ, HiX, HiY, HiZ;
     public WorldPos? PlayerPos;
 }
 

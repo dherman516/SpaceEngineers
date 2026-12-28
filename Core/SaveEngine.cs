@@ -465,7 +465,6 @@ public static class SaveEngine
         if (o.To.HasValue && sel.Count > 1)
             CoreEnv.Info($"note: --to with {sel.Count} grids stacks them all at the same point (each grid's local min corner lands on the target).");
 
-        const double goldenAngle = 2.39996322972865336;
         var targets = new List<(GridInfo g, WorldPos pos)>();
         for (int i = 0; i < sel.Count; i++)
         {
@@ -486,30 +485,11 @@ public static class SaveEngine
             if (o.DryRun)
                 CoreEnv.Info($"  grid '{g.Name}': local box ({loX:F2}, {loY:F2}, {loZ:F2}) .. ({hiX:F2}, {hiY:F2}, {hiZ:F2}), {blockCount} blocks, orient ({qx:F3}, {qy:F3}, {qz:F3}, {qw:F3})");
 
-            WorldPos pos;
-            if (o.To.HasValue)
-            {
-                // Local min corner of the box, rotated into world space, placed on the target.
-                RotateByQuat(loX, loY, loZ, qx, qy, qz, qw, out double rx, out double ry, out double rz);
-                pos = new WorldPos(o.To.Value.X - rx, o.To.Value.Y - ry, o.To.Value.Z - rz);
-            }
-            else
-            {
-                double D = o.NearPlayerM ?? 0;
-                double a = i * goldenAngle;
-                double dx = Math.Cos(a), dz = Math.Sin(a);
-                double pMin = double.MaxValue;
-                for (int k = 0; k < 8; k++)
-                {
-                    double cx = (k & 1) == 0 ? loX : hiX;
-                    double cy = (k & 2) == 0 ? loY : hiY;
-                    double cz = (k & 4) == 0 ? loZ : hiZ;
-                    RotateByQuat(cx, cy, cz, qx, qy, qz, qw, out double rx, out double ry, out double rz);
-                    double p = rx * dx + rz * dz;
-                    if (p < pMin) pMin = p;
-                }
-                pos = new WorldPos(player.Value.X + (D - pMin) * dx, player.Value.Y, player.Value.Z + (D - pMin) * dz);
-            }
+            // Placement math lives in ComputePlacement so the GUI viewer previews
+            // exactly the positions the CLI would produce (issue #32).
+            if (!ComputePlacement(player, o.To, o.NearPlayerM ?? 0, i,
+                loX, loY, loZ, hiX, hiY, hiZ, qx, qy, qz, qw, out WorldPos pos))
+                continue; // unreachable: --near-player without a player is guarded above
             targets.Add((g, pos));
         }
 
@@ -539,6 +519,111 @@ public static class SaveEngine
         if (o.DryRun) { CoreEnv.Info("[dry-run] no files written."); return 0; }
         return WriteAndReport(bundle, saveDir, $"move ({moved} grids)",
             reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot), o.MasterFile);
+    }
+
+    /// <summary>
+    /// Edge-based placement math shared by 'move' (CLI) and the GUI 3D viewer
+    /// (issue #32), so a preview shows exactly where the CLI would put the grid.
+    ///
+    ///   target != null:  the grid's rotated LOCAL MIN corner is placed exactly on
+    ///                    the target: pos = T - R(lo).
+    ///   target == null:  grids fan out along golden-angle directions
+    ///                    d = (cos a, 0, sin a); the 8 rotated box corners are
+    ///                    projected onto d and the minimum projection pMin is
+    ///                    found, then pos = player + (D - pMin)*d, so the grid's
+    ///                    NEAREST EDGE sits exactly D meters from the player.
+    ///
+    /// Returns false only when target is null AND playerPos is null (nothing to
+    /// place against); 'move' guards that case before calling.
+    /// </summary>
+    public static bool ComputePlacement(
+        WorldPos? playerPos, WorldPos? target, double nearPlayerM, int fanIndex,
+        double loX, double loY, double loZ, double hiX, double hiY, double hiZ,
+        double qx, double qy, double qz, double qw,
+        out WorldPos newPos)
+    {
+        if (target.HasValue)
+        {
+            // Local min corner of the box, rotated into world space, placed on the target.
+            RotateByQuat(loX, loY, loZ, qx, qy, qz, qw, out double rx, out double ry, out double rz);
+            newPos = new WorldPos(target.Value.X - rx, target.Value.Y - ry, target.Value.Z - rz);
+            return true;
+        }
+        if (!playerPos.HasValue) { newPos = default; return false; }
+
+        const double goldenAngle = 2.39996322972865336;
+        double D = nearPlayerM;
+        double a = fanIndex * goldenAngle;
+        double dx = Math.Cos(a), dz = Math.Sin(a);
+        double pMin = double.MaxValue;
+        for (int k = 0; k < 8; k++)
+        {
+            double cx = (k & 1) == 0 ? loX : hiX;
+            double cy = (k & 2) == 0 ? loY : hiY;
+            double cz = (k & 4) == 0 ? loZ : hiZ;
+            RotateByQuat(cx, cy, cz, qx, qy, qz, qw, out double rx, out double ry, out double rz);
+            double p = rx * dx + rz * dz;
+            if (p < pMin) pMin = p;
+        }
+        newPos = new WorldPos(playerPos.Value.X + (D - pMin) * dx, playerPos.Value.Y, playerPos.Value.Z + (D - pMin) * dz);
+        return true;
+    }
+
+    /// <summary>
+    /// Load one grid's geometry for the GUI 3D viewer (issue #32): the same
+    /// resolution, orientation, per-block geometry and player position the
+    /// 'export' CLI emits, plus the local extent box used for move previews.
+    /// Pure data - no console output. On failure Ok=false and Error carries the
+    /// same message the CLI would print.
+    /// </summary>
+    public static GridGeometryBundle LoadGridGeometry(string saveDir, string masterFile, string nameOrIndex)
+    {
+        var bundle = DeserializeBundle(saveDir, masterFile);
+        var grids = EnumerateGrids(bundle);
+        var g = ResolveGrid(grids, nameOrIndex);
+        if (g == null)
+            return new GridGeometryBundle { Ok = false, Error = $"no grid matched '{nameOrIndex}' (use a grid index or exact name; see 'grids')" };
+
+        // Ownership flag exactly as the 'grids' list computes it (owner vs the player identity).
+        var playerOwner = ResolvePlayerIdentity(bundle, out _);
+
+        var geo = new GridGeometryBundle
+        {
+            Ok = true,
+            GridName = g.Name ?? "?",
+            GridIndex = g.Index,
+            Owner = g.Owner ?? "?",
+            IsPlayer = IsPlayerOwner(g.Owner, playerOwner),
+            Position = g.Position ?? new WorldPos(0, 0, 0),
+        };
+
+        if (!TryReadGridOrientation(g.Eob, out double qx, out double qy, out double qz, out double qw))
+        {
+            qx = 0; qy = 0; qz = 0; qw = 1;
+            geo.HasOrientation = false;
+        }
+        else
+        {
+            geo.Qx = qx; geo.Qy = qy; geo.Qz = qz; geo.Qw = qw;
+            geo.HasOrientation = true;
+        }
+
+        if (!TryCollectGridGeometry(g.Eob, out var blocks, out int unknownSizeCount, out int unreadableCount))
+            return new GridGeometryBundle { Ok = false, Error = $"no blocks found in grid '{nameOrIndex}' (use 'blocks' to list block types)" };
+
+        geo.Blocks = blocks;
+        geo.UnknownSizeCount = unknownSizeCount;
+        geo.UnreadableCount = unreadableCount;
+        geo.PlayerPos = FindPlayerPosition(bundle);
+
+        if (TryComputeGridLocalBox(g.Eob, out double loX, out double loY, out double loZ,
+            out double hiX, out double hiY, out double hiZ, out _, out _, out _))
+        {
+            geo.HasBox = true;
+            geo.LoX = loX; geo.LoY = loY; geo.LoZ = loZ;
+            geo.HiX = hiX; geo.HiY = hiY; geo.HiZ = hiZ;
+        }
+        return geo;
     }
 
     /// <summary>
@@ -3062,8 +3147,9 @@ public static class SaveEngine
 
     private static readonly string[] PoweredFieldCandidates = { "IsTurnedOn", "IsOn", "Enabled", "IsPowered" };
 
-    /// <summary>Resolve a grid by index (preferred) or by exact name / case-insensitive substring.</summary>
-    private static GridInfo ResolveGrid(List<GridInfo> grids, string nameOrIndex)
+    /// <summary>Resolve a grid by index (preferred) or by exact name / case-insensitive substring.
+    /// Shared by the CLI commands and the GUI 3D viewer (issue #32).</summary>
+    public static GridInfo ResolveGrid(List<GridInfo> grids, string nameOrIndex)
     {
         if (int.TryParse(nameOrIndex, out int idx))
             return grids.FirstOrDefault(x => x.Index == idx);
