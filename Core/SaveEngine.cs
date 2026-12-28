@@ -1427,6 +1427,45 @@ public static class SaveEngine
         return blockCount > 0;
     }
 
+    /// <summary>Per-block geometry for the 3D viewer: grid-local anchor positions and sizes.
+    /// Mirrors TryComputeGridLocalBox block detection (direct children, depth 1).
+    /// Returns false when no block contributed.</summary>
+    public static bool TryCollectGridGeometry(EntityObjectBuilder grid,
+        out List<BlockGeometry> blocks, out int unknownSizeCount, out int unreadableCount)
+    {
+        blocks = new List<BlockGeometry>();
+        unknownSizeCount = 0; unreadableCount = 0;
+        if (grid == null) return false;
+
+        foreach (var child in DirectChildrenOf(grid))
+        {
+            if (child == null) continue;
+            bool isGrid = false, isBlock = false;
+            object childTransform = null;
+            foreach (var c in ComponentsOf(child))
+            {
+                if (c == null) continue;
+                string tn = c.GetType().Name;
+                if (tn.EndsWith("CubeGridObjectBuilder")) isGrid = true;
+                if (tn == "BreakableBlockObjectBuilder" || tn == "PowerableBlockObjectBuilder" || tn == "CubeBlockObjectBuilder") isBlock = true;
+                if (tn.Contains("ChildTransformComponentObjectBuilder")) childTransform = c;
+            }
+            if (!isBlock || isGrid) continue;
+
+            if (!TryReadBlockLocalPosition(childTransform, out double x, out double y, out double z))
+            { unreadableCount++; continue; }
+
+            string guid = DefinitionGuidOf(child);
+            double s;
+            if (guid != null && PcUResearch.BlockSizes.ByCompositeGuid.ContainsKey(guid))
+                s = PcUResearch.BlockSizes.ByCompositeGuid[guid];
+            else { s = PcUResearch.BlockSizes.DefaultSizeMeters; unknownSizeCount++; }
+
+            blocks.Add(new BlockGeometry { X = x, Y = y, Z = z, Size = s, Guid = guid ?? "?" });
+        }
+        return blocks.Count > 0;
+    }
+
     /// <summary>Direct children of an entity (HierarchyComponentObjectBuilder.Children).</summary>
     private static List<EntityObjectBuilder> DirectChildrenOf(EntityObjectBuilder eob)
     {
