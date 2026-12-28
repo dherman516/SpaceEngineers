@@ -62,6 +62,7 @@ internal sealed class MainForm : Form
     private Button _btnRefreshGrids;
     private Button _btnDelete;
     private Button _btnMove;
+    private Button _btnVisualize;
     private Button _btnPowerOff;
     private Button _btnDetectorsOff;
     private Button _btnClearDebug;
@@ -400,6 +401,9 @@ internal sealed class MainForm : Form
         _btnMove = new Button { Text = "Move grids", Size = new Size(140, 30) };
         _btnMove.Click += (_, _) => RequestAction("move");
 
+        _btnVisualize = new Button { Text = "3D preview", Size = new Size(120, 30) };
+        _btnVisualize.Click += (_, _) => VisualizeSelectedGrid();
+
         _btnPowerOff = new Button { Text = "Power off", Size = new Size(150, 30) };
         _btnPowerOff.Click += (_, _) => RequestAction("power-off");
 
@@ -412,6 +416,7 @@ internal sealed class MainForm : Form
         _busyButtons.Add(_btnRefreshGrids);
         _busyButtons.Add(_btnDelete);
         _busyButtons.Add(_btnMove);
+        _busyButtons.Add(_btnVisualize);
         _busyButtons.Add(_btnPowerOff);
         _busyButtons.Add(_btnDetectorsOff);
         _busyButtons.Add(_btnClearDebug);
@@ -500,6 +505,7 @@ internal sealed class MainForm : Form
         buttonBar.Controls.Add(_btnRefreshGrids);
         buttonBar.Controls.Add(_btnDelete);
         buttonBar.Controls.Add(_btnMove);
+        buttonBar.Controls.Add(_btnVisualize);
         buttonBar.Controls.Add(_btnPowerOff);
         buttonBar.Controls.Add(_btnDetectorsOff);
         buttonBar.Controls.Add(_btnClearDebug);
@@ -907,6 +913,105 @@ internal sealed class MainForm : Form
     }
 
     // ---------------------------------------------------------------- actions
+
+    // Issue #32: native 3D preview window (replaces grid-viewer.html). Read-only:
+    // loads the selected grid, works out where it would land using the move-mode
+    // controls (same math as 'move --dry-run'), and opens the viewer.
+    private void VisualizeSelectedGrid()
+    {
+        if (_busy) return;
+        if (string.IsNullOrEmpty(_currentSave))
+        {
+            AppendLog("Select a save first.", true);
+            return;
+        }
+        if (_lvGrids.SelectedItems.Count == 0)
+        {
+            AppendLog("Select a grid in the list first.", true);
+            return;
+        }
+        var row = _lvGrids.SelectedItems[0].Tag as GridRow;
+        if (row == null) return;
+
+        // Parse the move-mode controls directly. Preview never writes, so there is
+        // no dry-run flag to honour; fixed coordinates win when both modes look valid.
+        WorldPos? to = null;
+        double nearM = 0;
+        if (_rbMoveFixed.Checked)
+        {
+            if (!TryDouble(_txtMoveX, out double x) || !TryDouble(_txtMoveY, out double y) || !TryDouble(_txtMoveZ, out double z))
+            {
+                AppendLog("Preview: enter valid numeric X, Y and Z coordinates (or switch to spread mode).", true);
+                return;
+            }
+            to = new WorldPos(x, y, z);
+        }
+        else if (_rbMoveSpread.Checked)
+        {
+            if (!TryDouble(_txtMoveRadius, out double radius) || radius <= 0)
+            {
+                AppendLog("Preview: enter a positive radius in meters (or switch to fixed mode).", true);
+                return;
+            }
+            nearM = radius;
+        }
+        else
+        {
+            AppendLog("Preview: choose a target mode (fixed coordinates or spread around player).", true);
+            return;
+        }
+
+        var save = _currentSave;
+        var master = _currentMasterFile;
+        var gridIndex = row.Index;
+
+        RunBusy($"Building 3D preview for '{row.Name}' (#{gridIndex})", () =>
+        {
+            var geo = SaveEngine.LoadGridGeometry(save, master, gridIndex.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (!geo.Ok)
+            {
+                AppendLog(geo.Error, true);
+                return;
+            }
+
+            // Where the grid would land with the current move-mode settings.
+            double loX = 0, loY = 0, loZ = 0, hiX = 0, hiY = 0, hiZ = 0;
+            if (geo.HasBox)
+            {
+                loX = geo.LoX; loY = geo.LoY; loZ = geo.LoZ;
+                hiX = geo.HiX; hiY = geo.HiY; hiZ = geo.HiZ;
+            }
+            WorldPos? ghost = null;
+            bool placed = SaveEngine.ComputePlacement(
+                geo.PlayerPos, to, nearM, 0,
+                loX, loY, loZ, hiX, hiY, hiZ,
+                geo.Qx, geo.Qy, geo.Qz, geo.Qw, out WorldPos ghostPos);
+            if (placed) ghost = ghostPos;
+
+            var sb = new StringBuilder();
+            sb.Append($"Preview for grid '{geo.GridName}' #{geo.GridIndex} ({geo.Blocks.Count} blocks). ");
+            if (to.HasValue)
+                sb.Append($"Target (fixed): ({to.Value.X:F1}, {to.Value.Y:F1}, {to.Value.Z:F1}). ");
+            else
+                sb.Append($"Spread around player, radius {nearM:F1} m. ");
+            sb.Append(placed
+                ? $"Ghost lands at ({ghostPos.X:F1}, {ghostPos.Y:F1}, {ghostPos.Z:F1}). "
+                : "Could not compute a landing spot. ");
+            if (!geo.HasOrientation)
+                sb.Append("Orientation unknown - shown unrotated. ");
+            if (geo.UnknownSizeCount > 0)
+                sb.Append($"{geo.UnknownSizeCount} blocks have unknown size and are drawn as 1 m cubes. ");
+            if (!geo.IsPlayer)
+                sb.Append("Note: grid is not player-owned (you would not be able to move it in-game). ");
+
+            BeginInvoke(new Action(() =>
+            {
+                using var viewer = new ViewerForm(geo, ghost, sb.ToString());
+                viewer.ShowDialog(this);
+                AppendLog($"Closed 3D preview for '{geo.GridName}' #{geo.GridIndex}.", false);
+            }));
+        });
+    }
 
     private void RequestAction(string action)
     {

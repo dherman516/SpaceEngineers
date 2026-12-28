@@ -613,9 +613,10 @@ internal static class Program
     }
 
     // ========================================================================
-    // export geometry (issue #17 follow-up): dump grid geometry as JSON for the
-    // offline HTML 3D viewer. Outputs block anchors + sizes in grid-local space,
-    // plus the grid's world transform and orientation.
+    // export geometry (issue #17 follow-up): dump grid geometry as JSON for
+    // offline tooling. The GUI 3D viewer (issue #32) shares this loader via
+    // SaveEngine.LoadGridGeometry. Outputs block anchors + sizes in grid-local
+    // space, plus the grid's world transform and orientation.
     // ========================================================================
 
     private static int CmdExportGeometry(string saveDir, Options o)
@@ -626,46 +627,12 @@ internal static class Program
             return 1;
         }
 
-        var bundle = DeserializeBundle(saveDir, o.MasterFile);
-        var grids = EnumerateGrids(bundle);
-        var g = ResolveGridLocal(grids, o.Grid);
-        if (g == null)
+        var geo = LoadGridGeometry(saveDir, o.MasterFile, o.Grid);
+        if (!geo.Ok)
         {
-            Console.Error.WriteLine($"no grid matched '{o.Grid}' (use a grid index or exact name; see 'grids')");
+            Console.Error.WriteLine(geo.Error);
             return 3;
         }
-
-        var geo = new GridGeometryBundle
-        {
-            Ok = true,
-            GridName = g.Name ?? "?",
-            GridIndex = g.Index,
-            Owner = g.Owner ?? "?",
-            IsPlayer = g.Owner == "Player",
-            Position = g.Position ?? new WorldPos(0, 0, 0),
-        };
-
-        if (!TryReadGridOrientation(g.Eob, out double qx, out double qy, out double qz, out double qw))
-        {
-            qx = 0; qy = 0; qz = 0; qw = 1;
-            geo.HasOrientation = false;
-        }
-        else
-        {
-            geo.Qx = qx; geo.Qy = qy; geo.Qz = qz; geo.Qw = qw;
-            geo.HasOrientation = true;
-        }
-
-        if (!TryCollectGridGeometry(g.Eob, out var blocks, out int unknownSizeCount, out int unreadableCount))
-        {
-            Console.Error.WriteLine($"no blocks found in grid '{o.Grid}' (use 'blocks' to list block types)");
-            return 3;
-        }
-
-        geo.Blocks = blocks;
-        geo.UnknownSizeCount = unknownSizeCount;
-        geo.UnreadableCount = unreadableCount;
-        geo.PlayerPos = FindPlayerPosition(bundle);
 
         // Emit JSON
         var sb = new StringBuilder();
@@ -685,11 +652,11 @@ internal static class Program
         sb.Append($"  \"unknownSizeCount\": {geo.UnknownSizeCount},\n");
         sb.Append($"  \"unreadableCount\": {geo.UnreadableCount},\n");
         sb.Append("  \"blocks\": [\n");
-        for (int i = 0; i < blocks.Count; i++)
+        for (int i = 0; i < geo.Blocks.Count; i++)
         {
-            var b = blocks[i];
+            var b = geo.Blocks[i];
             sb.Append($"    {{ \"x\": {b.X}, \"y\": {b.Y}, \"z\": {b.Z}, \"size\": {b.Size}, \"guid\": \"{b.Guid}\" }}");
-            if (i < blocks.Count - 1) sb.Append(",");
+            if (i < geo.Blocks.Count - 1) sb.Append(",");
             sb.Append("\n");
         }
         sb.Append("  ]\n");
@@ -1193,15 +1160,10 @@ internal static class Program
         public double? Size;   // physical size in meters from BlockSizes; null = unknown
     }
 
-    // Inline copy of the private ResolveGrid lookup (index match, then exact
-    // case-insensitive name, then case-insensitive substring).
+    // Grid lookup shared with the GUI viewer (issue #32): index match, then
+    // exact case-insensitive name, then case-insensitive substring.
     private static GridInfo ResolveGridLocal(List<GridInfo> grids, string nameOrIndex)
-    {
-        if (int.TryParse(nameOrIndex, out int idx))
-            return grids.FirstOrDefault(x => x.Index == idx);
-        return grids.FirstOrDefault(x => string.Equals(x.Name, nameOrIndex, StringComparison.OrdinalIgnoreCase))
-            ?? grids.FirstOrDefault(x => x.Name != null && x.Name.Contains(nameOrIndex, StringComparison.OrdinalIgnoreCase));
-    }
+        => ResolveGrid(grids, nameOrIndex);
 
     private static string ProbeBlockName(EntityObjectBuilder child)
     {
