@@ -447,26 +447,68 @@ public static class SaveEngine
         if (o.NearPlayerM.HasValue && player == null)
         { CoreEnv.Error("--near-player requires the player position, but no CompositeCharacterServer entity was found."); return 1; }
 
-        // Compute target positions. Rotation is preserved (only Position is changed).
-        // Grids are spread around the player in a golden-angle fan; radii run from
-        // nearPlayerM/N out to nearPlayerM, so a single grid lands at exactly the
-        // requested distance and several grids fan out without overlapping.
+        // -------------------------------------------------------------------
+        // Edge-based placement (issue #17). Rotation is preserved (only Position
+        // changes). Each grid's extent box is computed from its direct block
+        // children under AnchorIsMinCorner (TryComputeGridLocalBox) and rotated
+        // by the grid's orientation quaternion (TryReadGridOrientation):
+        //
+        //   --to <x,y,z>:      the grid's rotated LOCAL MIN corner is placed
+        //                      exactly on the target: pos = T - R(lo).
+        //   --near-player <m>: grids fan out along golden-angle directions
+        //                      d = (cos a, 0, sin a); the 8 rotated box corners
+        //                      are projected onto d and the minimum projection
+        //                      pMin is found, then pos = player + (D - pMin)*d,
+        //                      so the grid's NEAREST EDGE sits exactly D meters
+        //                      from the player along that direction.
+        // -------------------------------------------------------------------
+        if (o.To.HasValue && sel.Count > 1)
+            CoreEnv.Info($"note: --to with {sel.Count} grids stacks them all at the same point (each grid's local min corner lands on the target).");
+
         const double goldenAngle = 2.39996322972865336;
-        double maxR = o.NearPlayerM ?? 0;
         var targets = new List<(GridInfo g, WorldPos pos)>();
         for (int i = 0; i < sel.Count; i++)
         {
             var g = sel[i];
+            double loX, loY, loZ, hiX, hiY, hiZ;
+            int blockCount, unknownSizeCount, unreadableCount;
+            if (!TryComputeGridLocalBox(g.Eob, out loX, out loY, out loZ, out hiX, out hiY, out hiZ, out blockCount, out unknownSizeCount, out unreadableCount))
+            {
+                CoreEnv.Info($"  ! grid '{g.Name}': no readable direct blocks to compute an edge from ({unreadableCount} unreadable transforms), skipped");
+                continue;
+            }
+            if (unknownSizeCount > 0)
+                CoreEnv.Info($"  ! grid '{g.Name}': {unknownSizeCount} block size(s) unknown, defaulting to {PcUResearch.BlockSizes.DefaultSizeMeters} m");
+
+            double qx = 0, qy = 0, qz = 0, qw = 1;
+            if (!TryReadGridOrientation(g.Eob, out qx, out qy, out qz, out qw))
+                CoreEnv.Info($"  ! grid '{g.Name}': orientation unreadable, assuming identity");
+            if (o.DryRun)
+                CoreEnv.Info($"  grid '{g.Name}': local box ({loX:F2}, {loY:F2}, {loZ:F2}) .. ({hiX:F2}, {hiY:F2}, {hiZ:F2}), {blockCount} blocks, orient ({qx:F3}, {qy:F3}, {qz:F3}, {qw:F3})");
+
             WorldPos pos;
             if (o.To.HasValue)
             {
-                pos = o.To.Value;
+                // Local min corner of the box, rotated into world space, placed on the target.
+                RotateByQuat(loX, loY, loZ, qx, qy, qz, qw, out double rx, out double ry, out double rz);
+                pos = new WorldPos(o.To.Value.X - rx, o.To.Value.Y - ry, o.To.Value.Z - rz);
             }
             else
             {
-                double r = maxR * (i + 1) / sel.Count;
+                double D = o.NearPlayerM ?? 0;
                 double a = i * goldenAngle;
-                pos = new WorldPos(player.Value.X + r * Math.Cos(a), player.Value.Y, player.Value.Z + r * Math.Sin(a));
+                double dx = Math.Cos(a), dz = Math.Sin(a);
+                double pMin = double.MaxValue;
+                for (int k = 0; k < 8; k++)
+                {
+                    double cx = (k & 1) == 0 ? loX : hiX;
+                    double cy = (k & 2) == 0 ? loY : hiY;
+                    double cz = (k & 4) == 0 ? loZ : hiZ;
+                    RotateByQuat(cx, cy, cz, qx, qy, qz, qw, out double rx, out double ry, out double rz);
+                    double p = rx * dx + rz * dz;
+                    if (p < pMin) pMin = p;
+                }
+                pos = new WorldPos(player.Value.X + (D - pMin) * dx, player.Value.Y, player.Value.Z + (D - pMin) * dz);
             }
             targets.Add((g, pos));
         }
@@ -476,7 +518,10 @@ public static class SaveEngine
         {
             if (o.DryRun)
             {
-                CoreEnv.Info($"[dry-run] would move grid '{g.Name}' -> {pos.X:F1}, {pos.Y:F1}, {pos.Z:F1} (rotation kept)");
+                string placement = o.To.HasValue
+                    ? "local min corner placed at target"
+                    : $"nearest edge {(o.NearPlayerM ?? 0):F1} m from player";
+                CoreEnv.Info($"[dry-run] would move grid '{g.Name}' -> {pos.X:F1}, {pos.Y:F1}, {pos.Z:F1} (rotation kept; {placement})");
                 moved++; continue;
             }
             if (TrySetPosition(ComponentsOf(g.Eob), pos.X, pos.Y, pos.Z))
@@ -1156,6 +1201,243 @@ public static class SaveEngine
             catch { }
         }
         return false;
+    }
+
+    // ========================================================================
+    // issue #17 - grid extent + orientation helpers. SINGLE SOURCE OF TRUTH
+    // shared by 'bbox' and 'move' (Program.cs reaches these via `using static`).
+    // Field reads ONLY - never invokes property getters (reflection invoke on
+    // unknown getters can hard-crash the CLR).
+    // ========================================================================
+
+    private const BindingFlags ProbeFieldFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+
+    // ========================================================================
+    // issue #17 - grid anchor convention (the single knob to flip if needed).
+    //
+    // A block's stored anchor is one corner of its physical volume. LOCKED to
+    // MIN-CORNER: the block occupies [anchor, anchor + size] on each axis.
+    // Evidence: the reference editor GridShaper.cs indexes grids from the min
+    // corner (structural), the lattice / delta-vote analysis leaned min-corner,
+    // and center was ruled out. Set to false to treat the anchor as the MAX
+    // corner ([anchor - size, anchor]); the world bbox and edge-based move both
+    // read this constant.
+    // ========================================================================
+    public const bool AnchorIsMinCorner = true;
+
+    /// <summary>Depth-capped field walk: the first field named "Position" whose value has numeric
+    /// X/Y/Z fields wins; otherwise recurse into Transform/Euler/Rotation/Orientation fields.</summary>
+    public static bool TryFindPosition(object instance, int depth, out double x, out double y, out double z)
+    {
+        x = y = z = 0;
+        if (instance == null || depth > 4) return false;
+        FieldInfo[] fields;
+        try { fields = instance.GetType().GetFields(ProbeFieldFlags); }
+        catch { return false; }
+
+        foreach (var f in fields)
+        {
+            if (f.Name != "Position") continue;
+            object v;
+            try { v = f.GetValue(instance); } catch { continue; }
+            if (TryReadXYZ(v, out x, out y, out z)) return true;
+        }
+        foreach (var f in fields)
+        {
+            string ft = f.FieldType.Name;
+            if (!ft.Contains("Transform") && !ft.Contains("Euler") && !ft.Contains("Rotation") && !ft.Contains("Orientation")) continue;
+            object v;
+            try { v = f.GetValue(instance); } catch { continue; }
+            if (TryFindPosition(v, depth + 1, out x, out y, out z)) return true;
+        }
+        return false;
+    }
+
+    public static bool TryReadXYZ(object v, out double x, out double y, out double z)
+    {
+        x = y = z = 0;
+        if (v == null) return false;
+        var t = v.GetType();
+        var xf = t.GetField("X", ProbeFieldFlags);
+        var yf = t.GetField("Y", ProbeFieldFlags);
+        var zf = t.GetField("Z", ProbeFieldFlags);
+        if (xf == null || yf == null || zf == null) return false;
+        try
+        {
+            x = Convert.ToDouble(xf.GetValue(v));
+            y = Convert.ToDouble(yf.GetValue(v));
+            z = Convert.ToDouble(zf.GetValue(v));
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Reads the grid's orientation quaternion from its WorldTransform component.
+    /// Mirrors the TrySetPosition chain: TransformWithEulerHint -> (Transform) -> Orientation.
+    /// Returns false when unreadable; the caller warns and assumes identity.</summary>
+    public static bool TryReadGridOrientation(EntityObjectBuilder grid, out double qx, out double qy, out double qz, out double qw)
+    {
+        qx = 0; qy = 0; qz = 0; qw = 1;
+        if (grid == null) return false;
+        foreach (var c in ComponentsOf(grid))
+        {
+            if (c == null || !c.GetType().Name.Contains("WorldTransformComponentObjectBuilder")) continue;
+            object hint = null;
+            try { hint = c.GetType().GetField("TransformWithEulerHint", ProbeFieldFlags)?.GetValue(c); } catch { hint = null; }
+            if (hint == null) continue;
+            double tx, ty, tz, tw;
+            if (TryFindQuaternion(hint, 0, out tx, out ty, out tz, out tw))
+            { qx = tx; qy = ty; qz = tz; qw = tw; return true; }
+        }
+        return false;
+    }
+
+    /// <summary>Depth-capped field walk for an X/Y/Z/W orientation field, mirroring TryFindPosition.
+    /// Pass 1: fields named Orientation/Rotation/Quaternion. Pass 2: recurse into transform-like fields.</summary>
+    private static bool TryFindQuaternion(object instance, int depth, out double qx, out double qy, out double qz, out double qw)
+    {
+        qx = 0; qy = 0; qz = 0; qw = 1;
+        if (instance == null || depth > 4) return false;
+        FieldInfo[] fields;
+        try { fields = instance.GetType().GetFields(ProbeFieldFlags); }
+        catch { return false; }
+
+        foreach (var f in fields)
+        {
+            if (!f.Name.Contains("Orientation") && !f.Name.Contains("Rotation") && !f.Name.Contains("Quaternion")) continue;
+            object v;
+            try { v = f.GetValue(instance); } catch { continue; }
+            if (v == null) continue;
+            double tx, ty, tz, tw;
+            if (TryReadXYZW(v, out tx, out ty, out tz, out tw)) { qx = tx; qy = ty; qz = tz; qw = tw; return true; }
+            if (TryFindQuaternion(v, depth + 1, out tx, out ty, out tz, out tw)) { qx = tx; qy = ty; qz = tz; qw = tw; return true; }
+        }
+        foreach (var f in fields)
+        {
+            string ft = f.FieldType.Name;
+            bool transformLike = ft.Contains("Transform") || ft.Contains("Euler") || ft.Contains("Rotation") || ft.Contains("Orientation")
+                || f.Name.Contains("Transform") || f.Name.Contains("Euler");
+            if (!transformLike) continue;
+            object v;
+            try { v = f.GetValue(instance); } catch { continue; }
+            double tx, ty, tz, tw;
+            if (TryFindQuaternion(v, depth + 1, out tx, out ty, out tz, out tw)) { qx = tx; qy = ty; qz = tz; qw = tw; return true; }
+        }
+        return false;
+    }
+
+    private static bool TryReadXYZW(object v, out double x, out double y, out double z, out double w)
+    {
+        x = y = z = 0; w = 1;
+        if (v == null) return false;
+        var t = v.GetType();
+        var xf = t.GetField("X", ProbeFieldFlags);
+        var yf = t.GetField("Y", ProbeFieldFlags);
+        var zf = t.GetField("Z", ProbeFieldFlags);
+        var wf = t.GetField("W", ProbeFieldFlags);
+        if (xf == null || yf == null || zf == null || wf == null) return false;
+        try
+        {
+            x = Convert.ToDouble(xf.GetValue(v));
+            y = Convert.ToDouble(yf.GetValue(v));
+            z = Convert.ToDouble(zf.GetValue(v));
+            w = Convert.ToDouble(wf.GetValue(v));
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Rotates vector v by quaternion q (standard fast formula; q normalized internally).
+    /// v' = v + 2w(q&#215;v) + 2q&#215;(q&#215;v), expanded.</summary>
+    public static void RotateByQuat(double vx, double vy, double vz, double qx, double qy, double qz, double qw, out double ox, out double oy, out double oz)
+    {
+        double n = Math.Sqrt(qx * qx + qy * qy + qz * qz + qw * qw);
+        if (n < 1e-12) { ox = vx; oy = vy; oz = vz; return; }
+        qx /= n; qy /= n; qz /= n; qw /= n;
+        double tx = 2 * (qy * vz - qz * vy);
+        double ty = 2 * (qz * vx - qx * vz);
+        double tz = 2 * (qx * vy - qy * vx);
+        ox = vx + qw * tx + (qy * tz - qz * ty);
+        oy = vy + qw * ty + (qz * tx - qx * tz);
+        oz = vz + qw * tz + (qx * ty - qy * tx);
+    }
+
+    /// <summary>Reads a child entity's grid-local position from its ChildTransform component
+    /// (field chain TransformWithEulerHint -> Position). Field reads only.</summary>
+    private static bool TryReadBlockLocalPosition(object childTransformComp, out double x, out double y, out double z)
+    {
+        x = y = z = 0;
+        if (childTransformComp == null) return false;
+        object hint = null;
+        try { hint = childTransformComp.GetType().GetField("TransformWithEulerHint", ProbeFieldFlags)?.GetValue(childTransformComp); } catch { hint = null; }
+        if (hint == null) return false;
+        return TryFindPosition(hint, 0, out x, out y, out z);
+    }
+
+    /// <summary>Computes a grid's local extent box from its DIRECT block children (depth 1).
+    /// Each block contributes [anchor, anchor+size] (or [anchor-size, anchor] when
+    /// AnchorIsMinCorner is false) using its physical size from BlockSizes (default when
+    /// unknown). Subgrid entities are excluded - they are separate grids with their own box.
+    /// Mirrors the 'bbox' world-box block detection. Returns false when no block contributed.</summary>
+    public static bool TryComputeGridLocalBox(EntityObjectBuilder grid,
+        out double minX, out double minY, out double minZ,
+        out double maxX, out double maxY, out double maxZ,
+        out int blockCount, out int unknownSizeCount, out int unreadableCount)
+    {
+        minX = minY = minZ = double.MaxValue;
+        maxX = maxY = maxZ = double.MinValue;
+        blockCount = 0; unknownSizeCount = 0; unreadableCount = 0;
+        if (grid == null) return false;
+
+        foreach (var child in DirectChildrenOf(grid))
+        {
+            if (child == null) continue;
+            bool isGrid = false, isBlock = false;
+            object childTransform = null;
+            foreach (var c in ComponentsOf(child))
+            {
+                if (c == null) continue;
+                string tn = c.GetType().Name;
+                if (tn.EndsWith("CubeGridObjectBuilder")) isGrid = true;
+                if (tn == "BreakableBlockObjectBuilder" || tn == "PowerableBlockObjectBuilder" || tn == "CubeBlockObjectBuilder") isBlock = true;
+                if (tn.Contains("ChildTransformComponentObjectBuilder")) childTransform = c;
+            }
+            if (!isBlock || isGrid) continue;
+
+            if (!TryReadBlockLocalPosition(childTransform, out double x, out double y, out double z))
+            { unreadableCount++; continue; }
+
+            string guid = DefinitionGuidOf(child);
+            double s;
+            if (guid != null && PcUResearch.BlockSizes.ByCompositeGuid.ContainsKey(guid))
+                s = PcUResearch.BlockSizes.ByCompositeGuid[guid];
+            else { s = PcUResearch.BlockSizes.DefaultSizeMeters; unknownSizeCount++; }
+
+            double x0 = AnchorIsMinCorner ? x : x - s;
+            double x1 = AnchorIsMinCorner ? x + s : x;
+            double y0 = AnchorIsMinCorner ? y : y - s;
+            double y1 = AnchorIsMinCorner ? y + s : y;
+            double z0 = AnchorIsMinCorner ? z : z - s;
+            double z1 = AnchorIsMinCorner ? z + s : z;
+            if (x0 < minX) minX = x0; if (x1 > maxX) maxX = x1;
+            if (y0 < minY) minY = y0; if (y1 > maxY) maxY = y1;
+            if (z0 < minZ) minZ = z0; if (z1 > maxZ) maxZ = z1;
+            blockCount++;
+        }
+        return blockCount > 0;
+    }
+
+    /// <summary>Direct children of an entity (HierarchyComponentObjectBuilder.Children).</summary>
+    private static List<EntityObjectBuilder> DirectChildrenOf(EntityObjectBuilder eob)
+    {
+        var result = new List<EntityObjectBuilder>();
+        foreach (var c in ComponentsOf(eob))
+        {
+            if (c == null || c.GetType().Name != "HierarchyComponentObjectBuilder") continue;
+            var children = c.GetType().GetField("Children")?.GetValue(c);
+            foreach (var child in EnumerateChildren(children)) result.Add(child);
+        }
+        return result;
     }
 
     public static int CountBlockDescendants(EntityObjectBuilder eob, int depth = 0)

@@ -121,7 +121,7 @@ internal static class Program
 
         if (positional.Count < 2)
         {
-            Console.Error.WriteLine($"Resolved save '{saveDir}', but no command given. Commands: subsaves | grids | blocks | delete | move | power-off | detectors-off | clear-debug-flag | session | session-attrib | session-inspect | session-roundtrip");
+            Console.Error.WriteLine($"Resolved save '{saveDir}', but no command given. Commands: subsaves | grids | blocks | bbox | anchor | delete | move | power-off | detectors-off | clear-debug-flag | session | session-attrib | session-inspect | session-roundtrip");
             return 1;
         }
 
@@ -154,6 +154,8 @@ internal static class Program
                 }
                 case "grids": return CmdGrids(saveDir, opts);
                 case "blocks": return CmdBlocks(saveDir, opts);
+                case "bbox": return CmdBbox(saveDir, opts);
+                case "anchor": return CmdAnchor(saveDir, opts);
                 case "delete": return CmdDelete(saveDir, opts);
                 case "move": return CmdMove(saveDir, opts);
                 case "power-off": case "poweroff": return CmdPowerOff(saveDir, opts);
@@ -162,7 +164,7 @@ internal static class Program
                 case "findstring": return CmdFindString(saveDir, positional.Count > 2 ? positional[2] : null);
                 case "clone": return CmdClone(saveDir, positional.Count > 2 ? positional[2] : null);
                 default:
-                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | delete | move | power-off | detectors-off | clear-debug-flag | findstring | clone | session | session-attrib | session-inspect | session-roundtrip");
+                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | bbox | anchor | delete | move | power-off | detectors-off | clear-debug-flag | findstring | clone | session | session-attrib | session-inspect | session-roundtrip");
                     return 1;
             }
         }
@@ -411,6 +413,800 @@ internal static class Program
             foreach (var line in GridBlockFieldInventory(saveDir, o.Grid, masterFile: o.MasterFile)) Console.WriteLine(line);
         }
         return 0;
+    }
+
+    // ========================================================================
+    // Research probe (issue #17): bounding box / transform anchor semantics.
+    //
+    // Prints the grid's absolute Position (WorldTransformComponentObjectBuilder)
+    // and every block/subgrid entity's grid-relative transform
+    // (ChildTransformComponentObjectBuilder -> TransformWithEulerHint chain),
+    // then computes the local bounding box of the relative positions.
+    // Field reads ONLY - never invokes property getters (reflection invoke on
+    // unknown getters can hard-crash the CLR).
+    // ========================================================================
+
+    private const BindingFlags ProbeFieldFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+
+    // issue #17: the anchor convention (AnchorIsMinCorner), extent-box and
+    // orientation helpers live in SaveEngine (single source of truth shared
+    // with 'move'); they resolve here via `using static`.
+
+    private static int CmdBbox(string saveDir, Options o)
+    {
+        if (string.IsNullOrWhiteSpace(o.Grid))
+        {
+            Console.Error.WriteLine("'bbox' needs --grid <index|name> (indices/names come from 'grids').");
+            return 1;
+        }
+
+        var bundle = DeserializeBundle(saveDir, o.MasterFile);
+        var grids = EnumerateGrids(bundle);
+        var g = ResolveGridLocal(grids, o.Grid);
+        if (g == null)
+        {
+            Console.Error.WriteLine($"no grid matched '{o.Grid}' (use a grid index or exact name; see 'grids')");
+            return 3;
+        }
+
+        Console.WriteLine($"grid: {g.Name}   index: {g.Index}   blocks: {g.Blocks}   PCU: {g.Pcu}");
+        Console.WriteLine($"absolute Position (WorldTransform): {FmtPos(g.Position)}");
+
+        // --- one-time layout diagnostics: what fields actually carry the transforms ---
+        foreach (var c in ComponentsOf(g.Eob))
+        {
+            if (c == null) continue;
+            string tn = c.GetType().Name;
+            if (tn.Contains("WorldTransformComponentObjectBuilder"))
+            {
+                Console.WriteLine();
+                Console.WriteLine($"--- {tn} field layout (vector-like fields show values) ---");
+                DumpLayout(c, 0, values: true, cap: 4);
+            }
+            else if (tn.EndsWith("CubeGridObjectBuilder"))
+            {
+                Console.WriteLine();
+                Console.WriteLine($"--- {tn} field layout (names/types only) ---");
+                DumpLayout(c, 0, values: false, cap: 1);
+            }
+        }
+
+        // --- walk the hierarchy with depth tracking (blocks inside a subgrid are
+        //     relative to the SUBGRID, so depth matters) ---
+        var seen = new HashSet<EntityObjectBuilder>();
+        var stack = new Stack<(EntityObjectBuilder Eob, int Depth)>();
+        stack.Push((g.Eob, 0));
+
+        var rows = new List<BboxRow>();
+        int blocksSeen = 0, subgridsSeen = 0, otherWithTransform = 0, relMissing = 0;
+
+        while (stack.Count > 0)
+        {
+            var (cur, depth) = stack.Pop();
+            if (cur == null || !seen.Add(cur) || depth > 64) continue;
+
+            if (depth > 0)
+            {
+                bool isGrid = false, isBlock = false;
+                object childTransform = null;
+                foreach (var c in ComponentsOf(cur))
+                {
+                    if (c == null) continue;
+                    string tn = c.GetType().Name;
+                    if (tn.EndsWith("CubeGridObjectBuilder")) isGrid = true;
+                    if (tn == "BreakableBlockObjectBuilder" || tn == "PowerableBlockObjectBuilder" || tn == "CubeBlockObjectBuilder") isBlock = true;
+                    if (tn.Contains("ChildTransformComponentObjectBuilder")) childTransform = c;
+                }
+
+                if (isGrid) subgridsSeen++;
+                else if (isBlock) blocksSeen++;
+
+                if (childTransform != null && (isGrid || isBlock))
+                {
+                    if (TryReadRelativeTransform(childTransform, out double x, out double y, out double z, out string rot))
+                    {
+                        string guid = isBlock ? DefinitionGuidOf(cur) : null;
+                        double? size = (guid != null && PcUResearch.BlockSizes.ByCompositeGuid.ContainsKey(guid))
+                            ? PcUResearch.BlockSizes.ByCompositeGuid[guid] : (double?)null;
+                        rows.Add(new BboxRow { Depth = depth, Kind = isGrid ? "subgrid" : "block", Name = ProbeBlockName(cur), X = x, Y = y, Z = z, Rot = rot, Guid = guid, Size = size });
+                    }
+                    else relMissing++;
+                }
+                else if (childTransform != null) otherWithTransform++;
+            }
+
+            foreach (var c in ComponentsOf(cur))
+            {
+                if (c == null || c.GetType().Name != "HierarchyComponentObjectBuilder") continue;
+                var children = c.GetType().GetField("Children")?.GetValue(c);
+                foreach (var child in EnumerateChildren(children))
+                    stack.Push((child, depth + 1));
+            }
+        }
+
+        Console.WriteLine();
+        Console.WriteLine($"entities with ChildTransform: blocks={blocksSeen} subgrids={subgridsSeen}  (non-block attachments/inventory skipped: {otherWithTransform}, rel transform unreadable: {relMissing})");
+        Console.WriteLine();
+        Console.WriteLine($"{"DEPTH",-6} {"KIND",-8} {"NAME",-40} {"REL X",-14} {"REL Y",-14} {"REL Z",-14} {"ROT"}");
+        foreach (var r in rows.OrderBy(r => r.Depth).ThenBy(r => r.Kind).ThenBy(r => r.X).ThenBy(r => r.Y).ThenBy(r => r.Z))
+            Console.WriteLine($"{r.Depth,-6} {r.Kind,-8} {Trunc(r.Name, 38),-40} {r.X,-14:F3} {r.Y,-14:F3} {r.Z,-14:F3} {r.Rot}");
+
+        if (rows.Count == 0)
+        {
+            Console.WriteLine();
+            Console.WriteLine("no block/subgrid entities carried a readable ChildTransform.");
+            return 0;
+        }
+
+        double minX = rows.Min(r => r.X), maxX = rows.Max(r => r.X);
+        double minY = rows.Min(r => r.Y), maxY = rows.Max(r => r.Y);
+        double minZ = rows.Min(r => r.Z), maxZ = rows.Max(r => r.Z);
+        int atZero = rows.Count(r => r.X == 0 && r.Y == 0 && r.Z == 0);
+
+        Console.WriteLine();
+        Console.WriteLine("--- local bounding box of RELATIVE positions (grid space) ---");
+        Console.WriteLine($"min: ({minX:F3}, {minY:F3}, {minZ:F3})");
+        Console.WriteLine($"max: ({maxX:F3}, {maxY:F3}, {maxZ:F3})");
+        Console.WriteLine($"extent: ({maxX - minX:F3}, {maxY - minY:F3}, {maxZ - minZ:F3})");
+        Console.WriteLine($"center: ({(minX + maxX) / 2:F3}, {(minY + maxY) / 2:F3}, {(minZ + maxZ) / 2:F3})");
+        Console.WriteLine($"entities at exactly (0,0,0): {atZero} of {rows.Count}");
+        Console.WriteLine();
+        Console.WriteLine("note: block entities are pieces, not necessarily single cubes; extent is measured between piece anchors. Blocks inside a subgrid are relative to the SUBGRID (see DEPTH column), so the bbox above mixes spaces when subgrids exist.");
+
+        // --- WORLD-SPACE oriented bounding box (issue #17 deliverable) ---
+        // Built from the grid's OWN direct block entities (depth 1). Subgrids are
+        // separate grid entities with their own bbox and are not composed in here.
+        var ownBlocks = rows.Where(r => r.Depth == 1 && r.Kind == "block").ToList();
+        if (ownBlocks.Count == 0)
+        {
+            Console.WriteLine();
+            Console.WriteLine("no direct (depth-1) block entities to build a world bbox from.");
+            return 0;
+        }
+
+        // Grid-local box under the anchor convention (see AnchorIsMinCorner).
+        double loX = double.MaxValue, loY = double.MaxValue, loZ = double.MaxValue;
+        double hiX = double.MinValue, hiY = double.MinValue, hiZ = double.MinValue;
+        foreach (var r in ownBlocks)
+        {
+            double s = r.Size ?? PcUResearch.BlockSizes.DefaultSizeMeters;
+            double x0 = AnchorIsMinCorner ? r.X : r.X - s;
+            double x1 = AnchorIsMinCorner ? r.X + s : r.X;
+            double y0 = AnchorIsMinCorner ? r.Y : r.Y - s;
+            double y1 = AnchorIsMinCorner ? r.Y + s : r.Y;
+            double z0 = AnchorIsMinCorner ? r.Z : r.Z - s;
+            double z1 = AnchorIsMinCorner ? r.Z + s : r.Z;
+            if (x0 < loX) loX = x0; if (x1 > hiX) hiX = x1;
+            if (y0 < loY) loY = y0; if (y1 > hiY) hiY = y1;
+            if (z0 < loZ) loZ = z0; if (z1 > hiZ) hiZ = z1;
+        }
+
+        double qx = 0, qy = 0, qz = 0, qw = 1;
+        bool haveRot = TryReadGridOrientation(g.Eob, out qx, out qy, out qz, out qw);
+
+        var pos = g.Position ?? new WorldPos(0, 0, 0);
+        double wMinX = double.MaxValue, wMinY = double.MaxValue, wMinZ = double.MaxValue;
+        double wMaxX = double.MinValue, wMaxY = double.MinValue, wMaxZ = double.MinValue;
+        for (int i = 0; i < 8; i++)
+        {
+            double cx = (i & 1) == 0 ? loX : hiX;
+            double cy = (i & 2) == 0 ? loY : hiY;
+            double cz = (i & 4) == 0 ? loZ : hiZ;
+            RotateByQuat(cx, cy, cz, qx, qy, qz, qw, out double rx, out double ry, out double rz);
+            double wx = pos.X + rx, wy = pos.Y + ry, wz = pos.Z + rz;
+            if (wx < wMinX) wMinX = wx; if (wx > wMaxX) wMaxX = wx;
+            if (wy < wMinY) wMinY = wy; if (wy > wMaxY) wMaxY = wy;
+            if (wz < wMinZ) wMinZ = wz; if (wz > wMaxZ) wMaxZ = wz;
+        }
+
+        Console.WriteLine();
+        Console.WriteLine($"--- WORLD-SPACE bounding box (oriented; block anchor = {(AnchorIsMinCorner ? "min corner" : "max corner")}) ---");
+        Console.WriteLine($"grid-local box:  ({loX:F3}, {loY:F3}, {loZ:F3}) .. ({hiX:F3}, {hiY:F3}, {hiZ:F3})");
+        Console.WriteLine($"orientation (x,y,z,w): ({qx:F4}, {qy:F4}, {qz:F4}, {qw:F4}){(haveRot ? "" : "   [UNREADABLE - assumed identity]")}");
+        Console.WriteLine($"world min:    ({wMinX:F3}, {wMinY:F3}, {wMinZ:F3})");
+        Console.WriteLine($"world max:    ({wMaxX:F3}, {wMaxY:F3}, {wMaxZ:F3})");
+        Console.WriteLine($"world extent: ({wMaxX - wMinX:F3}, {wMaxY - wMinY:F3}, {wMaxZ - wMinZ:F3})");
+        Console.WriteLine($"world center: ({(wMinX + wMaxX) / 2:F3}, {(wMinY + wMaxY) / 2:F3}, {(wMinZ + wMaxZ) / 2:F3})");
+        Console.WriteLine($"built from {ownBlocks.Count} direct blocks; unknown block sizes default to {PcUResearch.BlockSizes.DefaultSizeMeters} m.");
+        return 0;
+    }
+
+    // ========================================================================
+    // anchor probe (issue #17): empirically determine whether a block's anchor
+    // sits at a volume corner or the center, by measuring how adjacent,
+    // identically-rotated blocks of KNOWN size are spaced along an axis.
+    //
+    // Method: group identity-rotated, known-size block pieces that share two
+    // of their three local coordinates within the same grid frame (direct
+    // parent chain; a subgrid starts a new frame). Within each group, only
+    // CONSECUTIVE pairs (sorted along the third axis) can be truly adjacent.
+    // For a touching pair with different sizes sLo/sHi, the anchor delta
+    // along that axis discriminates:
+    //   delta == sLo               -> min-corner anchor
+    //   delta == (sLo + sHi) / 2   -> center anchor
+    //   delta == sHi               -> max-corner anchor
+    // With sLo != sHi the three values are distinct, so votes are unambiguous.
+    // Same-size pairs can't discriminate but serve as a lattice sanity check
+    // (delta should be an exact multiple of the block size).
+    // ========================================================================
+    private static int CmdAnchor(string saveDir, Options o)
+    {
+        var bundle = DeserializeBundle(saveDir, o.MasterFile);
+        var grids = EnumerateGrids(bundle);
+
+        if (!string.IsNullOrWhiteSpace(o.Grid))
+        {
+            var g = ResolveGridLocal(grids, o.Grid);
+            if (g == null)
+            {
+                Console.Error.WriteLine($"no grid matched '{o.Grid}' (use a grid index or exact name; see 'grids')");
+                return 3;
+            }
+            grids = new List<GridInfo> { g };
+        }
+
+        // Pure-cube whitelist: defNames that are true cubes (no corner/slope/half
+        // shaping). Shaped pieces carry parent-size suffixes but occupy irregular
+        // volumes, so they are excluded from the anchor vote to keep it clean.
+        var pureCubeGuids = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "5bde69a9-13f8-41d4-8eeb-30fa321a90cd", // ArmorCubeLight250 (2.5 m)
+            "402fa427-ea7a-4900-9227-0a41e2f5eb05", // ArmorCubeLight250 (variant)
+            "534cbc2b-5748-4e83-a3c2-0543fa913d8e", // ArmorCubeLight50 (0.5 m)
+            "3277a77c-59fc-46db-9ba2-3f9b2ac1fead", // ArmorCubeLight50 (variant)
+            "e004a810-ffe5-4725-8093-737632a2e82a", // ArmorCube50Heavy (0.5 m)
+            "bc172714-00e7-4dfa-96b3-2af943bde6c0", // ArmorCube50Heavy (variant)
+            "3a3f2576-ba79-47e0-8736-e15c17165c69", // DetailingCube25 (0.25 m)
+            "766f352d-2d7a-4c41-86d0-f10ef38cb5c6", // DetailingCube25 (variant)
+        };
+
+        var pieces = new List<AnchorPiece>();
+        int frameSeq = 0;
+        int subgridEntities = 0; // true subgrids: grid components at depth > 0
+
+        foreach (var g in grids)
+        {
+            var seen = new HashSet<EntityObjectBuilder>();
+            var stack = new Stack<(EntityObjectBuilder Eob, int Frame, int Depth)>();
+            stack.Push((g.Eob, 0, 0));
+
+            while (stack.Count > 0)
+            {
+                var (cur, frame, depth) = stack.Pop();
+                if (cur == null || !seen.Add(cur) || depth > 64) continue;
+
+                bool isGrid = false, isBlock = false;
+                object childTransform = null;
+                foreach (var c in ComponentsOf(cur))
+                {
+                    if (c == null) continue;
+                    string tn = c.GetType().Name;
+                    if (tn.EndsWith("CubeGridObjectBuilder")) isGrid = true;
+                    if (tn == "BreakableBlockObjectBuilder" || tn == "PowerableBlockObjectBuilder" || tn == "CubeBlockObjectBuilder") isBlock = true;
+                    if (tn.Contains("ChildTransformComponentObjectBuilder")) childTransform = c;
+                }
+
+                if (depth > 0 && isGrid) subgridEntities++;
+
+                if (depth > 0 && childTransform != null && (isBlock || isGrid) &&
+                    TryReadRelativeTransform(childTransform, out double x, out double y, out double z, out string rot))
+                {
+                    string guid = DefinitionGuidOf(cur);
+                    bool known = guid != null && PcUResearch.BlockSizes.ByCompositeGuid.ContainsKey(guid);
+                    pieces.Add(new AnchorPiece
+                    {
+                        Grid = g.Index,
+                        GridName = g.Name,
+                        Frame = frame,
+                        Depth = depth,
+                        Kind = isGrid ? "subgrid" : "block",
+                        Name = ProbeBlockName(cur),
+                        Guid = guid,
+                        Size = known ? PcUResearch.BlockSizes.ByCompositeGuid[guid] : (double?)null,
+                        X = x, Y = y, Z = z,
+                        RotIdentity = IsIdentityRot(rot),
+                    });
+                }
+
+                // children of a grid live in the grid's own frame; a subgrid starts
+                // a new frame (its children are subgrid-relative); non-grid pieces
+                // keep the parent's frame
+                int childFrame = isGrid ? ++frameSeq : frame;
+                foreach (var c in ComponentsOf(cur))
+                {
+                    if (c == null || c.GetType().Name != "HierarchyComponentObjectBuilder") continue;
+                    var children = c.GetType().GetField("Children")?.GetValue(c);
+                    foreach (var child in EnumerateChildren(children))
+                        stack.Push((child, childFrame, depth + 1));
+                }
+            }
+        }
+
+        int blockPieces = pieces.Count(p => p.Kind == "block");
+        int subgridPieces = pieces.Count(p => p.Kind == "subgrid");
+        Console.WriteLine($"grids scanned: {grids.Count}   true subgrid entities (grid at depth>0): {subgridEntities}");
+        Console.WriteLine($"pieces with readable anchors: {pieces.Count} (blocks {blockPieces}, subgrids {subgridPieces})");
+
+        // --- nesting diagnostic: depth histogram + 0.5 m parity split by depth.
+        // If blocks are nested under other blocks, raw ChildTransform coords are
+        // parent-relative (wrong frame) and would show up as depth > 1 pieces with
+        // arbitrary 0.25-lattice parity. Nested transforms would also need to be
+        // composed before any overlap/bbox math is trustworthy.
+        var depthHist = new Dictionary<int, int>();
+        foreach (var p in pieces)
+            depthHist[p.Depth] = depthHist.TryGetValue(p.Depth, out int n) ? n + 1 : 1;
+        Console.WriteLine();
+        Console.WriteLine("--- hierarchy depth of pieces (1 = direct child of grid root) ---");
+        foreach (var kv in depthHist.OrderBy(k => k.Key))
+            Console.WriteLine($"  depth {kv.Key}: {kv.Value} pieces");
+        int deep05 = 0, deep05Even = 0, deep05Odd = 0;
+        foreach (var p in pieces)
+        {
+            if (p.Depth <= 1 || !p.Size.HasValue || Math.Abs(p.Size.Value - 0.5) > 1e-9) continue;
+            deep05++;
+            bool even = true;
+            foreach (int axis in new[] { 0, 1, 2 })
+            {
+                double c = CoordOf(p, axis);
+                double r = Math.Abs(c) - Math.Floor(Math.Abs(c) / 0.5) * 0.5;
+                if (r > 1e-4 && r < 0.5 - 1e-4) { even = false; break; }
+            }
+            if (even) deep05Even++; else deep05Odd++;
+        }
+        Console.WriteLine($"  0.5 m pieces at depth>1: {deep05}  (coords even multiples of 0.5: {deep05Even}, odd multiples of 0.25: {deep05Odd})");
+
+        // --- lattice-fraction pass: table-free corner-vs-center discriminator ---
+        // Every placement coord is a multiple of the 0.25 m placement lattice.
+        // Corner anchor: coord stays on-lattice for every block size (sizes are
+        // multiples of 0.25). Center anchor: coord = corner + size/2, so blocks
+        // whose size is an odd multiple of 0.25 m (the 0.25 m DetailingCube25)
+        // land on half-lattice positions (odd multiples of 0.125).
+        int onLattice = 0, halfLattice = 0, offLattice = 0;
+        var halfExamples = new List<string>();
+        foreach (var p in pieces)
+        {
+            foreach (int axis in new[] { 0, 1, 2 })
+            {
+                double c = CoordOf(p, axis);
+                double r = c - Math.Floor(c / 0.25) * 0.25; // in [0, 0.25)
+                if (r < 1e-4 || r > 0.25 - 1e-4) onLattice++;
+                else if (Math.Abs(r - 0.125) < 1e-4)
+                {
+                    halfLattice++;
+                    if (halfExamples.Count < 20)
+                        halfExamples.Add($"  grid {p.Grid} frame {p.Frame} {p.Kind} '{Trunc(p.Name, 30)}' size {(p.Size.HasValue ? p.Size.Value.ToString("G") : "?")} axis {(axis == 0 ? "X" : axis == 1 ? "Y" : "Z")} coord {c}");
+                }
+                else offLattice++;
+            }
+        }
+        Console.WriteLine();
+        Console.WriteLine("--- lattice fractions (all anchors, all axes; lattice = 0.25 m) ---");
+        Console.WriteLine($"  on-lattice (multiple of 0.25):        {onLattice}");
+        Console.WriteLine($"  half-lattice (odd multiple of 0.125): {halfLattice}   <- proves center anchor if present");
+        Console.WriteLine($"  off-lattice (neither):                {offLattice}");
+        if (halfExamples.Count > 0)
+        {
+            Console.WriteLine("  half-lattice examples (up to 20):");
+            foreach (var h in halfExamples) Console.WriteLine(h);
+        }
+        Console.WriteLine();
+
+        // --- per-size lattice pass: corner-vs-center per size class ---
+        // The 0.25 m lattice test above can only catch a center anchor for the
+        // 0.25 m cubes (their center sits at odd multiples of 0.125). For bigger
+        // sizes a center anchor still lands on the 0.25 lattice (e.g. 2.5 m cube
+        // center at 1.25 = 5 x 0.25). This sharper pass asks, per piece with a
+        // known size: is the coord a multiple of the piece's OWN size (corner
+        // anchor) or an odd multiple of size/2 (center anchor)?
+        var bySize = new Dictionary<double, int[]>(); // size -> [corner, center, other]
+        foreach (var p in pieces)
+        {
+            if (!p.Size.HasValue || p.Size.Value <= 0) continue;
+            double s = p.Size.Value;
+            if (!bySize.TryGetValue(s, out var st)) { st = new int[3]; bySize[s] = st; }
+            foreach (int axis in new[] { 0, 1, 2 })
+            {
+                double c = CoordOf(p, axis);
+                double q = c / s;
+                double frac = q - Math.Floor(q); // in [0, 1)
+                if (frac < 1e-4 || frac > 1 - 1e-4) st[0]++;
+                else if (Math.Abs(frac - 0.5) < 1e-4) st[1]++;
+                else st[2]++;
+            }
+        }
+        Console.WriteLine("--- per-size lattice pass (multiple of own size = corner; half-size offset = center) ---");
+        foreach (var kv in bySize.OrderBy(k => k.Key))
+        {
+            var st = kv.Value;
+            int total = st[0] + st[1] + st[2];
+            Console.WriteLine($"  size {kv.Key:G} m: {total} coords -> corner-multiple {st[0]}, center-offset {st[1]}, other {st[2]}");
+        }
+        Console.WriteLine();
+
+        // candidates for the delta vote: pure cubes only (whitelist), identity
+        // rotation, known size from the table
+        var cand = pieces.Where(p => p.Kind == "block" && p.RotIdentity && p.Guid != null
+            && pureCubeGuids.Contains(p.Guid) && p.Size.HasValue).ToList();
+        int pureCubes = pieces.Count(p => p.Kind == "block" && p.Guid != null && pureCubeGuids.Contains(p.Guid));
+        Console.WriteLine($"candidates: {cand.Count} identity-rotated pure cubes with known size ({pureCubes} pure cubes total, {pieces.Count - pureCubes} other pieces skipped)");
+
+        int votesLo = 0, votesCenter = 0, votesHi = 0, votesNone = 0, sameSizeSkipped = 0, pairsTested = 0;
+        var matched = new List<string>();
+
+        foreach (int axis in new[] { 0, 1, 2 })
+        {
+            string axisName = axis == 0 ? "X" : axis == 1 ? "Y" : "Z";
+            var groups = new Dictionary<(int Grid, int Frame, double O1, double O2), List<AnchorPiece>>();
+            foreach (var p in cand)
+            {
+                double o1 = axis == 0 ? p.Y : p.X;
+                double o2 = axis == 0 ? p.Z : (axis == 1 ? p.Z : p.Y);
+                var key = (p.Grid, p.Frame, Math.Round(o1, 3), Math.Round(o2, 3));
+                if (!groups.TryGetValue(key, out var list)) { list = new List<AnchorPiece>(); groups[key] = list; }
+                list.Add(p);
+            }
+
+            foreach (var list in groups.Values)
+            {
+                if (list.Count < 2) continue;
+                list.Sort((a, b) => CoordOf(a, axis).CompareTo(CoordOf(b, axis)));
+                for (int i = 0; i + 1 < list.Count; i++)
+                {
+                    var a = list[i]; var b = list[i + 1];
+                    double delta = CoordOf(b, axis) - CoordOf(a, axis);
+                    if (delta <= 1e-6) continue; // coincident anchors, not a touching pair
+                    double sA = a.Size.Value, sB = b.Size.Value;
+                    if (Math.Abs(sA - sB) < 1e-9) { sameSizeSkipped++; continue; } // equal sizes: all hypotheses agree
+                    pairsTested++;
+
+                    // a is the coord-LOWER piece, b the coord-HIGHER piece, b sits
+                    // on a's +axis side. With unequal sizes the hypotheses differ:
+                    //   min-corner anchor: delta = sA  (b's min corner = a's max corner)
+                    //   max-corner anchor: delta = sB  (b's max corner = a's max corner + sB)
+                    //   center anchor:     delta = (sA + sB) / 2
+                    string verdict;
+                    if (Math.Abs(delta - sA) < 1e-3) { votesLo++; verdict = "min-corner"; }
+                    else if (Math.Abs(delta - sB) < 1e-3) { votesHi++; verdict = "max-corner"; }
+                    else if (Math.Abs(delta - (sA + sB) / 2) < 1e-3) { votesCenter++; verdict = "center"; }
+                    else { votesNone++; verdict = "none"; continue; }
+
+                    if (matched.Count < 60)
+                        matched.Add($"  grid {a.Grid} [{Trunc(a.GridName ?? "", 24)}] frame {a.Frame}: {Trunc(a.Name, 30)} ({sA} m) -> {Trunc(b.Name, 30)} ({sB} m)  delta {axisName} = {delta:F3}  => {verdict}");
+                }
+            }
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("--- anchor hypothesis votes (pure-cube adjacent pairs, unequal sizes) ---");
+        Console.WriteLine($"  delta == size of coord-LOWER piece [min-corner anchor]: {votesLo}");
+        Console.WriteLine($"  delta == size of coord-HIGHER piece [max-corner anchor]: {votesHi}");
+        Console.WriteLine($"  delta == (sA + sB) / 2               [center anchor]:     {votesCenter}");
+        Console.WriteLine($"  no hypothesis matched (gap / not touching):             {votesNone}");
+        Console.WriteLine($"  pairs tested: {pairsTested} (skipped {sameSizeSkipped} equal-size pairs - hypotheses agree there)");
+        Console.WriteLine();
+
+        var v = new[] { votesLo, votesCenter, votesHi };
+        Array.Sort(v);
+        int top = v[2], second = v[1];
+        string winner = top == votesLo ? "min-corner anchor" : top == votesCenter ? "center anchor" : "max-corner anchor";
+
+        if (top >= 5 && top >= 2 * second)
+            Console.WriteLine($"verdict: {winner} ({top} votes vs {second} next) - strong evidence.");
+        else if (top > 0)
+            Console.WriteLine($"verdict: leaning {winner} ({top} votes vs {second} next) - weak evidence; inspect the dump below.");
+        else
+            Console.WriteLine("verdict: inconclusive - no discriminating pairs found. Natural mixed-size adjacency may not exist in this save; consider constructing one on a save copy.");
+
+        Console.WriteLine();
+        Console.WriteLine("--- sample of discriminating pairs (up to 60) ---");
+        if (matched.Count == 0) Console.WriteLine("  (none)");
+        foreach (var m in matched) Console.WriteLine(m);
+        Console.WriteLine();
+
+        // --- per-size residue histogram, pure cubes only (sizes certain) ---
+        var bySizePure = new Dictionary<double, int[]>(); // size -> [corner, center, other]
+        foreach (var p in cand)
+        {
+            double s = p.Size.Value;
+            if (!bySizePure.TryGetValue(s, out var st)) { st = new int[3]; bySizePure[s] = st; }
+            foreach (int axis in new[] { 0, 1, 2 })
+            {
+                double c = CoordOf(p, axis);
+                double q = c / s;
+                double frac = q - Math.Floor(q);
+                if (frac < 1e-4 || frac > 1 - 1e-4) st[0]++;
+                else if (Math.Abs(frac - 0.5) < 1e-4) st[1]++;
+                else st[2]++;
+            }
+        }
+        Console.WriteLine("--- per-size residues, whitelisted pure cubes only ---");
+        foreach (var kv in bySizePure.OrderBy(k => k.Key))
+        {
+            var st = kv.Value;
+            int total = st[0] + st[1] + st[2];
+            Console.WriteLine($"  size {kv.Key:G} m: {total} coords -> corner-multiple {st[0]}, center-offset {st[1]}, other {st[2]}");
+        }
+        Console.WriteLine();
+
+        // --- overlap consistency test: the decisive min-vs-max discriminator ---
+        // Blocks in a valid save never intersect. Re-derive each identity-rotated
+        // pure cube's 3D extent under each anchor hypothesis and count pairwise
+        // intersections within each grid. The true convention yields 0 overlaps;
+        // a wrong one yields overlaps wherever extents interleave. Debris grids
+        // are reported separately (procedurally scattered wreckage may contain
+        // generator artifacts), and coincident anchors are skipped because they
+        // overlap under every hypothesis by construction.
+        int ovMin = 0, ovMax = 0, ovCenter = 0;
+        int ovMinND = 0, ovMaxND = 0, ovCenterND = 0;
+        long ovPairs = 0, dupPairs = 0;
+        var offenders = new List<(int Grid, string Name, int N, int Min, int Max, int Center)>();
+        var ovSizePairs = new Dictionary<string, int>(); // "sA+sB" -> count of pairs overlapping under >=1 hypothesis
+        var ovSamples = new Dictionary<string, List<string>>(); // "sA+sB" -> up to 3 sample pair descriptions (non-debris)
+        // whitelisted pure-cube GUID -> short defName label, for readable dumps
+        var cubeLabel = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["5bde69a9-13f8-41d4-8eeb-30fa321a90cd"] = "ArmorCubeLight250",
+            ["402fa427-ea7a-4900-9227-0a41e2f5eb05"] = "ArmorCubeLight250 (variant)",
+            ["534cbc2b-5748-4e83-a3c2-0543fa913d8e"] = "ArmorCubeLight50",
+            ["3277a77c-59fc-46db-9ba2-3f9b2ac1fead"] = "ArmorCubeLight50 (variant)",
+            ["e004a810-ffe5-4725-8093-737632a2e82a"] = "ArmorCube50Heavy",
+            ["bc172714-00e7-4dfa-96b3-2af943bde6c0"] = "ArmorCube50Heavy (variant)",
+            ["3a3f2576-ba79-47e0-8736-e15c17165c69"] = "DetailingCube25",
+            ["766f352d-2d7a-4c41-86d0-f10ef38cb5c6"] = "DetailingCube25 (variant)",
+        };
+
+        foreach (var grp in cand.GroupBy(p => p.Grid))
+        {
+            var list = grp.ToList();
+            string gname = list[0].GridName ?? "";
+            bool debris = gname.IndexOf("debris", StringComparison.OrdinalIgnoreCase) >= 0;
+            int mn = 0, mx = 0, mc = 0;
+            for (int i = 0; i < list.Count; i++)
+                for (int j = i + 1; j < list.Count; j++)
+                {
+                    var a = list[i]; var b = list[j];
+                    if (Math.Abs(a.X - b.X) < 1e-6 && Math.Abs(a.Y - b.Y) < 1e-6 && Math.Abs(a.Z - b.Z) < 1e-6)
+                    { dupPairs++; continue; } // duplicate anchor: overlaps under all hypotheses
+                    ovPairs++;
+                    bool oMin = OverlapsUnder(a, b, "min");
+                    bool oMax = OverlapsUnder(a, b, "max");
+                    bool oCen = OverlapsUnder(a, b, "center");
+                    if (oMin) mn++;
+                    if (oMax) mx++;
+                    if (oCen) mc++;
+                    if (oMin || oMax || oCen)
+                    {
+                        double s1 = Math.Min(a.Size.Value, b.Size.Value);
+                        double s2 = Math.Max(a.Size.Value, b.Size.Value);
+                        string key = $"{s1:G}+{s2:G}";
+                        ovSizePairs[key] = ovSizePairs.TryGetValue(key, out int n) ? n + 1 : 1;
+                        if (!debris)
+                        {
+                            if (!ovSamples.TryGetValue(key, out var sl)) { sl = new List<string>(); ovSamples[key] = sl; }
+                            if (sl.Count < 3)
+                            {
+                                string la = cubeLabel.TryGetValue(a.Guid ?? "", out var lta) ? lta : Trunc(a.Name, 24);
+                                string lb = cubeLabel.TryGetValue(b.Guid ?? "", out var ltb) ? ltb : Trunc(b.Name, 24);
+                                sl.Add($"grid {grp.Key} [{Trunc(gname, 26)}] {la} ({a.Size.Value} m) @ ({a.X:F3}, {a.Y:F3}, {a.Z:F3}) vs {lb} ({b.Size.Value} m) @ ({b.X:F3}, {b.Y:F3}, {b.Z:F3})  ov: min={oMin} max={oMax} cen={oCen}");
+                            }
+                        }
+                    }
+                }
+            ovMin += mn; ovMax += mx; ovCenter += mc;
+            if (!debris) { ovMinND += mn; ovMaxND += mx; ovCenterND += mc; }
+            if (mn + mx + mc > 0) offenders.Add((grp.Key, gname, list.Count, mn, mx, mc));
+        }
+        Console.WriteLine("--- overlap consistency test (pure cubes, all pairs within each grid) ---");
+        Console.WriteLine($"  pairs checked: {ovPairs}  (coincident/duplicate anchors skipped: {dupPairs})");
+        Console.WriteLine($"  all grids:         min-corner {ovMin}   max-corner {ovMax}   center {ovCenter}");
+        Console.WriteLine($"  non-debris grids:  min-corner {ovMinND}   max-corner {ovMaxND}   center {ovCenterND}");
+        if (ovSizePairs.Count > 0)
+        {
+            Console.WriteLine("  overlap pairs by size combination (>=1 hypothesis):");
+            foreach (var kv in ovSizePairs.OrderByDescending(k => k.Value))
+                Console.WriteLine($"    {kv.Key} m: {kv.Value} pairs");
+        }
+        Console.WriteLine("  (a valid save has 0 intersections under the true convention)");
+        if (offenders.Count > 0)
+        {
+            Console.WriteLine($"  grids with >=1 overlap: {offenders.Count}; top offenders (grid [name] pieces min/max/center):");
+            var ordered = offenders.OrderByDescending(o => o.Min + o.Max + o.Center).ToList();
+            foreach (var off in ordered.Take(15))
+                Console.WriteLine($"    grid {off.Grid} [{Trunc(off.Name, 30)}] pieces {off.N}: min {off.Min}, max {off.Max}, center {off.Center}");
+
+            // per-size-combination sample pairs (non-debris) so we can see the offsets behind each class
+            Console.WriteLine("  sample overlapping pairs per size combination (non-debris, up to 3 each):");
+            foreach (var kv in ovSamples.OrderBy(k => k.Key))
+                foreach (var s in kv.Value)
+                    Console.WriteLine($"    [{kv.Key} m] {s}");
+        }
+        Console.WriteLine();
+
+        // verdict on the clean (non-debris) data
+        int ovLo = Math.Min(ovMinND, Math.Min(ovMaxND, ovCenterND));
+        if (ovLo == 0)
+        {
+            string ovWinner = ovMinND == 0 ? "min-corner anchor" : ovMaxND == 0 ? "max-corner anchor" : "center anchor";
+            int ties = (ovMinND == 0 ? 1 : 0) + (ovMaxND == 0 ? 1 : 0) + (ovCenterND == 0 ? 1 : 0);
+            if (ties == 1)
+                Console.WriteLine($"verdict (overlap test): {ovWinner} - the only convention with zero intersections in clean grids.");
+            else
+                Console.WriteLine($"verdict (overlap test): inconclusive - {ties} conventions show zero intersections; sizes too sparse to separate.");
+        }
+        else
+        {
+            Console.WriteLine($"verdict (overlap test): clean grids still show intersections ({ovMinND}/{ovMaxND}/{ovCenterND}) - check size table or extent model; see offenders above.");
+        }
+        return 0;
+    }
+
+    /// <summary>Do two known-size pieces intersect under the given anchor hypothesis?</summary>
+    private static bool OverlapsUnder(AnchorPiece a, AnchorPiece b, string mode)
+    {
+        double sA = a.Size.Value, sB = b.Size.Value;
+        return AxisOverlap(a.X, sA, b.X, sB, mode)
+            && AxisOverlap(a.Y, sA, b.Y, sB, mode)
+            && AxisOverlap(a.Z, sA, b.Z, sB, mode);
+    }
+
+    private static bool AxisOverlap(double ca, double sa, double cb, double sb, string mode)
+    {
+        double loA, hiA, loB, hiB;
+        switch (mode)
+        {
+            case "min": loA = ca; hiA = ca + sa; loB = cb; hiB = cb + sb; break;
+            case "max": loA = ca - sa; hiA = ca; loB = cb - sb; hiB = cb; break;
+            default: loA = ca - sa / 2; hiA = ca + sa / 2; loB = cb - sb / 2; hiB = cb + sb / 2; break;
+        }
+        // strict interior overlap; face-touching does not count
+        return loA < hiB - 1e-6 && loB < hiA - 1e-6;
+    }
+
+    private static double CoordOf(AnchorPiece p, int axis) => axis == 0 ? p.X : axis == 1 ? p.Y : p.Z;
+
+    /// <summary>True when the rotation string "Name(x, y, z, w)" (F3) is identity.
+    /// An empty string means no orientation field was found - treat as identity.</summary>
+    private static bool IsIdentityRot(string rot)
+    {
+        if (string.IsNullOrWhiteSpace(rot)) return true;
+        int p = rot.IndexOf('(');
+        if (p < 0) return false;
+        var parts = rot.Substring(p + 1).TrimEnd(')').Split(',');
+        if (parts.Length != 4) return false;
+        double[] q = new double[4];
+        for (int i = 0; i < 4; i++)
+            if (!double.TryParse(parts[i].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out q[i]))
+                return false;
+        return Math.Abs(q[0]) < 1e-6 && Math.Abs(q[1]) < 1e-6 && Math.Abs(q[2]) < 1e-6 && Math.Abs(q[3]) > 0.999;
+    }
+
+    private sealed class AnchorPiece
+    {
+        public int Grid;
+        public string GridName;
+        public int Frame;
+        public int Depth;        // hierarchy depth: 1 = direct child of grid root
+        public string Kind;      // "block" | "subgrid"
+        public string Name;
+        public string Guid;      // composite definition GUID
+        public double? Size;     // null = no size-suffixed entry in BlockSizes table
+        public double X, Y, Z;
+        public bool RotIdentity;
+    }
+
+    private sealed class BboxRow
+    {
+        public int Depth;
+        public string Kind;
+        public string Name;
+        public double X, Y, Z;
+        public string Rot;
+        public string Guid;    // composite definition GUID (blocks only; null for subgrids)
+        public double? Size;   // physical size in meters from BlockSizes; null = unknown
+    }
+
+    // Inline copy of the private ResolveGrid lookup (index match, then exact
+    // case-insensitive name, then case-insensitive substring).
+    private static GridInfo ResolveGridLocal(List<GridInfo> grids, string nameOrIndex)
+    {
+        if (int.TryParse(nameOrIndex, out int idx))
+            return grids.FirstOrDefault(x => x.Index == idx);
+        return grids.FirstOrDefault(x => string.Equals(x.Name, nameOrIndex, StringComparison.OrdinalIgnoreCase))
+            ?? grids.FirstOrDefault(x => x.Name != null && x.Name.Contains(nameOrIndex, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string ProbeBlockName(EntityObjectBuilder child)
+    {
+        string guid = DefinitionGuidOf(child);
+        if (guid != null && PcUResearch.PcUCosts.TryGetName(guid, out string n) && !string.IsNullOrWhiteSpace(n)) return n;
+        if (guid != null) return "(unknown) " + guid.Substring(0, Math.Min(8, guid.Length));
+        return "(no definition)";
+    }
+
+    /// <summary>Reads ChildTransformComponentObjectBuilder.TransformWithEulerHint (field only),
+    /// walks the transform chain for a Position-like vector, and reads any Orientation/Rotation
+    /// quaternion. Returns false when nothing readable is found.</summary>
+    private static bool TryReadRelativeTransform(object childTransformComp, out double x, out double y, out double z, out string rot)
+    {
+        x = y = z = 0; rot = "";
+        if (childTransformComp == null) return false;
+
+        object hint = null;
+        var f = childTransformComp.GetType().GetField("TransformWithEulerHint", ProbeFieldFlags);
+        if (f != null) { try { hint = f.GetValue(childTransformComp); } catch { hint = null; } }
+        if (hint == null) return false;
+
+        if (!TryFindPosition(hint, 0, out x, out y, out z)) return false;
+        rot = FindRotationInfo(hint, 0);
+        return true;
+    }
+
+    // TryFindPosition / TryReadXYZ moved to SaveEngine (shared with the
+    // issue-17 box walker); they resolve here via `using static`.
+
+    /// <summary>Best-effort rotation readout: first Orientation/Rotation field with X/Y/Z/W.</summary>
+    private static string FindRotationInfo(object instance, int depth)
+    {
+        if (instance == null || depth > 4) return "";
+        FieldInfo[] fields;
+        try { fields = instance.GetType().GetFields(ProbeFieldFlags); }
+        catch { return ""; }
+
+        foreach (var f in fields)
+        {
+            if (!f.Name.Contains("Orientation") && !f.Name.Contains("Rotation")) continue;
+            object v;
+            try { v = f.GetValue(instance); } catch { continue; }
+            if (v == null) continue;
+            var t = v.GetType();
+            var xf = t.GetField("X", ProbeFieldFlags); var yf = t.GetField("Y", ProbeFieldFlags);
+            var zf = t.GetField("Z", ProbeFieldFlags); var wf = t.GetField("W", ProbeFieldFlags);
+            if (xf != null && yf != null && zf != null && wf != null)
+            {
+                try
+                {
+                    return $"{f.Name}({Convert.ToDouble(xf.GetValue(v)):F3}, {Convert.ToDouble(yf.GetValue(v)):F3}, {Convert.ToDouble(zf.GetValue(v)):F3}, {Convert.ToDouble(wf.GetValue(v)):F3})";
+                }
+                catch { }
+            }
+            string inner = FindRotationInfo(v, depth + 1);
+            if (inner.Length > 0) return inner;
+        }
+        return "";
+    }
+
+    // issue #17: orientation helpers (TryReadGridOrientation, RotateByQuat) moved to
+    // Core\SaveEngine.cs so the GUI shares them; callers here resolve them via `using static`.
+
+    /// <summary>Print a type's fields as "name: TypeName" (plus values for vector-like fields
+    /// when values=true). Field reads only; recurses up to `cap` levels.</summary>
+    private static void DumpLayout(object instance, int depth, bool values, int cap)
+    {
+        if (instance == null || depth > cap) return;
+        var t = instance.GetType();
+        Console.WriteLine($"  [{t.Name}]");
+        FieldInfo[] fields;
+        try { fields = t.GetFields(ProbeFieldFlags); }
+        catch { return; }
+        foreach (var f in fields)
+        {
+            if (f.Name.StartsWith("<")) continue;
+            object v = null;
+            string extra = "";
+            if (values)
+            {
+                try { v = f.GetValue(instance); } catch { v = null; }
+                if (v != null)
+                {
+                    var vt = v.GetType();
+                    if (vt.IsPrimitive || v is string || v is decimal) extra = " = " + v;
+                    else if (TryReadXYZ(v, out double x, out double y, out double z)) extra = $" = ({x:F3}, {y:F3}, {z:F3})";
+                }
+            }
+            Console.WriteLine($"    {f.Name}: {f.FieldType.Name}{extra}");
+            if (values && v != null && !v.GetType().IsPrimitive && !(v is string) && depth < cap)
+                DumpLayout(v, depth + 1, values, cap);
+        }
     }
 
     private static void ReadSave(string dir)
@@ -992,6 +1788,14 @@ EDIT COMMANDS (modify only the target file; a backup is taken first)
   grids                      List grids (diagnostic): name | owner | player | position | blocks | PCU | power | ore-det | drills | damaged | distance.
   blocks                     Per-block breakdown of one grid: --grid <index|name> [--fields]. Read-only.
                              Summary line includes the count of blocks not at a perfect state.
+  bbox                       Research probe (issue #17): dump a grid's absolute Position and every
+                             block/subgrid entity's grid-relative transform (ChildTransform), then
+                             compute the local bounding box. --grid <index|name>. Read-only.
+  anchor                     Research probe (issue #17): determine empirically whether block anchors
+                             sit at a volume corner or the center. Scans grids (default: all, or
+                             --grid <index|name>), groups known-size identity-rotated blocks sharing
+                             two local coordinates per grid frame, and votes on the anchor delta of
+                             adjacent mixed-size pairs. Read-only.
   delete                     Delete selected grids and their child entities.
   move                       Move selected grids (rotation preserved), or the player with --player.
   power-off                  Turn off selected grids (IsTurnedOn=false).
@@ -1031,7 +1835,7 @@ MOVE OPTIONS
 
 OTHER OPTIONS
   --dry-run                  Print what would change; write nothing.
-  --grid <index|name>        Grid for the 'blocks' command (index from 'grids', or exact name).
+  --grid <index|name>        Grid for the 'blocks', 'bbox' and 'anchor' commands (index from 'grids', or exact name).
   --fields                   With 'blocks': also dump component fields/properties and per-block
                              health detail (fractures/damaged count, HealthIntegrity) of sample blocks.
   --gamedir <dir>            Override the Game2 directory.
