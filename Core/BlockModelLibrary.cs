@@ -38,6 +38,7 @@ public sealed class BlockModelLibrary
     private readonly Dictionary<string, string> _resolved = new();   // defGuid -> model path ("" = none)
     private readonly Dictionary<string, string> _reasons = new();    // defGuid -> miss reason ("" = ok)
     private readonly Dictionary<string, BlockModel> _models = new(); // defGuid -> parsed model
+    private readonly Dictionary<string, BlockMaterialTextures> _textures = new(StringComparer.OrdinalIgnoreCase); // materialGuid -> resolved textures
     private bool _contextPushed;
 
     public BlockModelLibrary(string contentRoot = null)
@@ -227,6 +228,10 @@ public sealed class BlockModelLibrary
                 return model;
             }
 
+            // Baked .vrm: record the material GUIDs the mesh references (issue #43 part 2) so the
+            // texture layer can resolve albedo / normal / extension DDS files for them.
+            TryReadMaterialGuids(model, mainChunk);
+
             var vertexType = FindType("VertexData", "Keen.VRage.Core");
             var readChunk = readerType.GetMethods().FirstOrDefault(m =>
                 m.Name == "ReadChunk" && m.IsGenericMethodDefinition && m.GetParameters().Length == 1);
@@ -277,6 +282,91 @@ public sealed class BlockModelLibrary
         if (indices == null || indices.Length < 3) return null;
 
         return new BlockModelMesh { Positions = positions, Indices = indices };
+    }
+
+    // ---------------------------------------------------------------- texture resolution (issue #43 part 2)
+
+    /// <summary>Collect the de-duplicated material GUIDs from ModelData.MaterialAssignments. Only
+    /// the dictionary VALUES (Guid) are read - the MeshMaterialId keys are never touched, avoiding
+    /// struct-serialization pitfalls. Base assignments cover the textured population; MaterialState
+    /// overrides are deliberately not applied yet.</summary>
+    private static void TryReadMaterialGuids(BlockModel model, object mainChunk)
+    {
+        try
+        {
+            if (GetMember(mainChunk, "MaterialAssignments") is not System.Collections.IDictionary dict) return;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (object v in dict.Values)
+            {
+                if (v is Guid g && g != Guid.Empty && seen.Add(g.ToString()))
+                    model.MaterialGuids.Add(g.ToString());
+            }
+        }
+        catch { /* no readable materials; the renderer falls back to flat shading */ }
+    }
+
+    /// <summary>Resolve every material texture set one block definition references: one entry per
+    /// distinct material GUID that resolves to at least one DDS file on disk. Definitions with no
+    /// materials (armor, unresolved models) yield an empty list.</summary>
+    public List<BlockMaterialTextures> GetDefTextures(string defGuid)
+    {
+        var model = GetModel(defGuid);
+        var list = new List<BlockMaterialTextures>();
+        foreach (var mg in model.MaterialGuids)
+        {
+            var t = ResolveMaterialTextures(mg);
+            if (!string.IsNullOrEmpty(t.ColorMetalPath) || !string.IsNullOrEmpty(t.NormalRoughnessPath) || !string.IsNullOrEmpty(t.ExtensionsPath))
+                list.Add(t);
+        }
+        return list;
+    }
+
+    /// <summary>Resolve one material GUID to its PBR material def and the DDS files it references
+    /// (cached per GUID): material GUID -&gt; TSV -&gt; PBRMaterialDefinition .def -&gt; ColorMetal /
+    /// NormalRoughness / Extensions texture GUIDs -&gt; TSV -&gt; DDS paths. Unresolved channels stay
+    /// empty so the renderer can fall back to flat shading.</summary>
+    public BlockMaterialTextures ResolveMaterialTextures(string materialGuid)
+    {
+        if (string.IsNullOrEmpty(materialGuid)) return new BlockMaterialTextures();
+        if (_textures.TryGetValue(materialGuid, out var cached)) return cached;
+        var t = ResolveMaterialDef(materialGuid);
+        _textures[materialGuid] = t;
+        return t;
+    }
+
+    private BlockMaterialTextures ResolveMaterialDef(string materialGuid)
+    {
+        var t = new BlockMaterialTextures { MaterialGuid = materialGuid };
+        if (_contentRoot == null || !_tsv.TryGetValue(materialGuid, out var rel)) return t;
+        string defPath = Path.Combine(_contentRoot, rel);
+        if (!File.Exists(defPath)) return t;
+        t.SourceDef = Path.GetFileName(defPath);
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(defPath));
+            if (!doc.RootElement.TryGetProperty("$Value", out var value) || value.ValueKind != JsonValueKind.Object) return t;
+            ReadTextureChannel(value, "ColorMetalTexture", out t.ColorMetalGuid, out t.ColorMetalPath);
+            ReadTextureChannel(value, "NormalRoughnessTexture", out t.NormalRoughnessGuid, out t.NormalRoughnessPath);
+            ReadTextureChannel(value, "ExtensionsTexture", out t.ExtensionsGuid, out t.ExtensionsPath);
+        }
+        catch { /* unreadable def; leave channels empty */ }
+        return t;
+    }
+
+    /// <summary>Read one texture GUID property from the PBR def (a "{G}guid" string), resolve it
+    /// through the TSV and report the GUID plus the DDS path when the file exists on disk.</summary>
+    private void ReadTextureChannel(JsonElement value, string property, out string guid, out string path)
+    {
+        guid = ""; path = "";
+        if (!value.TryGetProperty(property, out var m)) return;
+        string s = m.ValueKind == JsonValueKind.String ? m.GetString() : null;
+        if (string.IsNullOrEmpty(s)) return;
+        guid = s.StartsWith("{G}") ? s.Substring(3) : s;
+        if (_tsv.TryGetValue(guid, out var rel) && !string.IsNullOrEmpty(rel))
+        {
+            string p = Path.Combine(_contentRoot, rel);
+            if (File.Exists(p)) path = p;
+        }
     }
 
     private static double[] ReadPositionsReflect(object col)
