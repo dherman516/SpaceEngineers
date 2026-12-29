@@ -19,8 +19,10 @@ namespace SE2SaveEditor.Core;
 //   *.vrm       root chunk Keen.VRage.Core.Model.Data.ModelData  -> baked triangle
 //               mesh in LOD chunks Vertex_0..3 (positions + triangle indices).
 //   *.armblock  root chunk Keen.VRage.Game.Armor.Data.ArmorBlockModel -> procedural,
-//               NO baked mesh (armor CSG reconstruction is a follow-up ticket), so
-//               these resolve to HasMesh=false and the viewer draws the box fallback.
+//               no baked mesh; the silhouette is reconstructed offline from the model's
+//               BoundingBox clipped by its CoveringSurfaces half-spaces (issue #43), so
+//               these resolve to a synthesized mesh. Silhouettes that equal a uniform bbox
+//               (pure cuboids) keep HasMesh=false and the cheap box fallback.
 //
 // Extraction reads only Vertex_<i> chunks: Vertices is a typed Vector3[] (public
 // Single X/Y/Z fields) and TriangleIndices an int[], so the fast path is a direct
@@ -67,8 +69,8 @@ public sealed class BlockModelLibrary
     }
 
     /// <summary>Resolve + parse the model for one block-definition GUID (cached). HasMesh is
-    /// false when the definition is unknown, resolves to an armor block, or fails to parse -
-    /// the caller falls back to box rendering.</summary>
+    /// false when the definition is unknown, is a pure-cuboid armor block (box fallback is
+    /// already exact), or fails to parse - the caller falls back to box rendering.</summary>
     public BlockModel GetModel(string defGuid)
     {
         string key = defGuid ?? "?";
@@ -79,12 +81,14 @@ public sealed class BlockModelLibrary
         if (path != null)
         {
             model.SourceFile = Path.GetFileName(path);
-            if (Path.GetExtension(path).Equals(".vrm", StringComparison.OrdinalIgnoreCase))
+            string ext = Path.GetExtension(path);
+            if (ext.Equals(".vrm", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".armblock", StringComparison.OrdinalIgnoreCase))
             {
                 var parsed = ParseVrm(path, key);
                 if (parsed != null) model = parsed;
             }
-            // .armblock / other: leave HasMesh=false (box fallback).
+            // other extensions: leave HasMesh=false (box fallback).
         }
         model.Guid = key;
         _models[key] = model;
@@ -214,8 +218,14 @@ public sealed class BlockModelLibrary
                 if (retry == null || retry == modelType) return model;
                 mainChunk = readMain.MakeGenericMethod(retry).Invoke(reader, null);
             }
-            // Procedural armor blocks carry no baked mesh -> box fallback.
-            if (mainChunk == null || mainChunk.GetType().Name == "ArmorBlockModel") return model;
+            if (mainChunk == null) return model;
+            // Procedural armor blocks carry no baked mesh: reconstruct the silhouette
+            // from BoundingBox + CoveringSurfaces (issue #43).
+            if (mainChunk.GetType().Name == "ArmorBlockModel")
+            {
+                TryBuildArmorMesh(model, mainChunk);
+                return model;
+            }
 
             var vertexType = FindType("VertexData", "Keen.VRage.Core");
             var readChunk = readerType.GetMethods().FirstOrDefault(m =>
@@ -333,6 +343,244 @@ public sealed class BlockModelLibrary
             if (d > r2) r2 = d;
         }
         m.Radius = Math.Sqrt(r2);
+    }
+
+    // ---------------------------------------------------------------- .armblock silhouette (issue #43)
+
+    // One armor integer unit = 0.125 m (calibrated: Cube_50 bbox [-2,2]^3 <-> the 0.5 m block).
+    private const double ArmorUnitMeters = 0.125;
+    private const double ClipEps = 1e-9;
+
+    /// <summary>Reconstruct a procedural armor block's silhouette: clip the model BoundingBox by
+    /// the CoveringSurfaces half-spaces (interior side normal.p + D &lt;= 0; normals outward -
+    /// verified across cube/half/slope/tip samples). Armor blocks are convex, so the clip is the
+    /// exact silhouette. Emits one LOD triangle soup in meters, wound CW-from-outside like the
+    /// .vrm meshes (the viewer negates the triangle cross product for the outward normal). The
+    /// model origin stays at the block-cell center (no re-centering), so offset silhouettes -
+    /// e.g. a half-block occupying the upper half of its cell - land where the game puts them.
+    /// Silhouettes equal to a uniform bbox keep the cheap box fallback.</summary>
+    private void TryBuildArmorMesh(BlockModel model, object armorModel)
+    {
+        try
+        {
+            var bb = GetMember(armorModel, "BoundingBox");
+            var min = bb == null ? null : GetMember(bb, "Min");
+            var max = bb == null ? null : GetMember(bb, "Max");
+            if (min == null || max == null) return;
+            var lo = new[] { Iv(min, "X"), Iv(min, "Y"), Iv(min, "Z") };
+            var hi = new[] { Iv(max, "X"), Iv(max, "Y"), Iv(max, "Z") };
+
+            var planes = new List<(double X, double Y, double Z, double D)>();
+            var cov = GetMember(armorModel, "CoveringSurfaces") as System.Collections.IEnumerable;
+            if (cov != null)
+                foreach (object area in cov)
+                {
+                    if (area == null) continue;
+                    var plane = GetMember(area, "Plane");
+                    var n = plane == null ? null : GetMember(plane, "Normal");
+                    if (n == null) continue;
+                    planes.Add((Iv(n, "X"), Iv(n, "Y"), Iv(n, "Z"), Iv(plane, "D")));
+                }
+
+            // A tangent plane does not cut; only a strictly-cutting one changes the silhouette.
+            bool cuts = false;
+            foreach (var p in planes)
+            {
+                double f = p.X * (p.X >= 0 ? hi[0] : lo[0])
+                         + p.Y * (p.Y >= 0 ? hi[1] : lo[1])
+                         + p.Z * (p.Z >= 0 ? hi[2] : lo[2]) + p.D;
+                if (f > ClipEps) { cuts = true; break; }
+            }
+
+            if (!cuts)
+            {
+                // Silhouette equals the bbox. A uniform bbox is already exact as the box
+                // fallback; a non-uniform one (e.g. a half-block) still needs a mesh so the
+                // extent is right.
+                int ex = hi[0] - lo[0], ey = hi[1] - lo[1], ez = hi[2] - lo[2];
+                if (ex == ey && ex == ez) return;
+                EmitMesh(model, BoxFaces(lo, hi));
+                return;
+            }
+
+            // Sutherland-Hodgman clip of the bbox polyhedron, one plane at a time.
+            var faces = BoxFaces(lo, hi);
+            foreach (var p in planes)
+            {
+                var cap = new List<double[]>();
+                var next = new List<List<double[]>>();
+                foreach (var face in faces)
+                {
+                    int n = face.Count;
+                    var inside = new List<double[]>();
+                    for (int i = 0; i < n; i++)
+                    {
+                        var a = face[i];
+                        var b = face[(i + 1) % n];
+                        double da = p.X * a[0] + p.Y * a[1] + p.Z * a[2] + p.D;
+                        double db = p.X * b[0] + p.Y * b[1] + p.Z * b[2] + p.D;
+                        bool aIn = da <= ClipEps, bIn = db <= ClipEps;
+                        if (aIn == bIn) { if (aIn) inside.Add(a); continue; }
+                        var x = Intersect(a, b, da, db);
+                        cap.Add(x);
+                        if (aIn) inside.Add(a);
+                        inside.Add(x);
+                    }
+                    if (inside.Count >= 3) next.Add(inside);
+                }
+                var capFace = CapFace(cap, p);
+                if (capFace != null) next.Add(capFace);
+                faces = next;
+                if (faces.Count == 0) return; // clipped away entirely -> keep the box
+            }
+            EmitMesh(model, faces);
+        }
+        catch { /* leave HasMesh=false; caller falls back to the box */ }
+    }
+
+    /// <summary>The six quads of an integer bbox, as clipping-ready faces (cyclic vertex order;
+    /// winding is fixed later by EmitMesh).</summary>
+    private static List<List<double[]>> BoxFaces(int[] lo, int[] hi)
+    {
+        double[] P(int i, int j, int k) => new[] { (double)i, (double)j, (double)k };
+        return new List<List<double[]>>
+        {
+            new() { P(lo[0], lo[1], lo[2]), P(lo[0], hi[1], lo[2]), P(lo[0], hi[1], hi[2]), P(lo[0], lo[1], hi[2]) },
+            new() { P(hi[0], lo[1], lo[2]), P(hi[0], lo[1], hi[2]), P(hi[0], hi[1], hi[2]), P(hi[0], hi[1], lo[2]) },
+            new() { P(lo[0], lo[1], lo[2]), P(lo[0], lo[1], hi[2]), P(hi[0], lo[1], hi[2]), P(hi[0], lo[1], lo[2]) },
+            new() { P(lo[0], hi[1], lo[2]), P(hi[0], hi[1], lo[2]), P(hi[0], hi[1], hi[2]), P(lo[0], hi[1], hi[2]) },
+            new() { P(lo[0], lo[1], lo[2]), P(hi[0], lo[1], lo[2]), P(hi[0], hi[1], lo[2]), P(lo[0], hi[1], lo[2]) },
+            new() { P(lo[0], lo[1], hi[2]), P(lo[0], hi[1], hi[2]), P(hi[0], hi[1], hi[2]), P(hi[0], lo[1], hi[2]) },
+        };
+    }
+
+    private static double[] Intersect(double[] a, double[] b, double da, double db)
+    {
+        double t = da / (da - db);
+        return new[] { a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2]) };
+    }
+
+    /// <summary>Order the cut-plane intersection points into a cap polygon (angle-sorted around
+    /// their centroid within the plane). Winding is fixed later by EmitMesh.</summary>
+    private static List<double[]> CapFace(List<double[]> pts, (double X, double Y, double Z, double D) p)
+    {
+        if (pts.Count < 3) return null;
+        // Dedupe coincident intersections contributed by adjacent edges.
+        var seen = new Dictionary<(long, long, long), double[]>();
+        foreach (var q in pts)
+        {
+            var key = ((long)Math.Round(q[0] * 1e6), (long)Math.Round(q[1] * 1e6), (long)Math.Round(q[2] * 1e6));
+            if (!seen.ContainsKey(key)) seen[key] = q;
+        }
+        if (seen.Count < 3) return null;
+        double nl = Math.Sqrt(p.X * p.X + p.Y * p.Y + p.Z * p.Z);
+        if (nl < 1e-12) return null;
+        double nx = p.X / nl, ny = p.Y / nl, nz = p.Z / nl;
+        // In-plane basis: u = normalize(n x t) with t the least-aligned axis; v = n x u.
+        double tx, ty, tz;
+        if (Math.Abs(nx) <= Math.Abs(ny) && Math.Abs(nx) <= Math.Abs(nz)) { tx = 1; ty = 0; tz = 0; }
+        else if (Math.Abs(ny) <= Math.Abs(nz)) { tx = 0; ty = 1; tz = 0; }
+        else { tx = 0; ty = 0; tz = 1; }
+        double ux = ny * tz - nz * ty, uy = nz * tx - nx * tz, uz = nx * ty - ny * tx;
+        double ul = Math.Sqrt(ux * ux + uy * uy + uz * uz);
+        if (ul < 1e-12) return null;
+        ux /= ul; uy /= ul; uz /= ul;
+        double vx = ny * uz - nz * uy, vy = nz * ux - nx * uz, vz = nx * uy - ny * ux;
+        double cx = 0, cy = 0, cz = 0;
+        foreach (var q in seen.Values) { cx += q[0]; cy += q[1]; cz += q[2]; }
+        cx /= seen.Count; cy /= seen.Count; cz /= seen.Count;
+        var items = new List<(double[] q, double ang)>();
+        foreach (var q in seen.Values)
+        {
+            double dx = q[0] - cx, dy = q[1] - cy, dz = q[2] - cz;
+            items.Add((q, Math.Atan2(dx * vx + dy * vy + dz * vz, dx * ux + dy * uy + dz * uz)));
+        }
+        items.Sort((m, n2) => m.ang.CompareTo(n2.ang));
+        var face = new List<double[]>();
+        foreach (var it in items) face.Add(it.q);
+        return face;
+    }
+
+    /// <summary>Triangulate the clipped polyhedron's faces into one LOD. Each face is reversed
+    /// when its vertex cross product points away from the polyhedron centroid, so every triangle
+    /// winds CW-from-outside (cross points inward) - the .vrm convention the viewer expects.
+    /// Positions are integer armor units scaled to meters; the origin is untouched (block-cell
+    /// center), matching how the game places armor. Vertices are deduplicated across faces.</summary>
+    private static void EmitMesh(BlockModel model, List<List<double[]>> faces)
+    {
+        double cx = 0, cy = 0, cz = 0;
+        int cnt = 0;
+        foreach (var f in faces) foreach (var v in f) { cx += v[0]; cy += v[1]; cz += v[2]; cnt++; }
+        if (cnt == 0) return;
+        cx /= cnt; cy /= cnt; cz /= cnt;
+
+        var positions = new List<double>();
+        var indices = new List<int>();
+        var vmap = new Dictionary<(long, long, long), int>();
+        foreach (var rawFace in faces)
+        {
+            var face = DedupeConsecutive(rawFace);
+            if (face.Count < 3) continue;
+            var v0 = face[0]; var v1 = face[1]; var v2 = face[2];
+            double e1x = v1[0] - v0[0], e1y = v1[1] - v0[1], e1z = v1[2] - v0[2];
+            double e2x = v2[0] - v0[0], e2y = v2[1] - v0[1], e2z = v2[2] - v0[2];
+            double crx = e1y * e2z - e1z * e2y, cry = e1z * e2x - e1x * e2z, crz = e1x * e2y - e1y * e2x;
+            double fx = 0, fy = 0, fz = 0;
+            foreach (var v in face) { fx += v[0]; fy += v[1]; fz += v[2]; }
+            fx /= face.Count; fy /= face.Count; fz /= face.Count;
+            if (crx * (fx - cx) + cry * (fy - cy) + crz * (fz - cz) > 0) face.Reverse();
+
+            var idxs = new List<int>(face.Count);
+            foreach (var v in face)
+            {
+                var key = ((long)Math.Round(v[0] * 1e6), (long)Math.Round(v[1] * 1e6), (long)Math.Round(v[2] * 1e6));
+                if (!vmap.TryGetValue(key, out int idx))
+                {
+                    idx = positions.Count / 3;
+                    vmap[key] = idx;
+                    positions.Add(v[0] * ArmorUnitMeters);
+                    positions.Add(v[1] * ArmorUnitMeters);
+                    positions.Add(v[2] * ArmorUnitMeters);
+                }
+                idxs.Add(idx);
+            }
+            for (int k = 1; k + 1 < idxs.Count; k++)
+            {
+                indices.Add(idxs[0]);
+                indices.Add(idxs[k]);
+                indices.Add(idxs[k + 1]);
+            }
+        }
+        if (indices.Count == 0) return;
+
+        double r2 = 0;
+        for (int i = 0; i < positions.Count; i += 3)
+        {
+            double d = positions[i] * positions[i] + positions[i + 1] * positions[i + 1] + positions[i + 2] * positions[i + 2];
+            if (d > r2) r2 = d;
+        }
+        model.Lods.Add(new BlockModelMesh { Positions = positions.ToArray(), Indices = indices.ToArray(), Radius = Math.Sqrt(r2) });
+        model.HasMesh = true;
+    }
+
+    /// <summary>Drop consecutive duplicate vertices (tangent-plane intersections can repeat a
+    /// corner, which would emit degenerate triangles).</summary>
+    private static List<double[]> DedupeConsecutive(List<double[]> face)
+    {
+        var clean = new List<double[]>(face.Count);
+        foreach (var v in face)
+            if (clean.Count == 0 || !SamePt(clean[clean.Count - 1], v)) clean.Add(v);
+        if (clean.Count >= 2 && SamePt(clean[0], clean[clean.Count - 1])) clean.RemoveAt(clean.Count - 1);
+        return clean;
+    }
+
+    private static bool SamePt(double[] a, double[] b) =>
+        Math.Abs(a[0] - b[0]) < 1e-9 && Math.Abs(a[1] - b[1]) < 1e-9 && Math.Abs(a[2] - b[2]) < 1e-9;
+
+    private static int Iv(object v, string name)
+    {
+        var o = GetMember(v, name);
+        return o == null ? 0 : Convert.ToInt32(o);
     }
 
     // ---------------------------------------------------------------- reflection helpers

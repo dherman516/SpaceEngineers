@@ -179,8 +179,9 @@ public sealed class GridGeometryBundle
 }
 
 /// <summary>One LOD of an extracted block model (issue #33): a triangle soup in model-local
-/// space (meters), re-centered so the mesh's bounding-box center sits at the origin. Pure data
-/// - the GUI renders it without touching game DLLs.</summary>
+/// space (meters). Baked .vrm meshes are re-centered on their bounding-box center; reconstructed
+/// armor silhouettes (issue #43) keep the model origin at the block-cell center. Pure data -
+/// the GUI renders it without touching game DLLs.</summary>
 public sealed class BlockModelMesh
 {
     public double[] Positions = Array.Empty<double>();   // xyz triples, length 3*vertexCount
@@ -189,8 +190,10 @@ public sealed class BlockModelMesh
 }
 
 /// <summary>Extracted geometry for one block definition (issue #33). HasMesh=false means the
-/// definition carries no baked mesh (procedural armor blocks, unknown) - the viewer falls back
-/// to its box. Lods[0] is the finest level; higher indices are coarser distance tiers.</summary>
+/// definition carries no mesh - either unknown, or a pure-cuboid armor block whose box fallback
+/// is already exact (issue #43 reconstructs every other armor silhouette). The viewer falls back
+/// to its box when HasMesh=false. Lods[0] is the finest level; higher indices are coarser
+/// distance tiers.</summary>
 public sealed class BlockModel
 {
     public string Guid = "?";
