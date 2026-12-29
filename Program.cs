@@ -400,18 +400,20 @@ internal static class Program
 
 
     // =========================================================================
-    // blueprints (issue #37): list/inspect blueprints under %APPDATA%\...\Blueprints
-    // Read-only stage; write operations (re-anchor, thruster replacer) come later.
+    // blueprints (issue #37): list/inspect/edit blueprints under %APPDATA%\...\Blueprints
+    // Stage 2 adds write operations (re-anchor, thruster replacer) with backup + verify.
     // =========================================================================
 
     private static int CmdBlueprints(string[] args)
     {
         string sub = args.Length > 1 ? args[1].ToLowerInvariant() : "list";
         if (sub is "list" or "ls") return BpList();
+        if (sub == "reanchor") return BpReanchor(args);
+        if (sub is "replace-thrusters" or "replace") return BpReplaceThrusters(args);
 
         if (sub is not ("show" or "info"))
         {
-            Console.Error.WriteLine($"Unknown blueprint subcommand '{sub}'. Available: list, show <name|path> [--grid <index|name>].");
+            Console.Error.WriteLine($"Unknown blueprint subcommand '{sub}'. Available: list, show <name|path> [--grid <index|name>], reanchor <name|path> [--grid <index|name>] [--mode center|cockpit|point|block] [--at x,y,z] [--block <index>] [--dry-run], replace-thrusters <name|path> [--to hydrogen|ion|atmospheric] [--dry-run].");
             return 1;
         }
 
@@ -536,9 +538,115 @@ internal static class Program
         {
             Console.WriteLine();
             Console.WriteLine($"Paste anchor: grid {primary.Index} is normalized to (0,0,0), but its geometry center sits {primary.OriginOffset:F1} m away.");
-            Console.WriteLine("That offset is why the pasted ship lands away from the aim point (issue #28). Re-anchoring comes in a later stage.");
+            Console.WriteLine($"That offset is why the pasted ship lands away from the aim point (issue #28). Fix it with 'blueprints reanchor {bp.Name}'.");
         }
         return 0;
+    }
+
+    // ---- blueprints reanchor (issue #37 stage 2) ----
+
+    private static int BpReanchor(string[] args)
+    {
+        string name = null, grid = null, mode = "center", atText = null;
+        int blockIdx = -1;
+        bool dryRun = false;
+        for (int i = 2; i < args.Length; i++)
+        {
+            string a = args[i];
+            if (a == "--grid")
+            {
+                if (i + 1 >= args.Length) { Console.Error.WriteLine("--grid needs an index or a grid name."); return 1; }
+                grid = args[++i];
+            }
+            else if (a == "--mode")
+            {
+                if (i + 1 >= args.Length) { Console.Error.WriteLine("--mode needs center|cockpit|point|block."); return 1; }
+                mode = args[++i].ToLowerInvariant();
+            }
+            else if (a == "--at")
+            {
+                if (i + 1 >= args.Length) { Console.Error.WriteLine("--at needs <x,y,z> in grid-local meters."); return 1; }
+                atText = args[++i];
+            }
+            else if (a == "--block")
+            {
+                if (i + 1 >= args.Length) { Console.Error.WriteLine("--block needs a 0-based direct-child block index."); return 1; }
+                if (!int.TryParse(args[++i], out blockIdx) || blockIdx < 0) { Console.Error.WriteLine("--block expects a non-negative integer."); return 1; }
+            }
+            else if (a == "--dry-run") dryRun = true;
+            else if (a.StartsWith("--")) { Console.Error.WriteLine($"Unknown option '{a}'."); return 1; }
+            else if (name == null) name = a;
+            else { Console.Error.WriteLine($"Unexpected extra argument '{a}'."); return 1; }
+        }
+
+        if (mode is not ("center" or "cockpit" or "point" or "block"))
+        {
+            Console.Error.WriteLine($"Unknown mode '{mode}' (center | cockpit | point | block).");
+            return 1;
+        }
+        WorldPos? at = null;
+        if (atText != null)
+        {
+            if (!TryParseTriple(atText, out WorldPos p))
+            {
+                Console.Error.WriteLine($"--at expects x,y,z (grid-local meters), got '{atText}'.");
+                return 1;
+            }
+            at = p;
+        }
+        if (mode == "point" && at == null) { Console.Error.WriteLine("--mode point requires --at <x,y,z>."); return 1; }
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            Console.Error.WriteLine("Usage: SE2SaveEditor.exe blueprints reanchor <name|path> [--grid <index|name>] [--mode center|cockpit|point|block] [--at x,y,z] [--block <index>] [--dry-run].");
+            return 1;
+        }
+        var bp = BlueprintEngine.FindBlueprint(name);
+        if (bp == null) { Console.Error.WriteLine($"No blueprint matched '{name}'. Use 'blueprints list' to see what exists."); return 1; }
+        if (bp.IsSubscribed) { Console.Error.WriteLine($"Blueprint '{bp.Name}' is UGC-subscribed - refusing to edit it. Unsubscribe it or work on your own copy."); return 1; }
+        if (!bp.HasGridFile) { Console.Error.WriteLine($"Blueprint '{bp.Name}' has no grid.json.vrb to edit."); return 1; }
+
+        var bundle = BlueprintEngine.LoadBundle(bp);
+        return BlueprintEdit.Reanchor(bundle, bp, grid, mode, at, blockIdx, dryRun);
+    }
+
+    // ---- blueprints replace-thrusters (issue #37 stage 2) ----
+
+    private static int BpReplaceThrusters(string[] args)
+    {
+        string name = null, to = null;
+        bool dryRun = false;
+        for (int i = 2; i < args.Length; i++)
+        {
+            string a = args[i];
+            if (a == "--to")
+            {
+                if (i + 1 >= args.Length) { Console.Error.WriteLine("--to needs hydrogen|ion|atmospheric."); return 1; }
+                to = args[++i].ToLowerInvariant();
+                if (to is not ("hydrogen" or "ion" or "atmospheric"))
+                {
+                    Console.Error.WriteLine($"Unknown family '{to}' (hydrogen | ion | atmospheric).");
+                    return 1;
+                }
+            }
+            else if (a == "--dry-run") dryRun = true;
+            else if (a.StartsWith("--")) { Console.Error.WriteLine($"Unknown option '{a}'."); return 1; }
+            else if (name == null) name = a;
+            else { Console.Error.WriteLine($"Unexpected extra argument '{a}'."); return 1; }
+        }
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            Console.Error.WriteLine("Usage: SE2SaveEditor.exe blueprints replace-thrusters <name|path> [--to hydrogen|ion|atmospheric] [--dry-run].");
+            return 1;
+        }
+        var bp = BlueprintEngine.FindBlueprint(name);
+        if (bp == null) { Console.Error.WriteLine($"No blueprint matched '{name}'. Use 'blueprints list' to see what exists."); return 1; }
+        if (bp.IsSubscribed) { Console.Error.WriteLine($"Blueprint '{bp.Name}' is UGC-subscribed - refusing to edit it. Unsubscribe it or work on your own copy."); return 1; }
+        if (!bp.HasGridFile) { Console.Error.WriteLine($"Blueprint '{bp.Name}' has no grid.json.vrb to edit."); return 1; }
+
+        var bundle = BlueprintEngine.LoadBundle(bp);
+        return BlueprintEdit.ReplaceThrusters(bundle, bp, to, dryRun);
     }
 
     private static int CmdBlocks(string saveDir, Options o)
@@ -2018,6 +2126,24 @@ BLUEPRINT COMMANDS (issue #37) - operate on %APPDATA%\SpaceEngineers2\AppData\Bl
                             orientation, distance from the paste origin. --grid <index|name>
                             limits to one grid. <name> = folder name, title, or a path to the
                             folder / grid.json.vrb. Read-only.
+  blueprints reanchor <name|path>
+                            Shift a grid so its anchor point lands on the grid origin (0,0,0) -
+                            fixes the paste offset from issue #28. --mode center (default, bbox
+                            center) | cockpit (first cockpit block's center) | point (--at x,y,z,
+                            grid-local meters) | block (--block <index>, 0-based direct-child
+                            block). --grid <index|name> picks the grid (default: first grid).
+                            Other grids shift by the same world vector (rigid formation).
+                            --dry-run reports without writing. Writes go to grid.json.vrb with
+                            a .backups copy + re-read verification; UGC blueprints refused.
+  blueprints replace-thrusters <name|path> [--to hydrogen|ion|atmospheric] [--dry-run]
+                            Swap thrusters to the equivalent size in another family. Pairs:
+                            1.0 m Ion/Atm, 2.5 m Hydro/Atmo, 5.0 m Ion/Atm, 7.5 m Hydro/Ion.
+                            Without --to: auto-swap each thruster to the OTHER family offering
+                            the same size. With --to: convert everything to that family where the
+                            size exists. Sizes unique to one family (0.5, 1.5, 2.0, 10.0 m) are
+                            reported and skipped. PCU delta is reported. Same backup + verify
+                            discipline; UGC blueprints refused. Definition-GUID swaps should be
+                            confirmed in game after conversion.
 
 GRID SELECTION (a grid matches if it meets ANY of the given criteria)
   --name <text>              Grid name substring, case-insensitive. Repeatable.
