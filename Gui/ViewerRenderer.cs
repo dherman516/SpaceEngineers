@@ -39,6 +39,7 @@ public sealed class ViewerToggles
     public bool ShowLink = true;
     public bool ShowOriginMarker = true;
     public bool ShowNearbyGrids = true;   // nearby grids' collision boxes (issue #34)
+    public bool ShowBlockModels = true;   // baked block models instead of plain boxes (issue #33)
 }
 
 /// <summary>
@@ -87,9 +88,16 @@ public sealed class ViewerScene
     public readonly List<ViewerOtherBox> OtherBoxes = new();
     public bool GhostColliding;                // true when the ghost overlaps >= 1 OtherBox
 
+    // Baked block models (issue #33): per-block placement for blocks whose definition
+    // resolves to a triangle mesh. Filled by Build when a BlockModelLibrary is supplied;
+    // the renderer draws these instead of the plain box for the same block index.
+    public readonly List<MeshBlockPlacement> MeshBlocks = new();
+
     /// <summary>Build the renderable scene for one grid; ghostWorld = preview target
-    /// (world coordinates), or null for no preview.</summary>
-    public static ViewerScene Build(GridGeometryBundle geo, WorldPos? ghostWorld)
+    /// (world coordinates), or null for no preview. <paramref name="models"/> is an optional
+    /// baked-model library (issue #33): when supplied, each block whose definition resolves
+    /// to a triangle mesh gets a MeshBlocks placement and is drawn as its real shape.</summary>
+    public static ViewerScene Build(GridGeometryBundle geo, WorldPos? ghostWorld, BlockModelLibrary models = null)
     {
         var s = new ViewerScene
         {
@@ -206,6 +214,10 @@ public sealed class ViewerScene
                 s.GhostCenterScene = new WorldPos(gx / 8, gy / 8, gz / 8);
             }
         }
+
+        // Baked block models (issue #33): resolve each block's definition to a mesh.
+        if (models != null)
+            PopulateMeshBlocks(s, geo, models);
         return s;
     }
 
@@ -235,6 +247,76 @@ public sealed class ViewerScene
         }
         return c;
     }
+
+    // ---------------------------------------------------------------- baked models (#33)
+
+    /// <summary>Resolve each block's definition to a baked mesh and record its scene-space
+    /// placement: combined rotation (grid quaternion * block quaternion) about the block's
+    /// box center. Blocks without a mesh (armor, unknown) are skipped -> box fallback.</summary>
+    private static void PopulateMeshBlocks(ViewerScene s, GridGeometryBundle geo, BlockModelLibrary models)
+    {
+        double[] rg = BasisMatrix(geo.Qx, geo.Qy, geo.Qz, geo.Qw);
+        for (int i = 0; i < geo.Blocks.Count; i++)
+        {
+            var b = geo.Blocks[i];
+            if (string.IsNullOrEmpty(b.Guid) || b.Guid == "?") continue;
+            BlockModel model;
+            try { model = models.GetModel(b.Guid); }
+            catch { continue; }   // unresolvable definition -> box fallback
+            if (model == null || !model.HasMesh || model.Lods.Count == 0) continue;
+
+            double radius = 0;
+            foreach (var m in model.Lods) if (m.Radius > radius) radius = m.Radius;
+
+            double[] rb = b.HasOrientation ? BasisMatrix(b.Qx, b.Qy, b.Qz, b.Qw) : Identity3();
+            s.MeshBlocks.Add(new MeshBlockPlacement
+            {
+                BlockIndex = i,
+                Matrix = Mat3Mul(rg, rb),
+                CenterScene = s.BlockCenters[i],
+                Model = model,
+                Radius = radius,
+            });
+        }
+    }
+
+    /// <summary>Rotation matrix whose columns are the images of the basis axes under the
+    /// quaternion (built from SaveEngine.RotateByQuat so it matches the box transform).</summary>
+    private static double[] BasisMatrix(double qx, double qy, double qz, double qw)
+    {
+        var m = new double[9];
+        SaveEngine.RotateByQuat(1, 0, 0, qx, qy, qz, qw, out double a, out double b, out double c);
+        m[0] = a; m[3] = b; m[6] = c;
+        SaveEngine.RotateByQuat(0, 1, 0, qx, qy, qz, qw, out a, out b, out c);
+        m[1] = a; m[4] = b; m[7] = c;
+        SaveEngine.RotateByQuat(0, 0, 1, qx, qy, qz, qw, out a, out b, out c);
+        m[2] = a; m[5] = b; m[8] = c;
+        return m;
+    }
+
+    private static double[] Identity3() => new double[] { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
+
+    /// <summary>Row-major 3x3 product a*b (apply b first, then a).</summary>
+    private static double[] Mat3Mul(double[] a, double[] b)
+    {
+        var r = new double[9];
+        for (int row = 0; row < 3; row++)
+            for (int col = 0; col < 3; col++)
+                r[row * 3 + col] = a[row * 3] * b[col] + a[row * 3 + 1] * b[3 + col] + a[row * 3 + 2] * b[6 + col];
+        return r;
+    }
+}
+
+/// <summary>One block's baked-model placement (issue #33): the combined rotation about the
+/// block's box center, in scene space. The renderer transforms each model vertex by Matrix
+/// and offsets by CenterScene.</summary>
+public sealed class MeshBlockPlacement
+{
+    public int BlockIndex;                    // index into BlockCorners / BlockCenters
+    public double[] Matrix = new double[9];   // grid*block rotation, row-major
+    public WorldPos CenterScene;              // block box center, scene space
+    public BlockModel Model;
+    public double Radius;                     // max bounding radius across LODs
 }
 
 /// <summary>One nearby grid drawn as a wireframe collision box (issue #34).
@@ -285,6 +367,16 @@ public static class ViewerRenderer
     private static readonly Color OtherBoxColor      = Color.FromArgb(150, 162, 176);
     private static readonly Color OtherBoxLabelColor = Color.FromArgb(172, 182, 194);
     private static readonly Color CollisionColor     = Color.FromArgb(248, 90, 90);
+
+    // Issue #33 baked block models: neutral steel base, flat-shaded per triangle normal.
+    private static readonly Color MeshBase           = Color.FromArgb(150, 168, 190);
+    private const int MeshShadeLevels = 24;
+    private const double MeshShadeMin = 0.42, MeshShadeSpan = 0.58;
+    private const int MeshTriangleBudget = 70_000;                  // per-frame triangle cap
+    private static readonly double[] LodDistances = { 5, 10, 20 };  // camera distance -> LOD index
+
+    /// <summary>Diagnostics from the last AddMeshTriangles pass (harness/telemetry).</summary>
+    public static string LastMeshStats = "";
 
     /// <summary>Distance wording identical to grid-viewer.html's fmtDist.</summary>
     public static string FmtDist(double d)
@@ -373,18 +465,22 @@ public static class ViewerRenderer
     {
         public Point[] Poly;
         public double Depth;      // mean view-space z, for the painter's sort
-        public int BrushIndex;    // face-normal index for grid faces (shading); -1 for ghost faces
+        public int BrushIndex;    // face-normal index for grid faces (shading); -1 ghost; -2 mesh
+        public int MeshLevel;     // quantized flat-shade index when BrushIndex == -2
     }
 
     /// <summary>Collect the visible faces of a corner list: backface cull against the eye,
     /// near-plane clip, project. Block centers come from the corners themselves.</summary>
     private static void AddFaces(List<Face> faces, List<double[]> cornersList, ViewerScene scene,
         WorldPos eye, WorldPos right, WorldPos up, WorldPos fwd, double focal,
-        int width, int height, bool ghost = false)
+        int width, int height, bool ghost = false, HashSet<int> skipIndices = null)
     {
         var poly = new List<(double X, double Y, double Z)>(8);
-        foreach (var corners in cornersList)
+        for (int bi = 0; bi < cornersList.Count; bi++)
         {
+            // Blocks drawn as baked models skip their plain box (issue #33).
+            if (skipIndices != null && skipIndices.Contains(bi)) continue;
+            var corners = cornersList[bi];
             double cx = (corners[0] + corners[3] + corners[6] + corners[9] + corners[12] + corners[15] + corners[18] + corners[21]) / 8;
             double cy = (corners[1] + corners[4] + corners[7] + corners[10] + corners[13] + corners[16] + corners[19] + corners[22]) / 8;
             double cz = (corners[2] + corners[5] + corners[8] + corners[11] + corners[14] + corners[17] + corners[20] + corners[23]) / 8;
@@ -417,6 +513,148 @@ public static class ViewerRenderer
         }
     }
 
+    // ------------------------------------------------- baked models (#33)
+
+    /// <summary>Draw baked-model triangles for every mesh-placed block: per-block LOD by
+    /// camera distance, bounding-sphere screen cull, backface cull, near clip, flat shade.
+    /// Adds each drawn block's index to <paramref name="meshDrawn"/> so its box is skipped.
+    /// Degrades far blocks toward box rendering when the triangle budget is exceeded.</summary>
+    private static void AddMeshTriangles(List<Face> faces, ViewerScene scene,
+        WorldPos eye, WorldPos right, WorldPos up, WorldPos fwd, double focal,
+        int width, int height, HashSet<int> meshDrawn)
+    {
+        var placement = scene.MeshBlocks;
+        int n = placement.Count;
+        var lod = new int[n];
+        var dist = new double[n];
+        long total = 0;
+        for (int i = 0; i < n; i++)
+        {
+            var mb = placement[i];
+            double dx = eye.X - mb.CenterScene.X, dy = eye.Y - mb.CenterScene.Y, dz = eye.Z - mb.CenterScene.Z;
+            dist[i] = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+            lod[i] = SelectLod(dist[i], mb.Model);
+            total += mb.Model.Lods[lod[i]].Indices.Length / 3;
+        }
+
+        var drawn = new bool[n];
+        for (int i = 0; i < n; i++) drawn[i] = true;
+        if (total > MeshTriangleBudget)
+        {
+            // Degrade farthest blocks: first to coarsest LOD, then fall back to box.
+            var order = Enumerable.Range(0, n).OrderByDescending(i => dist[i]).ToArray();
+            foreach (int i in order)
+            {
+                if (total <= MeshTriangleBudget) break;
+                int coarsest = placement[i].Model.Lods.Count - 1;
+                if (lod[i] < coarsest)
+                {
+                    total -= placement[i].Model.Lods[lod[i]].Indices.Length / 3;
+                    lod[i] = coarsest;
+                    total += placement[i].Model.Lods[coarsest].Indices.Length / 3;
+                }
+            }
+            foreach (int i in order)
+            {
+                if (total <= MeshTriangleBudget) break;
+                total -= placement[i].Model.Lods[lod[i]].Indices.Length / 3;
+                drawn[i] = false;
+            }
+        }
+
+        int drawnCount = 0;
+        long drawnTris = 0;
+        for (int i = 0; i < n; i++)
+            if (drawn[i]) { drawnCount++; drawnTris += placement[i].Model.Lods[lod[i]].Indices.Length / 3; }
+        LastMeshStats = $"{n} placed, {drawnCount} drawn, ~{drawnTris} tris (budget {MeshTriangleBudget})";
+
+        int maxV = 0;
+        for (int i = 0; i < n; i++)
+            if (drawn[i]) maxV = Math.Max(maxV, placement[i].Model.Lods[lod[i]].Positions.Length);
+        var scratch = new double[maxV];
+
+        for (int i = 0; i < n; i++)
+        {
+            if (!drawn[i]) continue;
+            DrawMeshBlock(faces, placement[i], lod[i], eye, right, up, fwd, focal, width, height, scratch);
+            meshDrawn.Add(placement[i].BlockIndex);
+        }
+    }
+
+    private static int SelectLod(double dist, BlockModel model)
+    {
+        int lod = dist >= LodDistances[2] ? 3 : dist >= LodDistances[1] ? 2 : dist >= LodDistances[0] ? 1 : 0;
+        return Math.Min(lod, model.Lods.Count - 1);
+    }
+
+    private static void DrawMeshBlock(List<Face> faces, MeshBlockPlacement mb, int lodIndex,
+        WorldPos eye, WorldPos right, WorldPos up, WorldPos fwd, double focal,
+        int width, int height, double[] scratch)
+    {
+        var mesh = mb.Model.Lods[lodIndex];
+        var c = mb.CenterScene;
+
+        var vc = ToView(c.X, c.Y, c.Z, eye, right, up, fwd);
+        if (vc.Z + mesh.Radius < NearZ) return;                      // behind near plane
+        double projR = focal * mesh.Radius / Math.Max(vc.Z, NearZ);
+        var pc = Project(vc, focal, width, height);
+        if (pc.X + projR < 0 || pc.X - projR > width || pc.Y + projR < 0 || pc.Y - projR > height) return;
+
+        var M = mb.Matrix;
+        int vcount = mesh.Positions.Length / 3;
+        for (int v = 0; v < vcount; v++)
+        {
+            double vx = mesh.Positions[v * 3], vy = mesh.Positions[v * 3 + 1], vz = mesh.Positions[v * 3 + 2];
+            scratch[v * 3]     = M[0] * vx + M[1] * vy + M[2] * vz + c.X;
+            scratch[v * 3 + 1] = M[3] * vx + M[4] * vy + M[5] * vz + c.Y;
+            scratch[v * 3 + 2] = M[6] * vx + M[7] * vy + M[8] * vz + c.Z;
+        }
+
+        var tri = new List<(double X, double Y, double Z)>(3);
+        var indices = mesh.Indices;
+        for (int t = 0; t + 2 < indices.Length; t += 3)
+        {
+            int i0 = indices[t] * 3, i1 = indices[t + 1] * 3, i2 = indices[t + 2] * 3;
+            double x0 = scratch[i0], y0 = scratch[i0 + 1], z0 = scratch[i0 + 2];
+            double x1 = scratch[i1], y1 = scratch[i1 + 1], z1 = scratch[i1 + 2];
+            double x2 = scratch[i2], y2 = scratch[i2 + 1], z2 = scratch[i2 + 2];
+
+            double e1x = x1 - x0, e1y = y1 - y0, e1z = z1 - z0;
+            double e2x = x2 - x0, e2y = y2 - y0, e2z = z2 - z0;
+            // .vrm triangles wind CW-from-outside, so cross(e1,e2) points inward.
+            // Negate to get the outward normal (correct for backface cull AND lighting).
+            double nx = e1z * e2y - e1y * e2z;
+            double ny = e1x * e2z - e1z * e2x;
+            double nz = e1y * e2x - e1x * e2y;
+            double nl = Math.Sqrt(nx * nx + ny * ny + nz * nz);
+            if (nl < 1e-12) continue;
+            nx /= nl; ny /= nl; nz /= nl;
+
+            double cx = (x0 + x1 + x2) / 3, cy = (y0 + y1 + y2) / 3, cz = (z0 + z1 + z2) / 3;
+            if (nx * (eye.X - cx) + ny * (eye.Y - cy) + nz * (eye.Z - cz) <= 0) continue;  // backface
+
+            tri.Clear();
+            tri.Add(ToView(x0, y0, z0, eye, right, up, fwd));
+            tri.Add(ToView(x1, y1, z1, eye, right, up, fwd));
+            tri.Add(ToView(x2, y2, z2, eye, right, up, fwd));
+            var clipped = ClipNear(tri);
+            if (clipped.Count < 3) continue;
+
+            double depth = 0;
+            var screen = new Point[clipped.Count];
+            for (int k = 0; k < clipped.Count; k++)
+            {
+                depth += clipped[k].Z;
+                screen[k] = Project(clipped[k], focal, width, height);
+            }
+
+            double shade = MeshShadeMin + MeshShadeSpan * Math.Max(0, nx * Light[0] + ny * Light[1] + nz * Light[2]);
+            int level = (int)Math.Round((shade - MeshShadeMin) / MeshShadeSpan * (MeshShadeLevels - 1));
+            if (level < 0) level = 0; else if (level >= MeshShadeLevels) level = MeshShadeLevels - 1;
+            faces.Add(new Face { Poly = screen, Depth = depth / clipped.Count, BrushIndex = -2, MeshLevel = level });
+        }
+    }
+
     /// <summary>Render one frame to a Bitmap. Pure: no window, no console, no state.</summary>
     public static Bitmap Render(ViewerScene scene, ViewerCamera cam, ViewerToggles toggles, int width, int height)
     {
@@ -446,21 +684,45 @@ public static class ViewerRenderer
         using var gridPen = new Pen(GridStroke);
         using var ghostPen = new Pen(GhostStroke);
 
+        // Issue #33: quantized flat-shade brushes for baked-model triangles.
+        var meshBrushes = new SolidBrush[MeshShadeLevels];
+        for (int i = 0; i < MeshShadeLevels; i++)
+        {
+            double shade = MeshShadeMin + MeshShadeSpan * (i / (MeshShadeLevels - 1.0));
+            meshBrushes[i] = new SolidBrush(Color.FromArgb(
+                (int)Math.Round(MeshBase.R * shade),
+                (int)Math.Round(MeshBase.G * shade),
+                (int)Math.Round(MeshBase.B * shade)));
+        }
+
         try
         {
             var faces = new List<Face>();
+            var meshDrawn = new HashSet<int>();
+            if (toggles.ShowGrid && toggles.ShowBlockModels && scene.MeshBlocks.Count > 0)
+                AddMeshTriangles(faces, scene, eye, right, up, fwd, focal, width, height, meshDrawn);
             if (toggles.ShowGrid)
-                AddFaces(faces, scene.BlockCorners, scene, eye, right, up, fwd, focal, width, height);
+                AddFaces(faces, scene.BlockCorners, scene, eye, right, up, fwd, focal, width, height, skipIndices: meshDrawn);
             if (toggles.ShowGhost && scene.GhostBlockCorners != null)
                 AddFaces(faces, scene.GhostBlockCorners, scene, eye, right, up, fwd, focal, width, height, ghost: true);
 
             faces.Sort((a, b) => b.Depth.CompareTo(a.Depth));   // farthest first (painter's algorithm)
             foreach (var f in faces)
             {
-                var brush = f.BrushIndex >= 0 ? gridBrushes[f.BrushIndex] : ghostBrush;
-                var pen = f.BrushIndex >= 0 ? gridPen : ghostPen;
-                g.FillPolygon(brush, f.Poly);
-                g.DrawPolygon(pen, f.Poly);
+                if (f.BrushIndex >= 0)
+                {
+                    g.FillPolygon(gridBrushes[f.BrushIndex], f.Poly);
+                    g.DrawPolygon(gridPen, f.Poly);
+                }
+                else if (f.BrushIndex == -1)
+                {
+                    g.FillPolygon(ghostBrush, f.Poly);
+                    g.DrawPolygon(ghostPen, f.Poly);
+                }
+                else
+                {
+                    g.FillPolygon(meshBrushes[f.MeshLevel], f.Poly);   // flat shade, no stroke
+                }
             }
 
             using var font = new Font("Segoe UI", 8.5f);
@@ -588,6 +850,7 @@ public static class ViewerRenderer
         finally
         {
             foreach (var b in gridBrushes) b?.Dispose();
+            foreach (var b in meshBrushes) b?.Dispose();
         }
         return bmp;
     }

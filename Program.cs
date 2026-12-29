@@ -128,7 +128,7 @@ internal static class Program
 
         if (positional.Count < 2)
         {
-            Console.Error.WriteLine($"Resolved save '{saveDir}', but no command given. Commands: subsaves | grids | blocks | bbox | anchor | delete | move | power-off | detectors-off | clear-debug-flag | session | session-attrib | session-inspect | session-roundtrip");
+            Console.Error.WriteLine($"Resolved save '{saveDir}', but no command given. Commands: subsaves | grids | blocks | bbox | export | models | anchor | delete | move | power-off | detectors-off | clear-debug-flag | session | session-attrib | session-inspect | session-roundtrip");
             return 1;
         }
 
@@ -163,6 +163,7 @@ internal static class Program
                 case "blocks": return CmdBlocks(saveDir, opts);
                 case "bbox": return CmdBbox(saveDir, opts);
                 case "export": return CmdExportGeometry(saveDir, opts);
+                case "models": return CmdModels(saveDir, opts);
                 case "anchor": return CmdAnchor(saveDir, opts);
                 case "delete": return CmdDelete(saveDir, opts);
                 case "move": return CmdMove(saveDir, opts);
@@ -172,7 +173,7 @@ internal static class Program
                 case "findstring": return CmdFindString(saveDir, positional.Count > 2 ? positional[2] : null);
                 case "clone": return CmdClone(saveDir, positional.Count > 2 ? positional[2] : null);
                 default:
-                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | bbox | anchor | delete | move | power-off | detectors-off | clear-debug-flag | findstring | clone | session | session-attrib | session-inspect | session-roundtrip");
+                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | bbox | export | models | anchor | delete | move | power-off | detectors-off | clear-debug-flag | findstring | clone | session | session-attrib | session-inspect | session-roundtrip");
                     return 1;
             }
         }
@@ -922,6 +923,88 @@ internal static class Program
         Console.Write(sb.ToString());
         return 0;
     }
+
+    // ========================================================================
+    // models probe (issue #33): resolve each block definition of a grid to its
+    // baked model and report how much triangle geometry the 3D viewer would draw.
+    // Validates the asset-resolution chain (TSV -> .def -> .vrm) and the LOD
+    // extraction without opening the GUI. Armor blocks resolve to .armblock (no
+    // baked mesh) and are reported as the box-fallback population.
+    // ========================================================================
+    private static int CmdModels(string saveDir, Options o)
+    {
+        if (string.IsNullOrWhiteSpace(o.Grid))
+        {
+            Console.Error.WriteLine("'models' needs --grid <index|name> (indices/names come from 'grids').");
+            return 1;
+        }
+
+        var geo = LoadGridGeometry(saveDir, o.MasterFile, o.Grid);
+        if (!geo.Ok)
+        {
+            Console.Error.WriteLine(geo.Error);
+            return 3;
+        }
+
+        var lib = new BlockModelLibrary();
+        if (!lib.Available)
+        {
+            Console.Error.WriteLine("content root / contentcache-mapping.tsv not found (is --gamedir correct?).");
+            return 3;
+        }
+
+        var byGuid = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var b in geo.Blocks)
+        {
+            string g = b.Guid ?? "?";
+            byGuid[g] = byGuid.GetValueOrDefault(g) + 1;
+        }
+
+        int meshBlocks = 0, armorBlocks = 0, missBlocks = 0;
+        int meshDefs = 0, armorDefs = 0, missDefs = 0;
+        long[] lodTris = new long[4];
+        long totalVerts = 0;
+        var rows = new List<(string Guid, int Count, string File, bool Mesh, string Reason, int Lods, long Lod0Tris)>();
+
+        foreach (var kv in byGuid.OrderByDescending(k => k.Value))
+        {
+            var model = lib.GetModel(kv.Key);
+            string reason = lib.GetMissReason(kv.Key);
+            bool isArmor = model.SourceFile.EndsWith(".armblock", StringComparison.OrdinalIgnoreCase);
+
+            if (model.HasMesh) { meshBlocks += kv.Value; meshDefs++; }
+            else if (isArmor) { armorBlocks += kv.Value; armorDefs++; }
+            else { missBlocks += kv.Value; missDefs++; }
+
+            long lod0 = 0;
+            for (int li = 0; li < model.Lods.Count && li < 4; li++)
+            {
+                int tris = model.Lods[li].Indices.Length / 3;
+                lodTris[li] += (long)tris * kv.Value;      // block-weighted, as the viewer would pay it
+                if (li == 0) lod0 = tris;
+            }
+            foreach (var m in model.Lods) totalVerts += m.Positions.Length / 3;
+            rows.Add((kv.Key, kv.Value, model.SourceFile, model.HasMesh, reason, model.Lods.Count, lod0));
+        }
+
+        Console.WriteLine($"models for grid #{geo.GridIndex} '{geo.GridName}': {geo.Blocks.Count} blocks, {byGuid.Count} distinct definitions");
+        Console.WriteLine($"  baked mesh (.vrm):                 {meshBlocks,5} blocks / {meshDefs,3} defs");
+        Console.WriteLine($"  armor (.armblock, box fallback):   {armorBlocks,5} blocks / {armorDefs,3} defs");
+        Console.WriteLine($"  unresolved (box fallback):         {missBlocks,5} blocks / {missDefs,3} defs");
+        Console.WriteLine($"  distinct vertices extracted:       {totalVerts:N0}");
+        Console.WriteLine($"  LOD triangle totals (block-weighted): LOD0={lodTris[0]:N0}  LOD1={lodTris[1]:N0}  LOD2={lodTris[2]:N0}  LOD3={lodTris[3]:N0}");
+        Console.WriteLine("  top definitions by block count:");
+        foreach (var r in rows.Take(20))
+        {
+            string kind = r.Mesh ? "mesh" : (r.File.EndsWith(".armblock", StringComparison.OrdinalIgnoreCase) ? "armor" : "miss");
+            Console.WriteLine($"    {r.Count,5}x  {TruncFile(r.File),-42} {kind,-5} lods={r.Lods}  lod0tris={r.Lod0Tris}");
+            if (kind == "miss" && r.Reason.Length > 0) Console.WriteLine($"            -> {r.Reason}");
+        }
+        return 0;
+    }
+
+    private static string TruncFile(string s) =>
+        string.IsNullOrEmpty(s) ? "(none)" : (s.Length <= 42 ? s : s.Substring(0, 39) + "...");
 
     // ========================================================================
     // anchor probe (issue #17): empirically determine whether a block's anchor
@@ -2099,6 +2182,9 @@ EDIT COMMANDS (modify only the target file; a backup is taken first)
   bbox                       Research probe (issue #17): dump a grid's absolute Position and every
                              block/subgrid entity's grid-relative transform (ChildTransform), then
                              compute the local bounding box. --grid <index|name>. Read-only.
+  models                     Issue #33 probe: resolve each block definition to its baked model and
+                             report mesh/armor/miss counts plus LOD triangle totals (the geometry the
+                             3D viewer would draw). --grid <index|name>. Read-only.
   anchor                     Research probe (issue #17): determine empirically whether block anchors
                              sit at a volume corner or the center. Scans grids (default: all, or
                              --grid <index|name>), groups known-size identity-rotated blocks sharing
@@ -2174,7 +2260,7 @@ MOVE OPTIONS
 
 OTHER OPTIONS
   --dry-run                  Print what would change; write nothing.
-  --grid <index|name>        Grid for the 'blocks', 'bbox' and 'anchor' commands (index from 'grids', or exact name).
+  --grid <index|name>        Grid for the 'blocks', 'bbox', 'export', 'models' and 'anchor' commands (index from 'grids', or exact name).
   --fields                   With 'blocks': also dump component fields/properties and per-block
                              health detail (fractures/damaged count, HealthIntegrity) of sample blocks.
   --gamedir <dir>            Override the Game2 directory.
