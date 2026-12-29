@@ -932,8 +932,8 @@ internal static class Program
     // models probe (issue #33): resolve each block definition of a grid to its
     // baked model and report how much triangle geometry the 3D viewer would draw.
     // Validates the asset-resolution chain (TSV -> .def -> .vrm) and the LOD
-    // extraction without opening the GUI. Armor blocks resolve to .armblock (no
-    // baked mesh) and are reported as the box-fallback population.
+    // extraction without opening the GUI. Armor blocks resolve to .armblock and get a
+    // reconstructed silhouette mesh (issue #43); only pure-cuboid armors stay on the box.
     // ========================================================================
     private static int CmdModels(string saveDir, Options o)
     {
@@ -964,8 +964,8 @@ internal static class Program
             byGuid[g] = byGuid.GetValueOrDefault(g) + 1;
         }
 
-        int meshBlocks = 0, armorBlocks = 0, missBlocks = 0;
-        int meshDefs = 0, armorDefs = 0, missDefs = 0;
+        int meshBlocks = 0, armorMeshBlocks = 0, armorBlocks = 0, missBlocks = 0;
+        int meshDefs = 0, armorMeshDefs = 0, armorDefs = 0, missDefs = 0;
         long[] lodTris = new long[4];
         long totalVerts = 0;
         var rows = new List<(string Guid, int Count, string File, bool Mesh, string Reason, int Lods, long Lod0Tris)>();
@@ -976,7 +976,11 @@ internal static class Program
             string reason = lib.GetMissReason(kv.Key);
             bool isArmor = model.SourceFile.EndsWith(".armblock", StringComparison.OrdinalIgnoreCase);
 
-            if (model.HasMesh) { meshBlocks += kv.Value; meshDefs++; }
+            if (model.HasMesh)
+            {
+                if (isArmor) { armorMeshBlocks += kv.Value; armorMeshDefs++; }
+                else { meshBlocks += kv.Value; meshDefs++; }
+            }
             else if (isArmor) { armorBlocks += kv.Value; armorDefs++; }
             else { missBlocks += kv.Value; missDefs++; }
 
@@ -993,7 +997,8 @@ internal static class Program
 
         Console.WriteLine($"models for grid #{geo.GridIndex} '{geo.GridName}': {geo.Blocks.Count} blocks, {byGuid.Count} distinct definitions");
         Console.WriteLine($"  baked mesh (.vrm):                 {meshBlocks,5} blocks / {meshDefs,3} defs");
-        Console.WriteLine($"  armor (.armblock, box fallback):   {armorBlocks,5} blocks / {armorDefs,3} defs");
+        Console.WriteLine($"  armor mesh (.armblock):     {armorMeshBlocks,5} blocks / {armorMeshDefs,3} defs");
+        Console.WriteLine($"  armor box (.armblock):      {armorBlocks,5} blocks / {armorDefs,3} defs");
         Console.WriteLine($"  unresolved (box fallback):         {missBlocks,5} blocks / {missDefs,3} defs");
         Console.WriteLine($"  distinct vertices extracted:       {totalVerts:N0}");
         Console.WriteLine($"  LOD triangle totals (block-weighted): LOD0={lodTris[0]:N0}  LOD1={lodTris[1]:N0}  LOD2={lodTris[2]:N0}  LOD3={lodTris[3]:N0}");
