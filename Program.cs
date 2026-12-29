@@ -100,6 +100,13 @@ internal static class Program
             catch (Exception ex) { Console.Error.WriteLine("FAILED: " + ex); return 2; }
         }
 
+        // ---- blueprint shape: blueprints <subcommand> [name] [options] (issue #37) ----
+        if (args[0] is "blueprints" or "bp")
+        {
+            try { return CmdBlueprints(args); }
+            catch (Exception ex) { Console.Error.WriteLine("FAILED: " + ex); return 2; }
+        }
+
         // ---- editing shape: <save> <command> [options] ----
         var opts = new Options();
         var positional = new List<string>();
@@ -391,6 +398,148 @@ internal static class Program
         }
     }
 
+
+    // =========================================================================
+    // blueprints (issue #37): list/inspect blueprints under %APPDATA%\...\Blueprints
+    // Read-only stage; write operations (re-anchor, thruster replacer) come later.
+    // =========================================================================
+
+    private static int CmdBlueprints(string[] args)
+    {
+        string sub = args.Length > 1 ? args[1].ToLowerInvariant() : "list";
+        if (sub is "list" or "ls") return BpList();
+
+        if (sub is not ("show" or "info"))
+        {
+            Console.Error.WriteLine($"Unknown blueprint subcommand '{sub}'. Available: list, show <name|path> [--grid <index|name>].");
+            return 1;
+        }
+
+        string name = null;
+        string grid = null;
+        for (int i = 2; i < args.Length; i++)
+        {
+            string a = args[i];
+            if (a == "--grid")
+            {
+                if (i + 1 >= args.Length) { Console.Error.WriteLine("--grid needs an index or a grid name."); return 1; }
+                grid = args[++i];
+            }
+            else if (a.StartsWith("--")) { Console.Error.WriteLine($"Unknown option '{a}'."); return 1; }
+            else if (name == null) name = a;
+            else { Console.Error.WriteLine($"Unexpected extra argument '{a}'."); return 1; }
+        }
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            Console.Error.WriteLine("Usage: SE2SaveEditor.exe blueprints show <name|path> [--grid <index|name>].");
+            return 1;
+        }
+
+        var bp = BlueprintEngine.FindBlueprint(name);
+        if (bp == null)
+        {
+            Console.Error.WriteLine($"No blueprint matched '{name}'. Use 'blueprints list' to see what exists.");
+            return 1;
+        }
+
+        return BpShow(bp, grid);
+    }
+
+    private static int BpList()
+    {
+        var root = BlueprintEngine.BlueprintsRoot;
+        Console.WriteLine($"Blueprint root: {root}");
+        if (!Directory.Exists(root)) { Console.WriteLine("(root does not exist)"); return 0; }
+
+        var all = BlueprintEngine.ListBlueprints();
+        if (all.Count == 0) { Console.WriteLine("No blueprints found."); return 0; }
+
+        Console.WriteLine($"{"NAME",-42} {"BLOCKS",7} {"PCU",8} {"UPDATED",-19} {"UGC",-4}  GRID");
+        Console.WriteLine(new string('-', 84));
+        foreach (var b in all)
+        {
+            string updated = b.UpdatedAt?.ToString("yyyy-MM-dd HH:mm") ?? "?";
+            string titleNote = !string.Equals(b.Title, b.Name, StringComparison.Ordinal)
+                ? $"   (title: {Trunc(b.Title, 30)})"
+                : "";
+            Console.WriteLine($"{Trunc(b.Name, 40),-42} {b.BlockCount,7} {b.Pcu,8} {updated,-19} {(b.IsSubscribed ? "yes" : "-"),-4}  {(b.HasGridFile ? "ok" : "MISSING")}{titleNote}");
+        }
+        Console.WriteLine();
+        Console.WriteLine($"{all.Count} blueprint(s). Use 'blueprints show <name>' for per-grid geometry.");
+        return 0;
+    }
+
+    private static int BpShow(BlueprintInfo bp, string grid)
+    {
+        Console.WriteLine($"blueprint : {bp.Name}   (folder: \"{bp.FolderName}\")");
+        Console.WriteLine($"title     : {bp.Title}");
+        Console.WriteLine($"container : {(bp.HasContainerInfo ? "ok" : "MISSING")}   icon: {(bp.IconPath != null ? "ok" : "-")}");
+        if (bp.HasContainerInfo)
+            Console.WriteLine($"blocks    : {bp.BlockCount}   pcu: {bp.Pcu}   created: {(bp.CreatedAt?.ToString("yyyy-MM-dd HH:mm") ?? "?")}   updated: {(bp.UpdatedAt?.ToString("yyyy-MM-dd HH:mm") ?? "?")}");
+        if (bp.IsSubscribed)
+            Console.WriteLine("NOTE: UGC-subscribed blueprint - write operations will be refused.");
+        Console.WriteLine();
+
+        if (!bp.HasGridFile)
+        {
+            Console.WriteLine("No grid.json.vrb - nothing to inspect.");
+            return 1;
+        }
+
+        EntityBundle bundle = BlueprintEngine.LoadBundle(bp);
+        var rows = BlueprintEngine.DescribeGrids(bundle);
+        if (rows.Count == 0) { Console.WriteLine("No grids found in grid.json.vrb."); return 1; }
+
+        Console.WriteLine($"grids     : {rows.Count}   (grid file: {bp.GridFile})");
+        Console.WriteLine();
+        Console.WriteLine($"{"IDX",-4} {"NAME",-40} {"POSITION (m)",-26} {"BLOCKS",-7} {"PCU",-8} {"LOCAL BOX (m)",-40} {"CENTER (m)",-26} {"ROT"}");
+        var shown = new List<BlueprintGridRow>();
+        foreach (var r in rows)
+        {
+            if (grid != null && r.Index.ToString() != grid && !string.Equals(r.Name, grid, StringComparison.OrdinalIgnoreCase))
+                continue;
+            shown.Add(r);
+        }
+
+        if (grid != null && shown.Count == 0)
+        {
+            Console.Error.WriteLine($"No grid matched '{grid}' in blueprint '{bp.Name}' (grids run 0..{rows.Count - 1}; run without --grid to list them).");
+            return 3;
+        }
+
+        foreach (var r in shown)
+        {
+            string pos = r.Position.HasValue ? $"{r.Position.Value.X:F1}, {r.Position.Value.Y:F1}, {r.Position.Value.Z:F1}" : "?";
+            string box = r.HasBox ? $"{r.LoX:F2}..{r.HiX:F2}  {r.LoY:F2}..{r.HiY:F2}  {r.LoZ:F2}..{r.HiZ:F2}" : "?";
+            string center = "?";
+            if (r.HasBox)
+            {
+                double cx = (r.LoX + r.HiX) / 2, cy = (r.LoY + r.HiY) / 2, cz = (r.LoZ + r.HiZ) / 2;
+                center = $"{cx:F2}, {cy:F2}, {cz:F2}";
+            }
+            string rot = r.HasOrientation ? $"{r.Qx:F2}, {r.Qy:F2}, {r.Qz:F2}, {r.Qw:F2}" : "-";
+            Console.WriteLine($"{r.Index,-4} {Trunc(r.Name, 38),-40} {pos,-26} {r.Blocks,-7} {r.Pcu,-8} {box,-40} {center,-26} {rot}");
+        }
+
+        int totalBlocks = rows.Sum(r => r.Blocks);
+        int totalPcu = rows.Sum(r => r.Pcu);
+        if (bp.HasContainerInfo && bp.BlockCount > 0 && bp.BlockCount != totalBlocks)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"NOTE: .container-info claims {bp.BlockCount} blocks / {bp.Pcu} PCU, but the bundle holds {totalBlocks} blocks / {totalPcu} PCU.");
+            Console.WriteLine("The bundle is what the game loads and what edits write back; the metadata counts look stale (game-side quirk).");
+        }
+
+        var primary = shown[0];
+        if (primary.HasBox && primary.OriginOffset > 0.5)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"Paste anchor: grid {primary.Index} is normalized to (0,0,0), but its geometry center sits {primary.OriginOffset:F1} m away.");
+            Console.WriteLine("That offset is why the pasted ship lands away from the aim point (issue #28). Re-anchoring comes in a later stage.");
+        }
+        return 0;
+    }
 
     private static int CmdBlocks(string saveDir, Options o)
     {
@@ -1826,6 +1975,7 @@ internal static class Program
         Console.WriteLine("""
 USAGE
   SE2SaveEditor.exe <saveName|path> <command> [options]
+  SE2SaveEditor.exe blueprints <list|show> [name]
   SE2SaveEditor.exe <diagnosticMode> <path>
 
 SAVE
@@ -1861,6 +2011,13 @@ EDIT COMMANDS (modify only the target file; a backup is taken first)
   session-roundtrip          Test: read sessioncomponents.vrb, write it back with an identity id
                              map, re-read and verify structure. PASS removes the temp file. Does
                              not touch the original (temp is <file>.new only).
+
+BLUEPRINT COMMANDS (issue #37) - operate on %APPDATA%\SpaceEngineers2\AppData\Blueprints
+  blueprints list           List all blueprints: name | blocks | PCU | updated | UGC | grid file.
+  blueprints show <name>    Details + per-grid geometry: position, blocks, PCU, local box, center,
+                            orientation, distance from the paste origin. --grid <index|name>
+                            limits to one grid. <name> = folder name, title, or a path to the
+                            folder / grid.json.vrb. Read-only.
 
 GRID SELECTION (a grid matches if it meets ANY of the given criteria)
   --name <text>              Grid name substring, case-insensitive. Repeatable.
