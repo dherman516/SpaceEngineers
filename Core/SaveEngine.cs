@@ -465,7 +465,41 @@ public static class SaveEngine
         if (o.To.HasValue && sel.Count > 1)
             CoreEnv.Info($"note: --to with {sel.Count} grids stacks them all at the same point (each grid's local min corner lands on the target).");
 
-        var targets = new List<(GridInfo g, WorldPos pos)>();
+        // -------------------------------------------------------------------
+        // Collision-safe placement (issue #34): every grid gets a world-space
+        // OBB (local extent box rotated by its orientation, anchored at its
+        // position - TryBuildGridOBB). Obstacles = all grids except the selected
+        // ones and their DESCENDANTS: a subgrid travels with its parent, and its
+        // box sits inside the parent's box, which would false-positive.
+        //   --to:          a colliding destination is refused (dry-run warns loudly).
+        //   --near-player: colliding fan slots are skipped; the first free slot wins.
+        // -------------------------------------------------------------------
+        // Map every descendant entity to its Builders index by reference so
+        // subgrids of a selected grid can be excluded (they travel with the parent).
+        var excludedIdx = new HashSet<int>();
+        foreach (var s in sel)
+        {
+            excludedIdx.Add(s.Index);
+            WalkDescendants(s.Eob, child =>
+            {
+                for (int bi = 0; bi < bundle.Builders.Count; bi++)
+                    if (ReferenceEquals(child, bundle.Builders[bi])) { excludedIdx.Add(bi); break; }
+            });
+        }
+
+        var obstacles = new List<(GridInfo g, OBB obb)>();
+        int uncheckedGrids = 0;
+        foreach (var g in grids)
+        {
+            if (excludedIdx.Contains(g.Index)) continue;
+            if (TryBuildGridOBB(g, out OBB obb)) obstacles.Add((g, obb));
+            else uncheckedGrids++;
+        }
+        if (uncheckedGrids > 0 && o.DryRun)
+            CoreEnv.Info($"note: {uncheckedGrids} grid(s) have no readable extent box and cannot be collision-checked.");
+
+        var targets = new List<(GridInfo g, WorldPos pos, List<string> hits)>();
+        var justPlaced = new List<(string name, OBB obb)>();   // dynamic obstacles: fan mode only
         for (int i = 0; i < sel.Count; i++)
         {
             var g = sel[i];
@@ -487,15 +521,59 @@ public static class SaveEngine
 
             // Placement math lives in ComputePlacement so the GUI viewer previews
             // exactly the positions the CLI would produce (issue #32).
-            if (!ComputePlacement(player, o.To, o.NearPlayerM ?? 0, i,
-                loX, loY, loZ, hiX, hiY, hiZ, qx, qy, qz, qw, out WorldPos pos))
-                continue; // unreachable: --near-player without a player is guarded above
-            targets.Add((g, pos));
+            if (o.To.HasValue)
+            {
+                if (!ComputePlacement(player, o.To, 0, i,
+                    loX, loY, loZ, hiX, hiY, hiZ, qx, qy, qz, qw, out WorldPos pos))
+                    continue; // unreachable: --to without a player guard is fine (target given)
+                // --to stacks multiple grids on purpose, so no dynamic obstacles here.
+                var hits = OverlapNames(OBB.FromLocalBox(pos, loX, loY, loZ, hiX, hiY, hiZ, qx, qy, qz, qw),
+                    obstacles, null);
+                targets.Add((g, pos, hits));
+            }
+            else
+            {
+                // Fan placement: try slot i, i+1, ... until the landing box is
+                // collision-free (issue #34). Bounded at 32 attempts so a fully
+                // blocked neighbourhood reports instead of looping forever.
+                int fan = i;
+                bool placed = false;
+                WorldPos pos = default;
+                for (int attempt = 0; attempt < 32 && !placed; attempt++)
+                {
+                    if (!ComputePlacement(player, null, o.NearPlayerM ?? 0, fan,
+                        loX, loY, loZ, hiX, hiY, hiZ, qx, qy, qz, qw, out pos))
+                        break;
+                    var hits = OverlapNames(OBB.FromLocalBox(pos, loX, loY, loZ, hiX, hiY, hiZ, qx, qy, qz, qw),
+                        obstacles, justPlaced);
+                    if (hits.Count == 0) { placed = true; break; }
+                    CoreEnv.Info($"  ! fan slot {fan} for '{g.Name}' would overlap {FmtHits(hits)} - trying the next slot");
+                    fan++;
+                }
+                if (!placed)
+                {
+                    CoreEnv.Info($"  ! grid '{g.Name}': no collision-free fan slot within 32 attempts - skipped");
+                    continue;
+                }
+                if (fan != i)
+                    CoreEnv.Info($"  note: '{g.Name}' placed at fan slot {fan} (slots {i}..{fan - 1} collided)");
+                justPlaced.Add((g.Name, OBB.FromLocalBox(pos, loX, loY, loZ, hiX, hiY, hiZ, qx, qy, qz, qw)));
+                targets.Add((g, pos, null));
+            }
         }
 
-        int moved = 0;
-        foreach (var (g, pos) in targets)
+        int moved = 0, refused = 0;
+        foreach (var (g, pos, hits) in targets)
         {
+            if (hits != null && hits.Count > 0)
+            {
+                refused++;
+                if (o.DryRun)
+                    CoreEnv.Info($"[collision] '{g.Name}' -> {pos.X:F1}, {pos.Y:F1}, {pos.Z:F1} would overlap {FmtHits(hits)}");
+                else
+                    CoreEnv.Info($"[collision] '{g.Name}': refused - destination would overlap {FmtHits(hits)}");
+                continue;
+            }
             if (o.DryRun)
             {
                 string placement = o.To.HasValue
@@ -514,9 +592,13 @@ public static class SaveEngine
                 CoreEnv.Info($"  ! grid '{g.Name}': no WorldTransform component found, skipped");
             }
         }
-        CoreEnv.Info($"summary: {sel.Count} selected, {moved} moved.");
-        if (moved == 0) { CoreEnv.Info("nothing to write."); return 0; }
+        CoreEnv.Info($"summary: {sel.Count} selected, {moved} moved, {refused} refused (collision).");
         if (o.DryRun) { CoreEnv.Info("[dry-run] no files written."); return 0; }
+        if (moved == 0)
+        {
+            if (refused > 0) { CoreEnv.Error("every placement collided with an existing grid - nothing written."); return 1; }
+            CoreEnv.Info("nothing to write."); return 0;
+        }
         return WriteAndReport(bundle, saveDir, $"move ({moved} grids)",
             reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot), o.MasterFile);
     }
@@ -568,6 +650,45 @@ public static class SaveEngine
         newPos = new WorldPos(playerPos.Value.X + (D - pMin) * dx, playerPos.Value.Y, playerPos.Value.Z + (D - pMin) * dz);
         return true;
     }
+
+    /// <summary>Build a grid's world-space OBB (issue #34): its local extent box
+    /// (TryComputeGridLocalBox) rotated by the grid orientation (TryReadGridOrientation,
+    /// identity fallback) and anchored at the grid's position (origin fallback).
+    /// Returns false when no readable extent box exists, so the grid cannot be
+    /// collision-checked - callers note it rather than silently treating it as clear.</summary>
+    public static bool TryBuildGridOBB(GridInfo g, out OBB obb)
+    {
+        obb = default;
+        if (!TryComputeGridLocalBox(g.Eob, out double loX, out double loY, out double loZ,
+            out double hiX, out double hiY, out double hiZ, out _, out _, out _))
+            return false;
+        double qx = 0, qy = 0, qz = 0, qw = 1;
+        if (!TryReadGridOrientation(g.Eob, out qx, out qy, out qz, out qw))
+            qx = 0; qy = 0; qz = 0; qw = 1;
+        var pos = g.Position ?? new WorldPos(0, 0, 0);
+        obb = OBB.FromLocalBox(pos, loX, loY, loZ, hiX, hiY, hiZ, qx, qy, qz, qw);
+        return true;
+    }
+
+    /// <summary>Names of the obstacle / just-placed boxes a candidate OBB overlaps
+    /// (issue #34). Each hit carries name + grid index so duplicate names (two
+    /// 'FTUE Container's, etc.) stay distinguishable in the output.</summary>
+    private static List<string> OverlapNames(OBB cand, List<(GridInfo g, OBB obb)> obstacles,
+        List<(string name, OBB obb)> justPlaced)
+    {
+        var hits = new List<string>();
+        foreach (var (g, obb) in obstacles)
+            if (cand.Overlaps(obb)) hits.Add($"'{g.Name}' (#{g.Index})");
+        if (justPlaced != null)
+            foreach (var (name, obb) in justPlaced)
+                if (cand.Overlaps(obb)) hits.Add($"'{name}' (placed in this run)");
+        return hits;
+    }
+
+    /// <summary>Wording for a collision hit list: up to 3 names, then "+N more".</summary>
+    private static string FmtHits(List<string> hits) =>
+        hits.Count <= 3 ? string.Join(", ", hits)
+                        : string.Join(", ", hits.Take(3)) + $" and {hits.Count - 3} more";
 
     /// <summary>
     /// Load one grid's geometry for the GUI 3D viewer (issue #32): the same
@@ -624,6 +745,41 @@ public static class SaveEngine
             geo.HiX = hiX; geo.HiY = hiY; geo.HiZ = hiZ;
         }
         return geo;
+    }
+
+    /// <summary>Collision boxes for every grid in a save (issue #34): position,
+    /// orientation and local extent box per grid, as pure DTOs the GUI turns into
+    /// OBBs without touching game DLLs. Pure data - no console output.
+    /// excludeIndex drops one grid (the one being previewed/moved, which must
+    /// never count as its own obstacle). Throws on an unreadable save, exactly
+    /// like LoadGridGeometry.</summary>
+    public static GridBoxesView LoadGridBoxes(string saveDir, string masterFile, int? excludeIndex = null)
+    {
+        var bundle = DeserializeBundle(saveDir, masterFile);
+        var view = new GridBoxesView { Ok = true, PlayerPos = FindPlayerPosition(bundle) };
+        foreach (var g in EnumerateGrids(bundle))
+        {
+            if (excludeIndex.HasValue && g.Index == excludeIndex.Value) continue;
+            var row = new GridBoxRow
+            {
+                Index = g.Index,
+                Name = g.Name ?? "?",
+                HasPosition = g.Position.HasValue,
+                Position = g.Position ?? new WorldPos(0, 0, 0),
+            };
+            row.HasOrientation = TryReadGridOrientation(g.Eob, out double qx, out double qy, out double qz, out double qw);
+            if (!row.HasOrientation) { qx = 0; qy = 0; qz = 0; qw = 1; }
+            row.Qx = qx; row.Qy = qy; row.Qz = qz; row.Qw = qw;
+            if (TryComputeGridLocalBox(g.Eob, out double loX, out double loY, out double loZ,
+                out double hiX, out double hiY, out double hiZ, out _, out _, out _))
+            {
+                row.HasBox = true;
+                row.LoX = loX; row.LoY = loY; row.LoZ = loZ;
+                row.HiX = hiX; row.HiY = hiY; row.HiZ = hiZ;
+            }
+            view.Rows.Add(row);
+        }
+        return view;
     }
 
     /// <summary>

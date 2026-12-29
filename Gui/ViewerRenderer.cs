@@ -38,6 +38,7 @@ public sealed class ViewerToggles
     public bool ShowPlayer = true;
     public bool ShowLink = true;
     public bool ShowOriginMarker = true;
+    public bool ShowNearbyGrids = true;   // nearby grids' collision boxes (issue #34)
 }
 
 /// <summary>
@@ -79,6 +80,12 @@ public sealed class ViewerScene
     public List<double[]> GhostBlockCorners;   // ghost block corners, scene space
     public List<double[]> GhostBoxEdges;       // 12 edges: [x1,y1,z1,x2,y2,z2], scene space
     public WorldPos GhostCenterScene;          // ghost world-box midpoint, scene space
+
+    // Nearby grids as collision boxes (issue #34): every OTHER grid's OBB in scene
+    // space, plus whether the ghost's box overlaps it. Filled by the viewer form
+    // after Build; empty for the save viewer and the blueprint viewer.
+    public readonly List<ViewerOtherBox> OtherBoxes = new();
+    public bool GhostColliding;                // true when the ghost overlaps >= 1 OtherBox
 
     /// <summary>Build the renderable scene for one grid; ghostWorld = preview target
     /// (world coordinates), or null for no preview.</summary>
@@ -202,8 +209,9 @@ public sealed class ViewerScene
         return s;
     }
 
-    // The 12 box edges as corner-index pairs differing in exactly one bit.
-    private static readonly int[][] BoxEdgePairs =
+    // The 12 box edges as corner-index pairs differing in exactly one bit
+    // (shared with ViewerForm's collision boxes).
+    internal static readonly int[][] BoxEdgePairs =
     {
         new[] { 0, 1 }, new[] { 2, 3 }, new[] { 4, 5 }, new[] { 6, 7 },   // along x
         new[] { 0, 2 }, new[] { 1, 3 }, new[] { 4, 6 }, new[] { 5, 7 },   // along y
@@ -227,6 +235,18 @@ public sealed class ViewerScene
         }
         return c;
     }
+}
+
+/// <summary>One nearby grid drawn as a wireframe collision box (issue #34).
+/// Corners use the same corner-bit layout as blocks: k&amp;1 -> x hi/lo, k&amp;2 -> y,
+/// k&amp;4 -> z. Edges: 12 pairs [x1,y1,z1,x2,y2,z2], scene space.</summary>
+public sealed class ViewerOtherBox
+{
+    public string Name = "?";
+    public int Index;
+    public readonly double[] Corners = new double[24];   // scene space
+    public readonly List<double[]> Edges = new();
+    public bool OverlapsGhost;
 }
 
 /// <summary>Pure software 3D renderer (GDI+). Render returns a Bitmap and opens no
@@ -261,6 +281,10 @@ public static class ViewerRenderer
     private static readonly Color TextColor        = Color.FromArgb(230, 237, 243);     // --text
     private static readonly Color GhostOriginColor = Color.FromArgb(240, 160, 48);      // --ghost
     private static readonly Color OriginMarkerColor = Color.FromArgb(240, 96, 220);     // --origin (magenta)
+    // Issue #34 collision boxes: dim steel for nearby grids, warning red for overlaps.
+    private static readonly Color OtherBoxColor      = Color.FromArgb(150, 162, 176);
+    private static readonly Color OtherBoxLabelColor = Color.FromArgb(172, 182, 194);
+    private static readonly Color CollisionColor     = Color.FromArgb(248, 90, 90);
 
     /// <summary>Distance wording identical to grid-viewer.html's fmtDist.</summary>
     public static string FmtDist(double d)
@@ -442,16 +466,43 @@ public static class ViewerRenderer
             using var font = new Font("Segoe UI", 8.5f);
             using var textBrush = new SolidBrush(TextColor);
 
-            // Ghost box edges drawn on top.
+            // Ghost box edges drawn on top - red when the ghost collides (issue #34).
             if (toggles.ShowGhost && scene.GhostBoxEdges != null)
             {
-                using var edgePen = new Pen(GhostStroke, 1.5f);
+                using var edgePen = new Pen(scene.GhostColliding ? CollisionColor : GhostStroke, 1.5f);
                 foreach (var e in scene.GhostBoxEdges)
                 {
                     var a = ToView(e[0], e[1], e[2], eye, right, up, fwd);
                     var b = ToView(e[3], e[4], e[5], eye, right, up, fwd);
                     if (ClipSegment(a, b, out var qa, out var qb))
                         g.DrawLine(edgePen, Project(qa, focal, width, height), Project(qb, focal, width, height));
+                }
+            }
+
+            // Nearby grids as collision wireframes (issue #34): dim steel when the
+            // ghost is clear, warning red when it overlaps; name label at the center.
+            if (toggles.ShowNearbyGrids && scene.OtherBoxes.Count > 0)
+            {
+                foreach (var box in scene.OtherBoxes)
+                {
+                    var nbColor = box.OverlapsGhost ? CollisionColor : OtherBoxColor;
+                    using var nbPen = new Pen(nbColor, 1.2f);
+                    foreach (var e in box.Edges)
+                    {
+                        var a = ToView(e[0], e[1], e[2], eye, right, up, fwd);
+                        var b = ToView(e[3], e[4], e[5], eye, right, up, fwd);
+                        if (ClipSegment(a, b, out var qa, out var qb))
+                            g.DrawLine(nbPen, Project(qa, focal, width, height), Project(qb, focal, width, height));
+                    }
+                    double nbCx = 0, nbCy = 0, nbCz = 0;
+                    for (int k = 0; k < 8; k++) { nbCx += box.Corners[k * 3]; nbCy += box.Corners[k * 3 + 1]; nbCz += box.Corners[k * 3 + 2]; }
+                    var nbV = ToView(nbCx / 8, nbCy / 8, nbCz / 8, eye, right, up, fwd);
+                    if (nbV.Z >= NearZ)
+                    {
+                        var nbP = Project(nbV, focal, width, height);
+                        using var nbBrush = new SolidBrush(box.OverlapsGhost ? CollisionColor : OtherBoxLabelColor);
+                        g.DrawString($"{box.Name} #{box.Index}", font, nbBrush, nbP.X + 4, nbP.Y - 12);
+                    }
                 }
             }
 

@@ -166,6 +166,35 @@ public sealed class GridGeometryBundle
     public WorldPos? PlayerPos;
 }
 
+/// <summary>One grid's collision-box inputs (issue #34): position, orientation and
+/// local extent box - everything needed to build the grid's oriented bounding box,
+/// with no game-DLL types. Produced by SaveEngine.LoadGridBoxes for the move
+/// preview; the GUI turns rows into OBBs via OBB.FromLocalBox.</summary>
+public sealed class GridBoxRow
+{
+    public int Index;
+    public string Name = "?";
+    /// <summary>False when the grid entity carries no world position (box then unplaceable).</summary>
+    public bool HasPosition;
+    public WorldPos Position;
+    public bool HasOrientation;
+    public double Qx, Qy, Qz, Qw;
+    /// <summary>False when no readable direct blocks contributed an extent box.</summary>
+    public bool HasBox;
+    public double LoX, LoY, LoZ, HiX, HiY, HiZ;
+}
+
+/// <summary>All grids' collision boxes in a save (issue #34), for the move preview.
+/// Pure data - no console output. excludeIndex drops one grid (the one being
+/// previewed/moved, which must never count as its own obstacle).</summary>
+public sealed class GridBoxesView
+{
+    public bool Ok;
+    public string Error;
+    public WorldPos? PlayerPos;
+    public List<GridBoxRow> Rows = new();
+}
+
 /// <summary>Result of listing a save's grids for the GUI.</summary>
 public sealed class GridListView
 {
