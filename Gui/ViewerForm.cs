@@ -28,7 +28,16 @@ internal sealed class ViewerForm : Form
     public ViewerForm(GridGeometryBundle geo, WorldPos? ghostWorld, string statusText,
         IReadOnlyList<GridBoxRow> otherBoxes = null)
     {
-        _scene = ViewerScene.Build(geo, ghostWorld);
+        // Baked block models (issue #33): resolve each block definition to a mesh when the
+        // game content cache is available; otherwise Build falls back to plain boxes.
+        BlockModelLibrary models = null;
+        try
+        {
+            var lib = new BlockModelLibrary();
+            if (lib.Available) models = lib;
+        }
+        catch { models = null; }
+        _scene = ViewerScene.Build(geo, ghostWorld, models);
         _hasGhost = ghostWorld.HasValue;
 
         // Collision boxes (issue #34): the ghost's OBB against every other grid's
@@ -156,6 +165,13 @@ internal sealed class ViewerForm : Form
 
         var toggles = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new Padding(0, 0, 0, 8) };
         var chkGrid = new CheckBox { Text = "Show grid", Checked = true, AutoSize = true };
+        var chkModels = new CheckBox
+        {
+            Text = "Show block models (issue #33)",
+            Checked = true,
+            Enabled = _scene.MeshBlocks.Count > 0,
+            AutoSize = true,
+        };
         var chkGhost = new CheckBox { Text = "Show preview (ghost)", Checked = _hasGhost, Enabled = _hasGhost, AutoSize = true };
         var chkPlayer = new CheckBox { Text = "Show player marker", Checked = true, AutoSize = true };
         var chkLink = new CheckBox { Text = "Show player-grid link", Checked = true, AutoSize = true };
@@ -167,11 +183,13 @@ internal sealed class ViewerForm : Form
             AutoSize = true,
         };
         chkGrid.CheckedChanged += (_, _) => { _toggles.ShowGrid = chkGrid.Checked; _canvas?.Invalidate(); };
+        chkModels.CheckedChanged += (_, _) => { _toggles.ShowBlockModels = chkModels.Checked; _canvas?.Invalidate(); };
         chkGhost.CheckedChanged += (_, _) => { _toggles.ShowGhost = chkGhost.Checked; _canvas?.Invalidate(); };
         chkPlayer.CheckedChanged += (_, _) => { _toggles.ShowPlayer = chkPlayer.Checked; _canvas?.Invalidate(); };
         chkLink.CheckedChanged += (_, _) => { _toggles.ShowLink = chkLink.Checked; _canvas?.Invalidate(); };
         chkNearby.CheckedChanged += (_, _) => { _toggles.ShowNearbyGrids = chkNearby.Checked; _canvas?.Invalidate(); };
         toggles.Controls.Add(chkGrid);
+        toggles.Controls.Add(chkModels);
         toggles.Controls.Add(chkGhost);
         toggles.Controls.Add(chkPlayer);
         toggles.Controls.Add(chkLink);

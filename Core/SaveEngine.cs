@@ -1615,6 +1615,20 @@ public static class SaveEngine
         return TryFindPosition(hint, 0, out x, out y, out z);
     }
 
+    /// <summary>Reads a child block's orientation quaternion relative to the grid frame from its
+    /// ChildTransform component (field chain TransformWithEulerHint -> Orientation). Mirror of
+    /// TryReadBlockLocalPosition using TryFindQuaternion (issue #33). Returns false when
+    /// unreadable; the caller treats the block as identity-rotated.</summary>
+    public static bool TryReadBlockLocalOrientation(object childTransformComp, out double qx, out double qy, out double qz, out double qw)
+    {
+        qx = 0; qy = 0; qz = 0; qw = 1;
+        if (childTransformComp == null) return false;
+        object hint = null;
+        try { hint = childTransformComp.GetType().GetField("TransformWithEulerHint", ProbeFieldFlags)?.GetValue(childTransformComp); } catch { hint = null; }
+        if (hint == null) return false;
+        return TryFindQuaternion(hint, 0, out qx, out qy, out qz, out qw);
+    }
+
     /// <summary>Writes a child entity's grid-local position into its ChildTransform component.
     /// Exact mirror of TryReadBlockLocalPosition: same field chain (TransformWithEulerHint) and
     /// the same search order as TryFindPosition (direct "Position" field first, then recurse into
@@ -1771,7 +1785,10 @@ public static class SaveEngine
                 s = PcUResearch.BlockSizes.ByCompositeGuid[guid];
             else { s = PcUResearch.BlockSizes.DefaultSizeMeters; unknownSizeCount++; }
 
-            blocks.Add(new BlockGeometry { X = x, Y = y, Z = z, Size = s, Guid = guid ?? "?" });
+            var bg = new BlockGeometry { X = x, Y = y, Z = z, Size = s, Guid = guid ?? "?" };
+            bg.HasOrientation = TryReadBlockLocalOrientation(childTransform, out double bx, out double by, out double bz, out double bw);
+            if (bg.HasOrientation) { bg.Qx = bx; bg.Qy = by; bg.Qz = bz; bg.Qw = bw; }
+            blocks.Add(bg);
         }
         return blocks.Count > 0;
     }

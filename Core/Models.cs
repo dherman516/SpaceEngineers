@@ -143,6 +143,12 @@ public sealed class BlockGeometry
     public double X, Y, Z;
     public double Size;
     public string Guid = "?";
+    /// <summary>Per-block orientation relative to the grid frame (issue #33): the block's
+    /// ChildTransform quaternion. False when unreadable - treat as identity. Extracted block
+    /// models are rotated by this; box rendering ignores it (boxes stay axis-aligned in the
+    /// grid frame, matching grid-viewer.html).</summary>
+    public bool HasOrientation;
+    public double Qx, Qy, Qz, Qw;
 }
 
 /// <summary>Grid geometry bundle for the export CLI and the GUI 3D viewer (issue #32): world transform + per-block data.</summary>
@@ -164,6 +170,27 @@ public sealed class GridGeometryBundle
     public bool HasBox;
     public double LoX, LoY, LoZ, HiX, HiY, HiZ;
     public WorldPos? PlayerPos;
+}
+
+/// <summary>One LOD of an extracted block model (issue #33): a triangle soup in model-local
+/// space (meters), re-centered so the mesh's bounding-box center sits at the origin. Pure data
+/// - the GUI renders it without touching game DLLs.</summary>
+public sealed class BlockModelMesh
+{
+    public double[] Positions = Array.Empty<double>();   // xyz triples, length 3*vertexCount
+    public int[] Indices = Array.Empty<int>();           // triangle list, length must be a multiple of 3
+    public double Radius;                               // bounding-sphere radius from the origin
+}
+
+/// <summary>Extracted geometry for one block definition (issue #33). HasMesh=false means the
+/// definition carries no baked mesh (procedural armor blocks, unknown) - the viewer falls back
+/// to its box. Lods[0] is the finest level; higher indices are coarser distance tiers.</summary>
+public sealed class BlockModel
+{
+    public string Guid = "?";
+    public bool HasMesh;
+    public string SourceFile = "";   // model file name, for diagnostics
+    public List<BlockModelMesh> Lods = new();
 }
 
 /// <summary>One grid's collision-box inputs (issue #34): position, orientation and
