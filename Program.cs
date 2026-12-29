@@ -172,8 +172,9 @@ internal static class Program
                 case "clear-debug-flag": case "clear-debug": return ClearDebugFlag(saveDir, opts.DryRun);
                 case "findstring": return CmdFindString(saveDir, positional.Count > 2 ? positional[2] : null);
                 case "clone": return CmdClone(saveDir, positional.Count > 2 ? positional[2] : null);
+                case "session-name-route": return CmdSessionNameRoute(saveDir, positional.Count > 2 ? positional[2] : null);
                 default:
-                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | bbox | export | models | anchor | delete | move | power-off | detectors-off | clear-debug-flag | findstring | clone | session | session-attrib | session-inspect | session-roundtrip");
+                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | bbox | export | models | anchor | delete | move | power-off | detectors-off | clear-debug-flag | findstring | clone | session | session-attrib | session-inspect | session-roundtrip | session-name-route");
                     return 1;
             }
         }
@@ -2138,6 +2139,23 @@ internal static class Program
         Console.WriteLine($"Renaming display name -> '{newName}'");
         int rc = SaveEngine.SetDisplayName(ci, newName, "clone");
         if (rc != 0) return rc;
+
+        // issue #5: the save name ALSO lives inside sessioncomponents.vrb
+        // (GameSaveInfoSessionObjectBuilder.SaveName). Patch it so the clone's
+        // internal name matches the new folder / display name.
+        string sessPath = Path.Combine(destDir, "sessioncomponents.vrb");
+        if (File.Exists(sessPath))
+        {
+            Console.WriteLine($"Patching internal save name in sessioncomponents.vrb -> '{newName}'");
+            int patched = SaveEngine.PatchSessionSaveName(sessPath, newName);
+            if (patched < 0)
+            {
+                Console.Error.WriteLine("failed to patch the internal save name; the clone would still show the old name in-game.");
+                return 2;
+            }
+            if (patched == 0)
+                Console.WriteLine("note: no internal save-name carrier found in sessioncomponents.vrb; skipped.");
+        }
 
         if (SaveEngine.ReadFlag(ci) == true)
         {

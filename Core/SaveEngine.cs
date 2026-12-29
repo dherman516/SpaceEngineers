@@ -2497,6 +2497,193 @@ public static class SaveEngine
         return ok ? 0 : 2;
     }
 
+    // ========================================================================
+    // issue #5 diagnostic: the save name ALSO lives inside sessioncomponents.vrb
+    // as a string in the SessionComponentsSnapshot graph (~byte 0xFF6 of the
+    // decompressed MainChunk). clone renames .container-info but not this internal
+    // copy. A FIELD-ONLY breadth-first walk locates the carrier string field;
+    // fields avoid the property-getter reflection crash (0x80131506) that blocked
+    // the earlier deep scan.
+    // ========================================================================
+
+    /// <summary>Locates every ComponentInfo whose ObjectBuilder carries a SaveName
+    /// string field (GameSaveInfoSessionObjectBuilder.SaveName — the save's internal
+    /// name, issue #5). Returns the (ObjectBuilder, field) pairs to read or set.</summary>
+    private static List<(object ob, System.Reflection.FieldInfo f)> SaveNameCarriers(object snapshot, Type snapType)
+    {
+        var carriers = new List<(object, System.Reflection.FieldInfo)>();
+        var componentsField = snapType.GetField("Components", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        if (componentsField?.GetValue(snapshot) is not Array comps) return carriers;
+        for (int i = 0; i < comps.Length; i++)
+        {
+            object comp = comps.GetValue(i);
+            if (comp == null) continue;
+            var obField = comp.GetType().GetField("ObjectBuilder", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            object ob = obField?.GetValue(comp);
+            if (ob == null) continue;
+            var nameField = ob.GetType().GetField("SaveName", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (nameField != null && nameField.FieldType == typeof(string))
+                carriers.Add((ob, nameField));
+        }
+        return carriers;
+    }
+
+    /// <summary>Renames the save's internal name stored in sessioncomponents.vrb
+    /// (issue #5). The name lives in GameSaveInfoSessionObjectBuilder.SaveName. Loads
+    /// the snapshot, sets every SaveName carrier to newName, rewrites the file with an
+    /// identity id map, validates the temp re-reads with the new name, then replaces
+    /// the original. Returns carriers patched, 0 if none found, -1 on failure.</summary>
+    public static int PatchSessionSaveName(string path, string newName)
+    {
+        Type snapType; LoggingEntityProxy logProxy; object snapshot;
+        try { snapshot = ReadSessionSnapshot(path, out snapType, out logProxy); }
+        catch (Exception ex) { CoreEnv.Error(ex.Message); return -1; }
+
+        var carriers = SaveNameCarriers(snapshot, snapType);
+        if (carriers.Count == 0) return 0;
+        foreach (var (ob, f) in carriers) f.SetValue(ob, newName);
+
+        var idToStub = new Dictionary<int, Keen.VRage.DCS.Components.Entity>(logProxy.Inner.IdToEntity);
+        var idRemap = new Dictionary<int, int>();
+        foreach (int id in idToStub.Keys) idRemap[id] = id;
+        var lastIdField = typeof(Keen.VRage.DCS.Serialization.EntityProxySerializationContext)
+            .GetField("_lastId", BindingFlags.NonPublic | BindingFlags.Instance);
+        int newLastId = (int)lastIdField.GetValue(logProxy.Inner);
+
+        string tmp = path + ".new";
+        try
+        {
+            WriteSessionSnapshot(snapshot, snapType, tmp, idToStub, idRemap, newLastId);
+            Type vType; LoggingEntityProxy vProxy;
+            object vSnapshot = ReadSessionSnapshot(tmp, out vType, out vProxy);
+            var vCarriers = SaveNameCarriers(vSnapshot, vType);
+            bool ok = vCarriers.Count == carriers.Count;
+            if (ok) foreach (var (ob, f) in vCarriers) if (!newName.Equals((string)f.GetValue(ob))) { ok = false; break; }
+            if (!ok)
+            {
+                CoreEnv.Error("patched session file failed validation (SaveName not updated)");
+                try { File.Delete(tmp); } catch { }
+                return -1;
+            }
+            File.Move(tmp, path, overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            CoreEnv.Error($"session save-name patch failed: {ex.Message}");
+            return -1;
+        }
+        return carriers.Count;
+    }
+
+    private sealed class RefObjComparer : IEqualityComparer<object>
+    {
+        public new bool Equals(object a, object b) => ReferenceEquals(a, b);
+        public int GetHashCode(object obj) =>
+            obj == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
+    }
+
+    /// <summary>Field-only breadth-first walk of the object graph. Records every
+    /// path whose value is a string containing needle (or every non-empty string
+    /// when needle is empty). Reference cycle-guarded, node- and hit-capped.</summary>
+    private static void NameRouteScan(object root, string needle,
+        List<string> hits, ref int nodes, int nodeCap, int hitCap, bool dumpAll)
+    {
+        var visited = new HashSet<object>(new RefObjComparer());
+        var queue = new Queue<(object obj, string label)>();
+        queue.Enqueue((root, "snapshot"));
+        while (queue.Count > 0 && nodes < nodeCap && hits.Count < hitCap)
+        {
+            var (obj, label) = queue.Dequeue();
+            if (obj == null || !visited.Add(obj)) continue;
+            nodes++;
+            if (obj is string s)
+            {
+                bool take = dumpAll
+                    ? s.Trim().Length > 0
+                    : (needle.Length > 0 && s.IndexOf(needle, StringComparison.Ordinal) >= 0);
+                if (take) hits.Add(label + " = \"" + Trunc(s, 80) + "\"");
+                continue;
+            }
+            Type t = obj.GetType();
+            if (t.IsPrimitive || t.IsEnum || obj is Type || obj is Delegate) continue;
+            if (obj is System.Array arr)
+            {
+                for (int i = 0; i < arr.Length; i++)
+                {
+                    object e = arr.GetValue(i);
+                    if (e != null && !visited.Contains(e)) queue.Enqueue((e, label + "[" + i + "]"));
+                }
+                continue;
+            }
+            if (obj is System.Collections.IEnumerable)
+            {
+                int idx = 0;
+                try
+                {
+                    foreach (object e in (System.Collections.IEnumerable)obj)
+                    {
+                        if (e != null && !visited.Contains(e)) queue.Enqueue((e, label + "[" + (idx++) + "]"));
+                    }
+                }
+                catch { /* hostile or non-iterable */ }
+                continue;
+            }
+            foreach (var f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                if (f.IsStatic) continue;
+                object v;
+                try { v = f.GetValue(obj); } catch { continue; }
+                if (v != null && !visited.Contains(v)) queue.Enqueue((v, label + "." + f.Name));
+            }
+        }
+    }
+
+    /// <summary>Diagnostic for issue #5: load sessioncomponents.vrb and locate the
+    /// internal save-name string. With a needle, prints every field path whose
+    /// string value contains it; without one, dumps candidate strings. Read-only.</summary>
+    public static int CmdSessionNameRoute(string saveDir, string needle)
+    {
+        string path = Path.Combine(saveDir, "sessioncomponents.vrb");
+        if (!File.Exists(path)) { CoreEnv.Error($"no sessioncomponents.vrb in '{saveDir}'"); return 1; }
+        Type snapType; LoggingEntityProxy logProxy; object snapshot;
+        try { snapshot = ReadSessionSnapshot(path, out snapType, out logProxy); }
+        catch (Exception ex) { CoreEnv.Error(ex.Message); return 2; }
+        CoreEnv.Info($"snapshot type: {snapType.FullName}");
+        foreach (var f in snapType.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            CoreEnv.Info($"  field {f.Name}: {f.FieldType.Name}");
+        foreach (var p in snapType.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            CoreEnv.Info($"  prop  {p.Name}: {p.PropertyType.Name}");
+        var hits = new List<string>();
+        int nodes = 0;
+        bool dumpAll = string.IsNullOrWhiteSpace(needle);
+        NameRouteScan(snapshot, needle ?? "", hits, ref nodes, 300_000, 200, dumpAll);
+        CoreEnv.Info($"scanned {nodes:N0} nodes; {hits.Count} string hit(s)" + (dumpAll ? " (dump mode)" : $" containing '{needle}'"));
+        foreach (var h in hits) CoreEnv.Info("  " + h);
+        // Focused: identify every ComponentInfo whose ObjectBuilder carries a SaveName field.
+        var componentsField = snapType.GetField("Components", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        if (componentsField?.GetValue(snapshot) is Array comps)
+        {
+            int carriers = 0;
+            for (int i = 0; i < comps.Length; i++)
+            {
+                object comp = comps.GetValue(i);
+                if (comp == null) continue;
+                var obField = comp.GetType().GetField("ObjectBuilder", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                object ob = obField?.GetValue(comp);
+                if (ob == null) continue;
+                var nameField = ob.GetType().GetField("SaveName", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (nameField != null)
+                {
+                    carriers++;
+                    CoreEnv.Info($"  SaveName[{i}]: {ob.GetType().Name}.SaveName = \"{nameField.GetValue(ob)}\"");
+                }
+            }
+            CoreEnv.Info($"SaveName carriers: {carriers} of {comps.Length} components");
+        }
+        return 0;
+    }
+
     /// <summary>Test command: read sessioncomponents.vrb, write it back with an
     /// identity id map to a .new temp file, re-read and compare structure. PASS
     /// deletes the temp file and returns 0; FAIL keeps it and returns 2. Proves
