@@ -2350,12 +2350,7 @@ public static class SaveEngine
     {
         int n = 0;
         if (depth > 64) return 0;
-        foreach (var c in ComponentsOf(eob))
-        {
-            if (c == null) continue;
-            string tn = c.GetType().Name;
-            if (tn == "BreakableBlockObjectBuilder" || tn == "PowerableBlockObjectBuilder") { n++; break; }
-        }
+        if (IsBlockEntity(eob)) n++;
         foreach (var c in ComponentsOf(eob))
         {
             if (c == null || c.GetType().Name != "HierarchyComponentObjectBuilder") continue;
@@ -2364,6 +2359,30 @@ public static class SaveEngine
                 n += CountBlockDescendants(child, depth + 1);
         }
         return n;
+    }
+
+    /// <summary>
+    /// Issue #45: whether a grid descendant counts as a block. True if it carries a block
+    /// component (Breakable / Powerable / Functional / CubeBlock) OR its definition GUID
+    /// resolves in the PCU cost table. The GUID arm mirrors SumGridPcu's primary key; the
+    /// component arm adds the structural/functional blocks the sibling block-detection counts,
+    /// so the Blocks column stops undercounting grids whose blocks are GUID-identified or
+    /// structural-only (e.g. the Aquila debris grids reported Blocks=0 / PCU&gt;0). This accepts
+    /// a superset of SumGridPcu's block set, so Blocks never undercounts what PCU sees.
+    /// Field-only reads; never invokes unknown property getters.
+    /// </summary>
+    private static bool IsBlockEntity(EntityObjectBuilder eob)
+    {
+        if (eob == null) return false;
+        foreach (var c in ComponentsOf(eob))
+        {
+            if (c == null) continue;
+            string tn = c.GetType().Name;
+            if (tn == "BreakableBlockObjectBuilder" || tn == "PowerableBlockObjectBuilder"
+                || tn == "FunctionalBlockObjectBuilder" || tn == "CubeBlockObjectBuilder") return true;
+        }
+        string guid = DefinitionGuidOf(eob);
+        return guid != null && PcUResearch.PcUCosts.TryGetPcu(guid, out _);
     }
 
     /// <summary>
