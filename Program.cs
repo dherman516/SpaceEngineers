@@ -164,6 +164,7 @@ internal static class Program
                 case "bbox": return CmdBbox(saveDir, opts);
                 case "export": return CmdExportGeometry(saveDir, opts);
                 case "models": return CmdModels(saveDir, opts);
+                case "prepare-textures": case "preparetextures": case "prep-textures": return CmdPrepareTextures(saveDir, opts);
                 case "anchor": return CmdAnchor(saveDir, opts);
                 case "delete": return CmdDelete(saveDir, opts);
                 case "move": return CmdMove(saveDir, opts);
@@ -177,7 +178,7 @@ internal static class Program
                 case "projected-inspect": case "projectedinspect":
                     return SaveEngine.CmdProjectedInspect(saveDir, positional.Count > 2 ? positional[2] : null);
                 default:
-                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | bbox | export | models | anchor | delete | move | power-off | detectors-off | fix-grid | clear-debug-flag | findstring | clone | session | session-attrib | session-inspect | session-roundtrip | session-name-route | projected-inspect");
+                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | bbox | export | models | prepare-textures | anchor | delete | move | power-off | detectors-off | fix-grid | clear-debug-flag | findstring | clone | session | session-attrib | session-inspect | session-roundtrip | session-name-route | projected-inspect");
                     return 1;
             }
         }
@@ -1011,6 +1012,102 @@ internal static class Program
         }
         return 0;
     }
+
+    // ========================================================================
+    // texture prepare/cache (issue #43 part 2): resolve every block material's
+    // DDS textures on a grid and copy them into the local texture cache, so the
+    // GPU renderer can bind them without re-walking the game content tree. This
+    // is the offline "prepare" half of the texturing work; rendering lands later.
+    // Read-only on the save; writes only to the cache directory.
+    // ========================================================================
+    private static int CmdPrepareTextures(string saveDir, Options o)
+    {
+        if (string.IsNullOrWhiteSpace(o.Grid))
+        {
+            Console.Error.WriteLine("'prepare-textures' needs --grid <index|name> (indices/names come from 'grids').");
+            return 1;
+        }
+
+        var geo = LoadGridGeometry(saveDir, o.MasterFile, o.Grid);
+        if (!geo.Ok) { Console.Error.WriteLine(geo.Error); return 3; }
+
+        var lib = new BlockModelLibrary();
+        if (!lib.Available)
+        {
+            Console.Error.WriteLine("content root / contentcache-mapping.tsv not found (is --gamedir correct?).");
+            return 3;
+        }
+
+        var byGuid = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var b in geo.Blocks)
+        {
+            string g = b.Guid ?? "?";
+            byGuid[g] = byGuid.GetValueOrDefault(g) + 1;
+        }
+
+        var cache = new TextureCache();
+        int texturedBlocks = 0, texturedDefs = 0, plainBlocks = 0, plainDefs = 0;
+        int ddsResolved = 0, ddsMissed = 0;
+        var resolvedMaterials = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var kv in byGuid)
+        {
+            var model = lib.GetModel(kv.Key);
+            if (model.MaterialGuids.Count == 0) { plainBlocks += kv.Value; plainDefs++; continue; }
+            texturedBlocks += kv.Value; texturedDefs++;
+
+            foreach (var mg in model.MaterialGuids)
+            {
+                var tex = lib.ResolveMaterialTextures(mg);
+                bool any = !string.IsNullOrEmpty(tex.ColorMetalPath) || !string.IsNullOrEmpty(tex.NormalRoughnessPath) || !string.IsNullOrEmpty(tex.ExtensionsPath);
+                if (any) resolvedMaterials.Add(mg);
+                foreach (var (g, p) in new[]
+                {
+                    (tex.ColorMetalGuid, tex.ColorMetalPath),
+                    (tex.NormalRoughnessGuid, tex.NormalRoughnessPath),
+                    (tex.ExtensionsGuid, tex.ExtensionsPath),
+                })
+                {
+                    if (string.IsNullOrEmpty(p)) { ddsMissed++; continue; }
+                    ddsResolved++;
+                    if (cache.EnsureCached(g, p) == null) ddsMissed++;
+                }
+            }
+        }
+        cache.SaveManifest();
+
+        long cacheBytes = 0;
+        var formatCounts = new Dictionary<int, int>();
+        foreach (var e in cache.Entries)
+        {
+            cacheBytes += e.Bytes;
+            formatCounts[e.DxgiFormat] = formatCounts.GetValueOrDefault(e.DxgiFormat) + 1;
+        }
+
+        Console.WriteLine($"prepare-textures for grid #{geo.GridIndex} '{geo.GridName}': {geo.Blocks.Count} blocks, {byGuid.Count} distinct definitions");
+        Console.WriteLine($"  textured (.vrm with materials):   {texturedBlocks,5} blocks / {texturedDefs,3} defs");
+        Console.WriteLine($"  no materials (armor/box/miss):    {plainBlocks,5} blocks / {plainDefs,3} defs");
+        Console.WriteLine($"  distinct materials with textures: {resolvedMaterials.Count,4}");
+        Console.WriteLine($"  DDS references resolved:          {ddsResolved,5}  (unresolved: {ddsMissed})");
+        Console.WriteLine($"  unique textures in cache:         {cache.CachedCount,5}");
+        Console.WriteLine($"  cache size:                       {cacheBytes:N0} bytes");
+        if (formatCounts.Count > 0)
+        {
+            var parts = formatCounts.OrderByDescending(k => k.Value).Select(k => $"{DdsFormatName(k.Key)}={k.Value}");
+            Console.WriteLine($"  DXGI formats (cached):         {string.Join("  ", parts)}");
+        }
+        Console.WriteLine($"  cache dir: {cache.CacheDir}");
+        return 0;
+    }
+
+    private static string DdsFormatName(int f) => f switch
+    {
+        71 => "BC1", 72 => "BC1_sRGB", 73 => "BC2", 74 => "BC2_sRGB",
+        75 => "BC3", 76 => "BC3_sRGB", 77 => "BC4", 78 => "BC4_SN",
+        79 => "BC5", 80 => "BC5_SN", 95 => "BC6H_UF", 96 => "BC6H_SF",
+        98 => "BC7", 99 => "BC7_sRGB",
+        _ => "fmt" + f,
+    };
 
     private static string TruncFile(string s) =>
         string.IsNullOrEmpty(s) ? "(none)" : (s.Length <= 42 ? s : s.Substring(0, 39) + "...");
@@ -2211,6 +2308,10 @@ EDIT COMMANDS (modify only the target file; a backup is taken first)
   models                     Issue #33 probe: resolve each block definition to its baked model and
                              report mesh/armor/miss counts plus LOD triangle totals (the geometry the
                              3D viewer would draw). --grid <index|name>. Read-only.
+  prepare-textures           Issue #43 part 2 prepare step: resolve each block material's DDS
+                             textures and copy them into a local cache (%LOCALAPPDATA%\SE2SaveEditor
+                             \texture-cache) for the 3D viewer's renderer. --grid <index|name>.
+                             Read-only on the save; writes only to the cache directory.
   anchor                     Research probe (issue #17): determine empirically whether block anchors
                              sit at a volume corner or the center. Scans grids (default: all, or
                              --grid <index|name>), groups known-size identity-rotated blocks sharing
@@ -2295,7 +2396,7 @@ MOVE OPTIONS
 
 OTHER OPTIONS
   --dry-run                  Print what would change; write nothing.
-  --grid <index|name>        Grid for the 'blocks', 'bbox', 'export', 'models' and 'anchor' commands (index from 'grids', or exact name).
+  --grid <index|name>        Grid for the 'blocks', 'bbox', 'export', 'models', 'prepare-textures' and 'anchor' commands (index from 'grids', or exact name).
   --fields                   With 'blocks': also dump component fields/properties and per-block
                              health detail (fractures/damaged count, HealthIntegrity) of sample blocks.
   --gamedir <dir>            Override the Game2 directory.

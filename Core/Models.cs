@@ -200,6 +200,25 @@ public sealed class BlockModel
     public bool HasMesh;
     public string SourceFile = "";   // model file name, for diagnostics
     public List<BlockModelMesh> Lods = new();
+    /// <summary>Material GUIDs referenced by the baked .vrm mesh (issue #43 part 2): the
+    /// de-duplicated values of ModelData.MaterialAssignments. Empty for armor / unresolved
+    /// models. The texture layer resolves each to its PBR material def + DDS textures.</summary>
+    public List<string> MaterialGuids = new();
+}
+
+/// <summary>The DDS textures one mesh material references (issue #43 part 2). Each channel is a
+/// texture GUID plus the resolved absolute DDS path (empty when absent or unresolved). Pure data -
+/// the renderer binds these without touching game DLLs.</summary>
+public sealed class BlockMaterialTextures
+{
+    public string MaterialGuid = "";        // PBR material definition GUID
+    public string SourceDef = "";           // PBR .def file name, for diagnostics
+    public string ColorMetalGuid = "";      // albedo + metallic texture GUID
+    public string ColorMetalPath = "";      // albedo + metallic DDS path
+    public string NormalRoughnessGuid = ""; // normal + roughness texture GUID
+    public string NormalRoughnessPath = ""; // normal + roughness DDS path
+    public string ExtensionsGuid = "";      // detail / overlay texture GUID
+    public string ExtensionsPath = "";      // detail / overlay DDS path
 }
 
 /// <summary>One grid's collision-box inputs (issue #34): position, orientation and
