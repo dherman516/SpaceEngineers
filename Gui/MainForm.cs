@@ -993,6 +993,20 @@ internal sealed class MainForm : Form
                 return;
             }
 
+            // Issue #34: collision boxes for every OTHER grid, drawn as wireframes
+            // in the preview with a warning when the ghost overlaps one. The preview
+            // still opens without collision info if this fails, rather than dying.
+            IReadOnlyList<GridBoxRow> otherBoxes = Array.Empty<GridBoxRow>();
+            try
+            {
+                var boxes = SaveEngine.LoadGridBoxes(save, master, gridIndex);
+                otherBoxes = boxes.Rows;
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"Preview: could not load nearby grid boxes ({ex.Message}) - collision info missing.", true);
+            }
+
             // Where the grid would land with the current move-mode settings.
             double loX = 0, loY = 0, loZ = 0, hiX = 0, hiY = 0, hiZ = 0;
             if (geo.HasBox)
@@ -1025,7 +1039,7 @@ internal sealed class MainForm : Form
 
             BeginInvoke(new Action(() =>
             {
-                using var viewer = new ViewerForm(geo, ghost, sb.ToString());
+                using var viewer = new ViewerForm(geo, ghost, sb.ToString(), otherBoxes);
                 viewer.ShowDialog(this);
                 AppendLog($"Closed 3D preview for '{geo.GridName}' #{geo.GridIndex}.", false);
             }));

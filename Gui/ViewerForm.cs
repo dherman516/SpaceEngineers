@@ -25,10 +25,59 @@ internal sealed class ViewerForm : Form
     private bool _dragging, _panMode;
     private Point _lastMouse;
 
-    public ViewerForm(GridGeometryBundle geo, WorldPos? ghostWorld, string statusText)
+    public ViewerForm(GridGeometryBundle geo, WorldPos? ghostWorld, string statusText,
+        IReadOnlyList<GridBoxRow> otherBoxes = null)
     {
         _scene = ViewerScene.Build(geo, ghostWorld);
         _hasGhost = ghostWorld.HasValue;
+
+        // Collision boxes (issue #34): the ghost's OBB against every other grid's
+        // OBB (position + orientation + extent box). Overlapping boxes are drawn
+        // in warning red and the status line says so; the CLI move refuses them.
+        var hits = new List<string>();
+        int uncheckedNearby = 0;
+        OBB? ghostObb = null;
+        if (_hasGhost && _scene.HasBox)
+            ghostObb = OBB.FromLocalBox(ghostWorld.Value,
+                _scene.LoX, _scene.LoY, _scene.LoZ, _scene.HiX, _scene.HiY, _scene.HiZ,
+                geo.Qx, geo.Qy, geo.Qz, geo.Qw);
+        foreach (var r in otherBoxes ?? Array.Empty<GridBoxRow>())
+        {
+            if (!r.HasBox || !r.HasPosition) { uncheckedNearby++; continue; }
+            var obb = OBB.FromLocalBox(r.Position,
+                r.LoX, r.LoY, r.LoZ, r.HiX, r.HiY, r.HiZ, r.Qx, r.Qy, r.Qz, r.Qw);
+            var box = new ViewerOtherBox { Name = r.Name, Index = r.Index };
+            for (int k = 0; k < 8; k++)
+            {
+                double lx = (k & 1) == 0 ? r.LoX : r.HiX;
+                double ly = (k & 2) == 0 ? r.LoY : r.HiY;
+                double lz = (k & 4) == 0 ? r.LoZ : r.HiZ;
+                SaveEngine.RotateByQuat(lx, ly, lz, r.Qx, r.Qy, r.Qz, r.Qw, out double rx, out double ry, out double rz);
+                box.Corners[k * 3] = rx + r.Position.X - _scene.PlayerWorld.X;
+                box.Corners[k * 3 + 1] = ry + r.Position.Y - _scene.PlayerWorld.Y;
+                box.Corners[k * 3 + 2] = rz + r.Position.Z - _scene.PlayerWorld.Z;
+            }
+            foreach (var pair in ViewerScene.BoxEdgePairs)
+                box.Edges.Add(new[]
+                {
+                    box.Corners[pair[0] * 3], box.Corners[pair[0] * 3 + 1], box.Corners[pair[0] * 3 + 2],
+                    box.Corners[pair[1] * 3], box.Corners[pair[1] * 3 + 1], box.Corners[pair[1] * 3 + 2],
+                });
+            box.OverlapsGhost = ghostObb.HasValue && ghostObb.Value.Overlaps(obb);
+            if (box.OverlapsGhost) hits.Add($"'{r.Name}' (#{r.Index})");
+            _scene.OtherBoxes.Add(box);
+        }
+        _scene.GhostColliding = hits.Count > 0;
+
+        string status = statusText ?? "";
+        if (hits.Count > 0)
+            status += Environment.NewLine + $"⚠ PREVIEW OVERLAPS {FmtHits(hits)} - this move would collide. " +
+                      "The CLI move refuses it; --near-player skips the slot.";
+        else if (ghostObb.HasValue && otherBoxes != null && otherBoxes.Count > 0)
+            status += Environment.NewLine + $"✓ Preview is clear of {otherBoxes.Count} nearby grid box(es).";
+        if (uncheckedNearby > 0)
+            status += Environment.NewLine +
+                      $"({uncheckedNearby} nearby grid(s) lack a readable box/position - not collision-checked.)";
 
         Text = $"Move preview - grid '{geo.GridName}' (#{geo.GridIndex})";
         Width = 1280;
@@ -54,7 +103,8 @@ internal sealed class ViewerForm : Form
             Padding = new Padding(10, 0, 0, 0),
             Text = $"grid '{geo.GridName}' #{geo.GridIndex}  ·  {geo.Blocks.Count} blocks  ·  " +
                    $"player↔grid {ViewerRenderer.FmtDist(_scene.PlayerGridDist)}  ·  " +
-                   (_hasGhost ? "preview active" : "no preview"),
+                   (_hasGhost ? "preview active" : "no preview") +
+                   (_scene.GhostColliding ? "  ·  ⚠ COLLIDES" : ""),
         };
         root.Controls.Add(_lblHud, 0, 0);
         root.SetColumnSpan(_lblHud, 2);
@@ -66,8 +116,9 @@ internal sealed class ViewerForm : Form
             BorderStyle = BorderStyle.FixedSingle,
             TextAlign = ContentAlignment.TopLeft,
             Padding = new Padding(8, 4, 0, 0),
-            Text = statusText,
+            Text = status,
         };
+        if (_scene.GhostColliding) _lblStatus.ForeColor = Color.FromArgb(248, 90, 90);
         root.Controls.Add(_lblStatus, 0, 2);
         root.SetColumnSpan(_lblStatus, 2);
 
@@ -87,6 +138,8 @@ internal sealed class ViewerForm : Form
         AddInfoRow(info, "Orientation", geo.HasOrientation
             ? $"({F3(geo.Qx)}, {F3(geo.Qy)}, {F3(geo.Qz)}, {F3(geo.Qw)})"
             : "none");
+        if (_scene.OtherBoxes.Count > 0)
+            AddInfoRow(info, "Nearby grids", $"{_scene.OtherBoxes.Count} shown, {hits.Count} overlapping");
         if (_scene.HasBox)
         {
             AddInfoRow(info, "Local box",
@@ -106,14 +159,23 @@ internal sealed class ViewerForm : Form
         var chkGhost = new CheckBox { Text = "Show preview (ghost)", Checked = _hasGhost, Enabled = _hasGhost, AutoSize = true };
         var chkPlayer = new CheckBox { Text = "Show player marker", Checked = true, AutoSize = true };
         var chkLink = new CheckBox { Text = "Show player-grid link", Checked = true, AutoSize = true };
+        var chkNearby = new CheckBox
+        {
+            Text = "Show nearby grids (collision boxes)",
+            Checked = _scene.OtherBoxes.Count > 0,
+            Enabled = _scene.OtherBoxes.Count > 0,
+            AutoSize = true,
+        };
         chkGrid.CheckedChanged += (_, _) => { _toggles.ShowGrid = chkGrid.Checked; _canvas?.Invalidate(); };
         chkGhost.CheckedChanged += (_, _) => { _toggles.ShowGhost = chkGhost.Checked; _canvas?.Invalidate(); };
         chkPlayer.CheckedChanged += (_, _) => { _toggles.ShowPlayer = chkPlayer.Checked; _canvas?.Invalidate(); };
         chkLink.CheckedChanged += (_, _) => { _toggles.ShowLink = chkLink.Checked; _canvas?.Invalidate(); };
+        chkNearby.CheckedChanged += (_, _) => { _toggles.ShowNearbyGrids = chkNearby.Checked; _canvas?.Invalidate(); };
         toggles.Controls.Add(chkGrid);
         toggles.Controls.Add(chkGhost);
         toggles.Controls.Add(chkPlayer);
         toggles.Controls.Add(chkLink);
+        toggles.Controls.Add(chkNearby);
         left.Controls.Add(toggles, 0, 1);
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
@@ -239,6 +301,11 @@ internal sealed class ViewerForm : Form
     private static string F(double v) => v.ToString("F1", CultureInfo.InvariantCulture);
     private static string F3(double v) => v.ToString("F3", CultureInfo.InvariantCulture);
     private static string FmtVec3(double x, double y, double z) => $"({F(x)}, {F(y)}, {F(z)})";
+
+    // Collision-hit wording for the status line: up to 2 names, then "+N more".
+    private static string FmtHits(List<string> hits) =>
+        hits.Count <= 2 ? string.Join(", ", hits)
+                        : string.Join(", ", hits.Take(2)) + $" and {hits.Count - 2} more";
 
     private sealed class CanvasPanel : Panel
     {

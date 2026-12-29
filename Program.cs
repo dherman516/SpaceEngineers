@@ -2161,10 +2161,16 @@ DEBRIS REPORT (delete-only)
 
 MOVE OPTIONS
   --near-player <m>          Place grids in a spiral around the player within <m> meters.
+                            Colliding fan slots are skipped; the first free slot is used.
   --to <x,y,z>               Move grids to this exact world position (meters).
+                            A destination that would overlap another grid is refused.
   --player                   With 'move': move the player character entity itself
                             (CompositeCharacterServer) instead of grids. Requires --to.
                             Every grid is verified unchanged before the file is replaced.
+
+  Move checks every destination against the world-space boxes (position + rotation +
+  extent) of all other grids: --dry-run prints [collision] warnings, a real move
+  refuses colliding placements and writes nothing when every placement collided.
 
 OTHER OPTIONS
   --dry-run                  Print what would change; write nothing.
