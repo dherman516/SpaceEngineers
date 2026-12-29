@@ -114,7 +114,112 @@ public static class SaveEngine
             });
             grids.Add(g);
         }
+        AttachProjectedBlockCounts(bundle, grids);
         return grids;
+    }
+
+    // ========================================================================
+    // Projected (unwelded) block count - issue #21.
+    //
+    // Projected blocks are NOT grid children. Each lives inside a detached EntityBundle held by a
+    // separate "projection source" entity (definition edd50ffb-b070-459f-9364-4ad06208c2d7, debug
+    // name RootedProjection_ServerComposition) attached to the target grid through
+    // AttachedToGridObjectBuilder.ParentGrid. For every builder carrying ProjectionSourceObjectBuilder
+    // we resolve ParentGrid with EntityBundle.TryGetOB, attribute the source to the matching grid, and
+    // count the block builders inside ProjectionData's detached bundle: field Value -> field Builders
+    // (the Builders PROPERTY can be null on detached bundles, so the field is tried first). The
+    // bundle's builders[0] is the grid root stub (CubeGridObjectBuilder), not a block, so grid carriers
+    // are excluded. Unresolved parents and empty bundles contribute 0. Read-only; never mutates.
+    //
+    // NOT the same as BuildProgress<1 on welded children (mid-weld blocks), which EnumerateGrids
+    // already counts in Blocks/PCU - counting those here would double-count.
+    // ========================================================================
+
+    public static void AttachProjectedBlockCounts(EntityBundle bundle, List<GridInfo> grids)
+    {
+        if (bundle?.Builders == null || grids == null || grids.Count == 0) return;
+        try
+        {
+            var gridByBuilder = new Dictionary<EntityObjectBuilder, GridInfo>();
+            foreach (var g in grids)
+                if (g.Eob != null) gridByBuilder[g.Eob] = g;
+
+            var tryGetOb = bundle.GetType().GetMethod("TryGetOB");
+            foreach (var eob in bundle.Builders)
+            {
+                if (eob == null) continue;
+                object projectionSource = null, attachedToGrid = null;
+                foreach (var c in ComponentsOf(eob))
+                {
+                    if (c == null) continue;
+                    var tn = c.GetType().Name;
+                    if (tn == "ProjectionSourceObjectBuilder") projectionSource = c;
+                    else if (tn == "AttachedToGridObjectBuilder") attachedToGrid = c;
+                }
+                if (projectionSource == null) continue;
+
+                EntityObjectBuilder parentBuilder = null;
+                if (attachedToGrid != null && tryGetOb != null)
+                {
+                    var parentEnt = attachedToGrid.GetType().GetField("ParentGrid")?.GetValue(attachedToGrid);
+                    if (parentEnt != null)
+                    {
+                        try { parentBuilder = tryGetOb.Invoke(bundle, new[] { parentEnt }) as EntityObjectBuilder; }
+                        catch { parentBuilder = null; }
+                    }
+                }
+                if (parentBuilder == null || !gridByBuilder.TryGetValue(parentBuilder, out var grid)) continue;
+
+                grid.ProjectedBlocks += CountProjectedBlocksInDetachedBundle(projectionSource);
+            }
+        }
+        catch (Exception ex)
+        {
+            CoreEnv.ComponentErrors++;
+            if (CoreEnv.ComponentErrors == 1) CoreEnv.Info("projection count error:\n" + ex);
+        }
+    }
+
+    /// <summary>
+    /// Counts projected block builders inside a projection source's detached bundle.
+    /// ProjectionData (field) -> Detached&lt;EntityBundle&gt;.Value (field) -> EntityBundle, whose
+    /// Builders list is read via the FIELD first (property may be null) with a property fallback.
+    /// A builder counts when it carries a block component and is not a grid (root/subgrid) carrier.
+    /// </summary>
+    private static int CountProjectedBlocksInDetachedBundle(object projectionSource)
+    {
+        try
+        {
+            var det = projectionSource.GetType().GetField("ProjectionData")?.GetValue(projectionSource);
+            if (det == null) return 0;
+            var detachedBundle = det.GetType().GetField("Value")?.GetValue(det);
+            if (detachedBundle == null) return 0;
+            var builders = detachedBundle.GetType().GetField("Builders")?.GetValue(detachedBundle) as System.Collections.IList;
+            if (builders == null)
+                builders = detachedBundle.GetType().GetProperty("Builders")?.GetValue(detachedBundle) as System.Collections.IList;
+            if (builders == null) return 0;
+            int n = 0;
+            foreach (var b in builders)
+                if (b is EntityObjectBuilder eob && IsProjectedBlockBuilder(eob)) n++;
+            return n;
+        }
+        catch { return 0; }
+    }
+
+    /// <summary>True when the builder carries a block component and is not a grid carrier.</summary>
+    private static bool IsProjectedBlockBuilder(EntityObjectBuilder eob)
+    {
+        bool hasCubeGrid = false, isBlock = false;
+        foreach (var c in ComponentsOf(eob))
+        {
+            if (c == null) continue;
+            var tn = c.GetType().Name;
+            if (tn.EndsWith("CubeGridObjectBuilder")) hasCubeGrid = true;
+            else if (tn == "BreakableBlockObjectBuilder" || tn == "PowerableBlockObjectBuilder"
+                  || tn == "FunctionalBlockObjectBuilder" || tn == "CubeBlockObjectBuilder")
+                isBlock = true;
+        }
+        return isBlock && !hasCubeGrid;
     }
 
     public static WorldPos? FindPlayerPosition(EntityBundle bundle)
@@ -3421,6 +3526,7 @@ public static class SaveEngine
                     IsPlayer = IsPlayerOwner(g.Owner, playerOwner),
                     Position = g.Position,
                     Blocks = g.Blocks,
+                    ProjectedBlocks = g.ProjectedBlocks,
                     Pcu = g.Pcu,
                     Powered = g.Powered,
                     HasOreDetector = g.HasOreDetector,

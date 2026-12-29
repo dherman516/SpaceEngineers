@@ -69,6 +69,10 @@ public sealed class GridInfo
     /// Integrity &lt; 1 (damaged or destroyed) on the block's BreakableBlockObjectBuilder. Includes
     /// subgrid content, mirroring Blocks/PCU. Computed by EnumerateGrids.</summary>
     public int DamagedBlocks;
+    /// <summary>Projected (unwelded) block count for this grid (issue #21): blocks stored in the
+    /// grid's projection-source detached bundle(s), not among the grid's welded children. Computed
+    /// by EnumerateGrids via AttachProjectedBlockCounts; 0 when the bundle lacks projection data.</summary>
+    public int ProjectedBlocks;
     public int Index;
     /// <summary>The int entity id the game uses for cross-file references (sessioncomponents.vrb,
     /// missions, procedural generation). Resolved from the read context's entity-proxy map during
@@ -133,6 +137,8 @@ public sealed class GridRow
     public int Drills;
     /// <summary>Blocks not at a perfect state (issue #3); mirrors GridInfo.DamagedBlocks.</summary>
     public int DamagedBlocks;
+    /// <summary>Projected (unwelded) block count; mirrors GridInfo.ProjectedBlocks (issue #21).</summary>
+    public int ProjectedBlocks;
     /// <summary>Distance from the player position in meters; null if the grid or player position is unknown.</summary>
     public double? Distance;
 }
