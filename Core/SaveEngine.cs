@@ -1449,7 +1449,7 @@ public static class SaveEngine
 
     /// <summary>Reads a child entity's grid-local position from its ChildTransform component
     /// (field chain TransformWithEulerHint -> Position). Field reads only.</summary>
-    private static bool TryReadBlockLocalPosition(object childTransformComp, out double x, out double y, out double z)
+    public static bool TryReadBlockLocalPosition(object childTransformComp, out double x, out double y, out double z)
     {
         x = y = z = 0;
         if (childTransformComp == null) return false;
@@ -1458,6 +1458,75 @@ public static class SaveEngine
         if (hint == null) return false;
         return TryFindPosition(hint, 0, out x, out y, out z);
     }
+
+    /// <summary>Writes a child entity's grid-local position into its ChildTransform component.
+    /// Exact mirror of TryReadBlockLocalPosition: same field chain (TransformWithEulerHint) and
+    /// the same search order as TryFindPosition (direct "Position" field first, then recurse into
+    /// transform-like fields), so whatever the reader found, the writer updates. Write-back at every
+    /// level keeps struct-copy safety - the boxed TransformWithEulerHint copy MUST be written back
+    /// into the component, or the mutation is lost (issue #37 stage 2 - blueprint re-anchor).</summary>
+    public static bool TrySetBlockLocalPosition(object childTransformComp, double x, double y, double z)
+    {
+        if (childTransformComp == null) return false;
+        FieldInfo fi;
+        try { fi = childTransformComp.GetType().GetField("TransformWithEulerHint", ProbeFieldFlags); } catch { return false; }
+        if (fi == null) return false;
+        object hint;
+        try { hint = fi.GetValue(childTransformComp); } catch { return false; }
+        if (hint == null) return false;
+        if (!TrySetPositionDeep(hint, 0, x, y, z)) return false;
+        try { fi.SetValue(childTransformComp, hint); return true; }   // write back (struct-copy safe)
+        catch { return false; }
+    }
+
+    /// <summary>Recursive Position setter mirroring TryFindPosition's traversal: pass 1 sets the
+    /// first field named "Position" whose value has numeric X/Y/Z fields; pass 2 recurses into
+    /// transform-like fields. Every container level is written back (struct-copy safe).</summary>
+    private static bool TrySetPositionDeep(object instance, int depth, double x, double y, double z)
+    {
+        if (instance == null || depth > 4) return false;
+        FieldInfo[] fields;
+        try { fields = instance.GetType().GetFields(ProbeFieldFlags); } catch { return false; }
+
+        foreach (var f in fields)
+        {
+            if (f.Name != "Position") continue;
+            object v;
+            try { v = f.GetValue(instance); } catch { continue; }
+            if (v == null || !TryReadXYZ(v, out _, out _, out _)) continue;
+            var vt = v.GetType();
+            var xf = vt.GetField("X", ProbeFieldFlags);
+            var yf = vt.GetField("Y", ProbeFieldFlags);
+            var zf = vt.GetField("Z", ProbeFieldFlags);
+            if (xf == null || yf == null || zf == null) continue;
+            if (!IsNumericType(xf.FieldType) || !IsNumericType(yf.FieldType) || !IsNumericType(zf.FieldType)) continue;
+            try
+            {
+                xf.SetValue(v, Convert.ChangeType(x, xf.FieldType));
+                yf.SetValue(v, Convert.ChangeType(y, yf.FieldType));
+                zf.SetValue(v, Convert.ChangeType(z, zf.FieldType));
+                f.SetValue(instance, v);   // write back (struct-copy safe)
+                return true;
+            }
+            catch { }
+        }
+        foreach (var f in fields)
+        {
+            string ft = f.FieldType.Name;
+            if (!ft.Contains("Transform") && !ft.Contains("Euler") && !ft.Contains("Rotation") && !ft.Contains("Orientation")) continue;
+            object v;
+            try { v = f.GetValue(instance); } catch { continue; }
+            if (TrySetPositionDeep(v, depth + 1, x, y, z))
+            {
+                try { f.SetValue(instance, v); } catch { }   // write back (struct-copy safe)
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool IsNumericType(Type t) =>
+        t == typeof(double) || t == typeof(float) || t == typeof(int) || t == typeof(long) || t == typeof(decimal);
 
     /// <summary>Computes a grid's local extent box from its DIRECT block children (depth 1).
     /// Each block contributes [anchor, anchor+size] (or [anchor-size, anchor] when
@@ -1552,7 +1621,7 @@ public static class SaveEngine
     }
 
     /// <summary>Direct children of an entity (HierarchyComponentObjectBuilder.Children).</summary>
-    private static List<EntityObjectBuilder> DirectChildrenOf(EntityObjectBuilder eob)
+    public static List<EntityObjectBuilder> DirectChildrenOf(EntityObjectBuilder eob)
     {
         var result = new List<EntityObjectBuilder>();
         foreach (var c in ComponentsOf(eob))
@@ -1645,6 +1714,59 @@ public static class SaveEngine
             return guid is Guid g ? g.ToString().ToLowerInvariant() : guid?.ToString().ToLowerInvariant();
         }
         catch { return null; }
+    }
+
+    /// <summary>
+    /// Writes a block entity's definition GUID (issue #37 stage 2 - thruster replacer).
+    /// Probe-validated shape: EntityObjectBuilder.Definition is a public field holding an
+    /// EntityCompositeDefinition (reference type); its Guid is a get-only property that shadows
+    /// the writable auto-property on the base Keen.VRage.Library.Definitions.Definition, so we
+    /// walk the type hierarchy for a writable Guid property (Guid or string typed), falling back
+    /// to a "Guid" field or &lt;Guid&gt;k__BackingField. The entity's Definition is then written
+    /// back for struct-copy safety. Verified: the derived get-only Guid property (what
+    /// DefinitionGuidOf reads) sees the new value after a base-setter write. Returns false when
+    /// no writable storage exists or the string is not a valid GUID.
+    /// </summary>
+    public static bool TrySetDefinitionGuid(EntityObjectBuilder eob, string guidStr)
+    {
+        if (eob == null || string.IsNullOrWhiteSpace(guidStr)) return false;
+        try
+        {
+            var t = eob.GetType();
+            var defField = t.GetField("Definition", ProbeFieldFlags);
+            var defProp = t.GetProperty("Definition", ProbeFieldFlags);
+            object def = defField != null ? defField.GetValue(eob) : defProp?.GetValue(eob);
+            if (def == null) return false;
+
+            bool ok = false;
+            // 1) writable Guid property in the hierarchy (the base Definition owns the setter)
+            for (var tt = def.GetType(); tt != null && tt != typeof(object) && !ok; tt = tt.BaseType)
+            {
+                var p = tt.GetProperty("Guid", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+                if (p == null || !p.CanWrite) continue;
+                if (p.PropertyType == typeof(Guid)) { p.SetValue(def, Guid.Parse(guidStr)); ok = true; }
+                else if (p.PropertyType == typeof(string)) { p.SetValue(def, guidStr); ok = true; }
+            }
+            // 2) "Guid" field or auto-property backing field
+            if (!ok)
+            {
+                for (var tt = def.GetType(); tt != null && tt != typeof(object) && !ok; tt = tt.BaseType)
+                {
+                    foreach (var name in new[] { "Guid", "<Guid>k__BackingField" })
+                    {
+                        var f = tt.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                        if (f == null) continue;
+                        if (f.FieldType == typeof(Guid)) { f.SetValue(def, Guid.Parse(guidStr)); ok = true; break; }
+                        if (f.FieldType == typeof(string)) { f.SetValue(def, guidStr); ok = true; break; }
+                    }
+                }
+            }
+            if (!ok) return false;
+            if (defField != null) defField.SetValue(eob, def);              // write back (struct-copy safe)
+            else if (defProp != null && defProp.CanWrite) defProp.SetValue(eob, def);
+            return true;
+        }
+        catch { return false; }
     }
 
     /// <summary>
