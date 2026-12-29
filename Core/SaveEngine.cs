@@ -222,6 +222,255 @@ public static class SaveEngine
         return isBlock && !hasCubeGrid;
     }
 
+    // ========================================================================
+    // Projected-block structure probe - issue #4 (fix-grid groundwork).
+    //
+    // Field-only shape dumps (property getters on graph types can hard-crash the
+    // CLR - 0x80131506 - so never touch them): the selected grid's root builder,
+    // its projection sources' detached bundles (root stub + first projected block),
+    // and one welded block child for comparison. Read-only; never mutates.
+    // ========================================================================
+
+    private static void DumpShapeFields(object obj, int depth, int maxDepth, HashSet<object> visited, ref int lines)
+    {
+        if (obj == null || depth > maxDepth || lines > 300) return;
+        if (!visited.Add(obj)) return;
+        Type t = obj.GetType();
+        if (t.IsPrimitive || obj is string || obj is System.Type || obj is Delegate) return;
+        const BindingFlags F = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        foreach (var f in t.GetFields(F))
+        {
+            if (f.IsStatic) continue;
+            if (lines++ > 300) { CoreEnv.Info("  ... (truncated)"); return; }
+            object val;
+            try { val = f.GetValue(obj); } catch { continue; }
+            CoreEnv.Info($"{new string(' ', depth * 2)}{t.Name}.{f.Name}: {f.FieldType.Name}{DescribeValue(val)}");
+            if (depth >= maxDepth) continue;
+            if (val is System.Array arr)
+            {
+                int n = Math.Min(arr.Length, 2);
+                for (int i = 0; i < n; i++) DumpShapeFields(arr.GetValue(i), depth + 1, maxDepth, visited, ref lines);
+            }
+            else if (val is System.Collections.IEnumerable seq && !(val is string))
+            {
+                try
+                {
+                    int i = 0;
+                    foreach (object item in seq) { if (i++ >= 2) break; DumpShapeFields(item, depth + 1, maxDepth, visited, ref lines); }
+                }
+                catch { /* default ImmutableArray<T> and similar throw on enumeration */ }
+            }
+            else DumpShapeFields(val, depth + 1, maxDepth, visited, ref lines);
+        }
+    }
+
+    /// <summary>Comma-separated component type names of an entity builder (issue #4 probe).</summary>
+    private static string ComponentNames(EntityObjectBuilder eob)
+    {
+        var names = new List<string>();
+        foreach (var c in ComponentsOf(eob))
+            if (c != null) names.Add(c.GetType().Name);
+        return names.Count + ": " + string.Join(", ", names);
+    }
+
+    /// <summary>Issue #4 investigation: dump the structure around a grid's projected blocks
+    /// (grid root, projection sources, detached bundles) plus one welded block child for
+    /// comparison. Field-only; read-only.</summary>
+    public static int CmdProjectedInspect(string saveDir, string gridSel)
+    {
+        const BindingFlags BF = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        EntityBundle bundle;
+        try { bundle = DeserializeBundle(saveDir, null); }
+        catch (Exception ex) { CoreEnv.Error(ex.Message); return 1; }
+        var grids = EnumerateGrids(bundle);
+
+        GridInfo grid = null;
+        if (!string.IsNullOrWhiteSpace(gridSel))
+        {
+            if (int.TryParse(gridSel, out int idx)) grid = grids.Find(g => g.Index == idx);
+            if (grid == null) grid = grids.Find(g => string.Equals(g.Name, gridSel, StringComparison.OrdinalIgnoreCase));
+            if (grid == null) { CoreEnv.Error($"grid not found: '{gridSel}'"); return 1; }
+        }
+        else grid = grids.Find(g => g.ProjectedBlocks > 0);
+        if (grid == null) { CoreEnv.Error("no grid with projected blocks found; pass a grid id or name"); return 1; }
+
+        CoreEnv.Info($"grid '{grid.Name}' (id {grid.Index}): blocks={grid.Blocks} projected={grid.ProjectedBlocks} damaged={grid.DamagedBlocks}");
+
+        int lines = 0;
+        CoreEnv.Info("--- grid root builder fields ---");
+        CoreEnv.Info($"  components ({ComponentNames(grid.Eob)})");
+        DumpShapeFields(grid.Eob, 0, 1, new HashSet<object>(EqualityComparer<object>.Default), ref lines);
+        foreach (var c in ComponentsOf(grid.Eob))
+        {
+            if (c == null || c.GetType().Name != "HierarchyComponentObjectBuilder") continue;
+            var children = c.GetType().GetField("Children")?.GetValue(c);
+            if (children == null) continue;
+            var ct = children.GetType();
+            CoreEnv.Info($"  Children list type: {ct.FullName}");
+            foreach (var m in ct.GetMethods(BF))
+                if (m.Name == "Add" || m.Name == "Remove")
+                    CoreEnv.Info($"    {m.Name}({string.Join(", ", m.GetParameters().Select(p => p.ParameterType.Name))})");
+            // Issue #4 promotion feasibility: reveal the KeyedList's internal key/value storage
+            // and the Guid keys of existing welded children (is the key random or derived?).
+            CoreEnv.Info($"  Children members: props[{string.Join(", ", ct.GetProperties(BF).Select(p => p.Name))}] fields[{string.Join(", ", ct.GetFields(BF).Select(f => f.Name))}]");
+            lines = 0;
+            DumpShapeFields(children, 0, 2, new HashSet<object>(EqualityComparer<object>.Default), ref lines);
+            break;
+        }
+
+        // Bundle + entity mechanics (issue #4): how entities are stored/registered.
+        CoreEnv.Info("--- main bundle fields ---");
+        lines = 0;
+        DumpShapeFields(bundle, 0, 1, new HashSet<object>(EqualityComparer<object>.Default), ref lines);
+        if (bundle.Entities != null && bundle.Entities.Count > 0)
+        {
+            object e0 = bundle.Entities[0];
+            CoreEnv.Info($"--- main bundle.Entities[0] [{e0?.GetType().Name}] ---");
+            lines = 0;
+            DumpShapeFields(e0, 0, 2, new HashSet<object>(EqualityComparer<object>.Default), ref lines);
+        }
+
+        var tryGetOb = bundle.GetType().GetMethod("TryGetOB");
+        bool dumpedStub = false, dumpedBlock = false;
+        int srcCount = 0;
+        foreach (var eob in bundle.Builders)
+        {
+            if (eob == null) continue;
+            object projectionSource = null, attachedToGrid = null;
+            foreach (var c in ComponentsOf(eob))
+            {
+                if (c == null) continue;
+                var tn = c.GetType().Name;
+                if (tn == "ProjectionSourceObjectBuilder") projectionSource = c;
+                else if (tn == "AttachedToGridObjectBuilder") attachedToGrid = c;
+            }
+            if (projectionSource == null) continue;
+            EntityObjectBuilder parentBuilder = null;
+            if (attachedToGrid != null && tryGetOb != null)
+            {
+                var parentEnt = attachedToGrid.GetType().GetField("ParentGrid")?.GetValue(attachedToGrid);
+                if (parentEnt != null)
+                {
+                    try { parentBuilder = tryGetOb.Invoke(bundle, new[] { parentEnt }) as EntityObjectBuilder; }
+                    catch { parentBuilder = null; }
+                }
+            }
+            if (!ReferenceEquals(parentBuilder, grid.Eob)) continue;
+            srcCount++;
+            CoreEnv.Info($"--- projection source #{srcCount}: carrier entity components ({ComponentNames(eob)}) ---");
+            lines = 0;
+            DumpShapeFields(projectionSource, 0, 1, new HashSet<object>(EqualityComparer<object>.Default), ref lines);
+            var det = projectionSource.GetType().GetField("ProjectionData")?.GetValue(projectionSource);
+            var detached = det?.GetType().GetField("Value")?.GetValue(det);
+            if (detached == null) { CoreEnv.Info("  ProjectionData.Value: null"); continue; }
+            var builders = detached.GetType().GetField("Builders")?.GetValue(detached) as System.Collections.IList
+                ?? detached.GetType().GetProperty("Builders")?.GetValue(detached) as System.Collections.IList;
+            if (builders == null) { CoreEnv.Info("  detached bundle Builders: null"); continue; }
+            CoreEnv.Info($"  detached bundle: {builders.Count} builders");
+            object dEnts = detached.GetType().GetField("Entities")?.GetValue(detached)
+                         ?? detached.GetType().GetProperty("Entities")?.GetValue(detached);
+            if (dEnts is System.Collections.IList dlist)
+            {
+                CoreEnv.Info($"  detached bundle.Entities: count={dlist.Count}");
+                for (int di = 0; di < dlist.Count && di < 4; di++)
+                {
+                    object de = dlist[di];
+                    CoreEnv.Info($"  detached Entities[{di}] [{de?.GetType().Name ?? "null"}]");
+                    if (de != null)
+                    {
+                        lines = 0;
+                        DumpShapeFields(de, 0, 2, new HashSet<object>(EqualityComparer<object>.Default), ref lines);
+                    }
+                }
+            }
+            if (!dumpedStub && builders.Count > 0)
+            {
+                var stub = builders[0] as EntityObjectBuilder;
+                CoreEnv.Info($"  root stub [{stub?.GetType().Name}] components ({ComponentNames(stub)})");
+                lines = 0;
+                DumpShapeFields(builders[0], 0, 1, new HashSet<object>(EqualityComparer<object>.Default), ref lines);
+                dumpedStub = true;
+            }
+            if (!dumpedBlock)
+            {
+                foreach (var b in builders)
+                {
+                    if (b is EntityObjectBuilder e2 && IsProjectedBlockBuilder(e2))
+                    {
+                        CoreEnv.Info($"  PROJECTED BLOCK [{e2.GetType().Name}] components ({ComponentNames(e2)})");
+                        lines = 0;
+                        DumpShapeFields(e2, 0, 3, new HashSet<object>(EqualityComparer<object>.Default), ref lines);
+                        dumpedBlock = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if (srcCount == 0) CoreEnv.Info("no projection sources attached to this grid found");
+
+        // --- entity mechanics (issue #4 completion feasibility) ---
+        CoreEnv.Info("--- entity mechanics ---");
+        Type entType = (bundle.Entities != null && bundle.Entities.Count > 0) ? bundle.Entities[0].GetType() : null;
+        if (entType != null)
+        {
+            CoreEnv.Info($"Entity runtime type: {entType.FullName}");
+            foreach (var ctor in entType.GetConstructors(BF))
+            {
+                var ps = ctor.GetParameters();
+                CoreEnv.Info($"  ctor({string.Join(", ", ps.Select(p => p.ParameterType.Name + " " + p.Name))})");
+            }
+        }
+        if (bundle.Entities != null && bundle.Entities.Count > 1)
+        {
+            object e1 = bundle.Entities[1];
+            CoreEnv.Info($"--- main bundle.Entities[1] [{e1?.GetType().Name}] (packed-id structure) ---");
+            lines = 0;
+            DumpShapeFields(e1, 0, 3, new HashSet<object>(EqualityComparer<object>.Default), ref lines);
+        }
+        var cacheF = bundle.GetType().GetField("_entityIndexCache", BF);
+        if (cacheF != null)
+        {
+            var cache = cacheF.GetValue(bundle);
+            int cn = -1;
+            if (cache is System.Collections.ICollection coll) cn = coll.Count;
+            else if (cache != null)
+            {
+                var countP = cache.GetType().GetProperty("Count");
+                if (countP != null) cn = (int?)countP.GetValue(cache) ?? -1;
+            }
+            CoreEnv.Info($"_entityIndexCache: [{cache?.GetType().Name}] count={cn}");
+            if (cache is System.Collections.IEnumerable ie2)
+            {
+                int shown = 0;
+                foreach (var kv in ie2)
+                {
+                    if (shown++ >= 3) break;
+                    string k = kv?.GetType().GetField("Key")?.GetValue(kv)?.ToString();
+                    string v = kv?.GetType().GetField("Value")?.GetValue(kv)?.GetType().Name;
+                    CoreEnv.Info($"  entry: key={k} value=[{v}]");
+                }
+            }
+        }
+        else CoreEnv.Info("_entityIndexCache: field not found");
+
+        foreach (var child in DirectChildrenOf(grid.Eob))
+        {
+            bool isBlock = false;
+            foreach (var c in ComponentsOf(child))
+            {
+                var tn = c?.GetType().Name;
+                if (tn == "BreakableBlockObjectBuilder" || tn == "PowerableBlockObjectBuilder"
+                    || tn == "FunctionalBlockObjectBuilder" || tn == "CubeBlockObjectBuilder") { isBlock = true; break; }
+            }
+            if (!isBlock) continue;
+            CoreEnv.Info($"--- welded block child for comparison [{child.GetType().Name}] components ({ComponentNames(child)}) ---");
+            lines = 0;
+            DumpShapeFields(child, 0, 3, new HashSet<object>(EqualityComparer<object>.Default), ref lines);
+            break;
+        }
+        return 0;
+    }
+
     public static WorldPos? FindPlayerPosition(EntityBundle bundle)
     {
         foreach (var eob in bundle.Builders)
@@ -534,6 +783,192 @@ public static class SaveEngine
         if (o.DryRun) { CoreEnv.Info("[dry-run] no files written."); return 0; }
         return WriteAndReport(bundle, saveDir, $"detectors-off ({changed} detectors)",
             reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot), o.MasterFile);
+    }
+
+    // ========================================================================
+    // fix-grid (issue #4): bring the selected player-owned grids back to a
+    // perfect/healthy state.
+    //
+    // HEAL half (safe, field-only): a block is "not perfect" when its
+    // BreakableBlockObjectBuilder.DamagedFractures list carries an entry with
+    // Integrity < 1 (see the grid-health notes above). Healing sets every such
+    // fracture's Integrity back to 1 and restores HealthIntegrity to 1 on the
+    // Powerable/CubeBlock builders. No structural change, no new entity ids, no
+    // session impact — the lowest-risk mutation in this codebase.
+    //
+    // Scope guard: only player-owned grids are touched (GuardPrelude), and a
+    // post-write re-read proves the healed grids report DamagedBlocks == 0 and
+    // that no non-player grid moved.
+    // ========================================================================
+
+    /// <summary>Accumulator for the heal pass so the dry-run can report exactly what
+    /// was touched (fracture-heals vs HealthIntegrity-restores) and the lowest
+    /// HealthIntegrity value seen below 1.</summary>
+    private struct HealAcc
+    {
+        public int Blocks;          // blocks changed (fracture or health)
+        public int FractureBlocks;  // blocks with >=1 fracture Integrity raised to 1
+        public int HealthBlocks;    // blocks with HealthIntegrity raised to 1
+        public float MinHealthSeen; // lowest HealthIntegrity (<1) observed
+        public bool SawHealth;
+    }
+
+    /// <summary>Dry-run diagnostic: dump the DamagedFractures container type and the first
+    /// fracture element's runtime type (IsValueType tells us whether in-place mutation needs
+    /// to write the element back into the list). Reads fields only.</summary>
+    private static void DiagFractureStructure(List<GridInfo> sel)
+    {
+        const BindingFlags B = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        bool dumped = false;
+        foreach (var g in sel)
+        {
+            if (dumped) break;
+            WalkDescendants(g.Eob, child =>
+            {
+                if (dumped) return;
+                foreach (var c in ComponentsOf(child))
+                {
+                    if (c == null || c.GetType().Name != "BreakableBlockObjectBuilder") continue;
+                    var lf = c.GetType().GetField("DamagedFractures", B);
+                    var list = lf?.GetValue(c) as System.Collections.IEnumerable;
+                    if (list == null) continue;
+                    foreach (var e in list)
+                    {
+                        if (e == null) continue;
+                        var et = e.GetType();
+                        CoreEnv.Info($"[diag] DamagedFractures field type = {lf.FieldType.FullName}");
+                        CoreEnv.Info($"[diag] element type = {et.FullName}, IsValueType = {et.IsValueType}");
+                        foreach (var f in et.GetFields(B))
+                        {
+                            string val;
+                            try { val = Convert.ToString(f.GetValue(e)); } catch { val = "(unreadable)"; }
+                            CoreEnv.Info($"[diag]   field {f.Name} : {f.FieldType.Name} = {val}");
+                        }
+                        dumped = true;
+                        return;
+                    }
+                }
+            });
+        }
+    }
+
+    /// <summary>Heal one block entity back to a perfect/healthy state: set every
+    /// DamagedFractures entry's Integrity &lt; 1 back to 1, and restore
+    /// HealthIntegrity to 1 on the Powerable/CubeBlock builders. Field writes
+    /// only. Accumulates the breakdown into acc.</summary>
+    private static void HealBlock(EntityObjectBuilder child, ref HealAcc acc)
+    {
+        bool fChanged = false, hChanged = false;
+        try
+        {
+            const BindingFlags B = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+            foreach (var c in ComponentsOf(child))
+            {
+                if (c == null) continue;
+                var tn = c.GetType().Name;
+                if (tn == "BreakableBlockObjectBuilder")
+                {
+                    var listObj = c.GetType().GetField("DamagedFractures", B)?.GetValue(c);
+                    // FractureIntegrity is a STRUCT (value type): enumerating the list yields
+                    // boxed copies, so SetValue on the copy does NOT mutate the list. Mutate the
+                    // boxed copy, then write it back through the indexer so the list element itself
+                    // changes — that is what gets serialized.
+                    if (listObj is System.Collections.IList ilist)
+                    {
+                        for (int i = 0; i < ilist.Count; i++)
+                        {
+                            var e = ilist[i];
+                            if (e == null) continue;
+                            var fi = e.GetType().GetField("Integrity", B);
+                            if (fi?.GetValue(e) is float v && v < 1f)
+                            {
+                                try { fi.SetValue(e, 1f); ilist[i] = e; fChanged = true; } catch { }
+                            }
+                        }
+                    }
+                }
+                else if (tn == "PowerableBlockObjectBuilder" || tn == "CubeBlockObjectBuilder")
+                {
+                    var fi = c.GetType().GetField("HealthIntegrity", B);
+                    if (fi?.GetValue(c) is float hv && hv < 1f)
+                    {
+                        if (!acc.SawHealth) { acc.MinHealthSeen = hv; acc.SawHealth = true; }
+                        else if (hv < acc.MinHealthSeen) acc.MinHealthSeen = hv;
+                        try { fi.SetValue(c, 1f); hChanged = true; } catch { }
+                    }
+                }
+            }
+        }
+        catch { }
+        if (fChanged || hChanged) acc.Blocks++;
+        if (fChanged) acc.FractureBlocks++;
+        if (hChanged) acc.HealthBlocks++;
+    }
+
+    /// <summary>Post-write check: every healed grid must report DamagedBlocks == 0
+    /// after a re-read (matched by builder index, which is stable because healing
+    /// adds/removes no entities).</summary>
+    private static bool VerifyHealed(EntityBundle reRead, List<GridInfo> sel)
+    {
+        var grids2 = EnumerateGrids(reRead);
+        foreach (var g in sel)
+        {
+            var g2 = grids2.Find(x => x.Index == g.Index);
+            if (g2 == null)
+            {
+                CoreEnv.Error($"heal verification FAILED: grid '{g.Name}' (id {g.Index}) not found after re-read.");
+                return false;
+            }
+            if (g2.DamagedBlocks != 0)
+            {
+                CoreEnv.Error($"heal verification FAILED: grid '{g.Name}' still reports {g2.DamagedBlocks} damaged block(s) after re-read.");
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static int CmdFixGrid(string saveDir, Options o)
+    {
+        var bundle = DeserializeBundle(saveDir, o.MasterFile);
+        var grids = EnumerateGrids(bundle);
+        var player = FindPlayerPosition(bundle);
+        int guard = GuardPrelude(bundle, grids, o, player, saveDir, out string playerOwner, out var sel, false);
+        if (guard != 0) return guard;
+        var npSnapshot = SnapshotNonPlayer(grids, playerOwner);
+
+        if (o.DryRun) DiagFractureStructure(sel);
+
+        int damagedBefore = 0;
+        foreach (var g in sel) damagedBefore += g.DamagedBlocks;
+
+        var acc = new HealAcc();
+        foreach (var g in sel)
+        {
+            var gAcc = new HealAcc();
+            WalkDescendants(g.Eob, child => HealBlock(child, ref gAcc));
+            if (gAcc.Blocks > 0)
+                CoreEnv.Info($"grid '{g.Name}': {gAcc.Blocks} block(s) touched ({gAcc.FractureBlocks} fracture-healed, {gAcc.HealthBlocks} HealthIntegrity-restored)");
+            acc.Blocks += gAcc.Blocks;
+            acc.FractureBlocks += gAcc.FractureBlocks;
+            acc.HealthBlocks += gAcc.HealthBlocks;
+            if (gAcc.SawHealth && (!acc.SawHealth || gAcc.MinHealthSeen < acc.MinHealthSeen)) { acc.MinHealthSeen = gAcc.MinHealthSeen; acc.SawHealth = true; }
+        }
+        CoreEnv.Info($"summary: {sel.Count} grid(s) selected, {damagedBefore} fracture-damaged block(s) reported (DAMGD), {acc.Blocks} block(s) touched = {acc.FractureBlocks} fracture-healed + {acc.HealthBlocks} HealthIntegrity-restored.");
+        if (acc.SawHealth) CoreEnv.Info($"lowest HealthIntegrity observed (<1): {acc.MinHealthSeen:R}");
+
+        // In-memory sanity re-check: after the heal pass, re-run the damage predicate over
+        // the same in-memory bundle. If blocks still read as not-perfect, the field writes
+        // did not actually mutate the serialized graph (e.g. value-type boxing).
+        int stillDamaged = 0;
+        foreach (var g in sel) WalkDescendants(g.Eob, child => { if (BlockNotPerfect(child)) stillDamaged++; });
+        CoreEnv.Info($"in-memory re-check: {stillDamaged} block(s) still not-perfect after the heal pass.");
+
+        if (acc.Blocks == 0) { CoreEnv.Info("nothing to write (no damaged blocks on the selected grids)."); return 0; }
+        if (o.DryRun) { CoreEnv.Info("[dry-run] no files written."); return 0; }
+        return WriteAndReport(bundle, saveDir, $"fix-grid ({acc.Blocks} block(s) healed)",
+            reRead => VerifyNonPlayerUntouched(reRead, playerOwner, npSnapshot) && VerifyHealed(reRead, sel),
+            o.MasterFile, "fix-grid verification failed; original left untouched.");
     }
 
     public static int CmdMove(string saveDir, Options o)
@@ -3335,14 +3770,19 @@ public static class SaveEngine
     private static string DescribeValue(object val)
     {
         if (val == null) return " = null";
-        if (val is System.Collections.IEnumerable seq && !(val is string))
+        // Defensive: default ImmutableArray<T> throws on enumeration AND ToString.
+        try
         {
-            int n = 0; foreach (var _ in seq) n++;
-            return $" [{n} items]";
+            if (val is System.Collections.IEnumerable seq && !(val is string))
+            {
+                int n = 0; foreach (var _ in seq) n++;
+                return $" [{n} items]";
+            }
+            string s = val.ToString();
+            if (s != null && s.Length <= 60 && !s.Contains("\n")) return $" = {s}";
+            return "";
         }
-        string s = val.ToString();
-        if (s != null && s.Length <= 60 && !s.Contains("\n")) return $" = {s}";
-        return "";
+        catch { return " <unprintable>"; }
     }
 
     // Dump the declared members of a type (shape of the snapshot type).
