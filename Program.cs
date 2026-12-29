@@ -128,7 +128,7 @@ internal static class Program
 
         if (positional.Count < 2)
         {
-            Console.Error.WriteLine($"Resolved save '{saveDir}', but no command given. Commands: subsaves | grids | blocks | bbox | export | models | anchor | delete | move | power-off | detectors-off | clear-debug-flag | session | session-attrib | session-inspect | session-roundtrip");
+            Console.Error.WriteLine($"Resolved save '{saveDir}', but no command given. Commands: subsaves | grids | blocks | bbox | export | models | anchor | delete | move | power-off | detectors-off | fix-grid | clear-debug-flag | session | session-attrib | session-inspect | session-roundtrip");
             return 1;
         }
 
@@ -169,12 +169,15 @@ internal static class Program
                 case "move": return CmdMove(saveDir, opts);
                 case "power-off": case "poweroff": return CmdPowerOff(saveDir, opts);
                 case "detectors-off": case "detectors_off": case "detectors": return CmdDetectorsOff(saveDir, opts);
+                case "fix-grid": case "fixgrid": case "fix": return SaveEngine.CmdFixGrid(saveDir, opts);
                 case "clear-debug-flag": case "clear-debug": return ClearDebugFlag(saveDir, opts.DryRun);
                 case "findstring": return CmdFindString(saveDir, positional.Count > 2 ? positional[2] : null);
                 case "clone": return CmdClone(saveDir, positional.Count > 2 ? positional[2] : null);
                 case "session-name-route": return CmdSessionNameRoute(saveDir, positional.Count > 2 ? positional[2] : null);
+                case "projected-inspect": case "projectedinspect":
+                    return SaveEngine.CmdProjectedInspect(saveDir, positional.Count > 2 ? positional[2] : null);
                 default:
-                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | bbox | export | models | anchor | delete | move | power-off | detectors-off | clear-debug-flag | findstring | clone | session | session-attrib | session-inspect | session-roundtrip | session-name-route");
+                    Console.Error.WriteLine($"Unknown command '{positional[1]}'. Commands: subsaves | grids | blocks | bbox | export | models | anchor | delete | move | power-off | detectors-off | fix-grid | clear-debug-flag | findstring | clone | session | session-attrib | session-inspect | session-roundtrip | session-name-route | projected-inspect");
                     return 1;
             }
         }
@@ -2213,6 +2216,11 @@ EDIT COMMANDS (modify only the target file; a backup is taken first)
   power-off                  Turn off selected grids (IsTurnedOn=false).
   detectors-off              Disable ore detectors on selected grids (sets the detector's
                              Broadcast/Enabled flag to false; block power is not changed).
+  fix-grid                   Issue #4: heal the selected grids back to a perfect/healthy state.
+                             Every damaged fracture's Integrity is restored to 1 and
+                             HealthIntegrity is set to 1. Only player-owned grids are touched;
+                             a post-write re-read proves DamagedBlocks == 0. Selection via
+                             --name / --id / --all, like move/power-off.
   clear-debug-flag           Remove the debug-menu flag from .container-info.
   findstring [pattern]       Search decompressed vrb main chunks for a string (ASCII + UTF-16).
                              Default pattern = the save's DisplayName. Read-only diagnostic.
@@ -2223,6 +2231,10 @@ EDIT COMMANDS (modify only the target file; a backup is taken first)
   session-roundtrip          Test: read sessioncomponents.vrb, write it back with an identity id
                              map, re-read and verify structure. PASS removes the temp file. Does
                              not touch the original (temp is <file>.new only).
+   projected-inspect [grid]   Issue #4 investigation: dump the structure of a grid's projection
+                             sources (detached bundles holding projected blocks) and one welded
+                             block child for comparison. --grid <index|name>, else first grid with
+                             projected blocks. Read-only.
 
 BLUEPRINT COMMANDS (issue #37) - operate on %APPDATA%\SpaceEngineers2\AppData\Blueprints
   blueprints list           List all blueprints: name | blocks | PCU | updated | UGC | grid file.
