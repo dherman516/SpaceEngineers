@@ -211,6 +211,9 @@ internal sealed class MainForm : Form
         _btnBrowse = new Button { Text = "Browse...", Location = new Point(846, 7), AutoSize = true };
         _btnBrowse.Click += BtnBrowse_Click;
 
+        var btnBlueprints = new Button { Text = "Blueprints...", Location = new Point(940, 7), AutoSize = true };
+        btnBlueprints.Click += (_, _) => OpenBlueprints();
+
         _lblSavePath = new Label
         {
             AutoSize = false,
@@ -256,11 +259,27 @@ internal sealed class MainForm : Form
         p.Controls.Add(_cboSaves);
         p.Controls.Add(_btnRefreshSaves);
         p.Controls.Add(_btnBrowse);
+        p.Controls.Add(btnBlueprints);
         p.Controls.Add(_lblSavePath);
         p.Controls.Add(_lblPlayerInfo);
         p.Controls.Add(_lblDebugFlag);
         p.Controls.Add(_lblGuard);
         return p;
+    }
+
+    /// <summary>Open the read-only blueprint picker (issue #37 stage 3): list the
+    /// game's blueprint folders and open the 3D blueprint view for one of them.</summary>
+    private void OpenBlueprints()
+    {
+        try
+        {
+            using var form = new BlueprintListForm();
+            form.ShowDialog(this);
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"Blueprints: {ex.Message}", true);
+        }
     }
 
     private Control BuildMiddlePanel()

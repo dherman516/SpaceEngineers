@@ -1,4 +1,5 @@
 #nullable disable
+using System.Globalization;
 using System.Text.Json;
 using Keen.VRage.Core.Game.Systems;
 
@@ -166,6 +167,12 @@ public static class BlueprintEngine
         return rows;
     }
 
+    /// <summary>Describe every grid of a blueprint, loading it from disk.
+    /// Convenience for callers that have no bundle (e.g. the GUI). Distinct name so
+    /// GUI callers never bind the EntityBundle overloads - that would need a game
+    /// assembly reference (CS0012) the GUI deliberately does not have.</summary>
+    public static List<BlueprintGridRow> DescribeBlueprintGrids(BlueprintInfo bp) => DescribeGrids(LoadBundle(bp));
+
     /// <summary>Viewer-ready geometry for one grid of a blueprint bundle (issue #32's
     /// GridGeometryBundle). Mirrors SaveEngine.LoadGridGeometry minus save-specific
     /// player fields: blueprints have no player identity, so IsPlayer is false.</summary>
@@ -213,6 +220,12 @@ public static class BlueprintEngine
         }
         return geo;
     }
+
+    /// <summary>Viewer-ready geometry for one grid of a blueprint, loading it from
+    /// disk. Convenience for callers that have no bundle (e.g. the GUI) - see
+    /// DescribeBlueprintGrids for why this has a distinct name.</summary>
+    public static GridGeometryBundle LoadBlueprintGridGeometry(BlueprintInfo bp, int gridIndex) =>
+        LoadGridGeometry(LoadBundle(bp), gridIndex.ToString(CultureInfo.InvariantCulture));
 
     // ------------------------------------------------------------------------
     // internals

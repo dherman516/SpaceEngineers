@@ -37,6 +37,7 @@ public sealed class ViewerToggles
     public bool ShowGhost = true;
     public bool ShowPlayer = true;
     public bool ShowLink = true;
+    public bool ShowOriginMarker = true;
 }
 
 /// <summary>
@@ -67,6 +68,11 @@ public sealed class ViewerScene
     public WorldPos GridCenterScene;   // world-box midpoint, scene space
     public double GridSpan;            // max world extent, used for framing
     public double PlayerGridDist;      // |gridPos - playerPos|
+
+    // Grid-origin attachment marker (scene space): where the grid's local (0,0,0)
+    // sits - the point a pasted blueprint lands on (issue #37 stage 3). Null for
+    // the save viewer; set by the blueprint viewer.
+    public WorldPos? OriginMarkerWorld;
 
     // Ghost (move preview): null fields when no preview is active.
     public WorldPos? GhostWorld;
@@ -254,6 +260,7 @@ public static class ViewerRenderer
     private static readonly Color LinkColor        = Color.FromArgb(102, 139, 148, 158);
     private static readonly Color TextColor        = Color.FromArgb(230, 237, 243);     // --text
     private static readonly Color GhostOriginColor = Color.FromArgb(240, 160, 48);      // --ghost
+    private static readonly Color OriginMarkerColor = Color.FromArgb(240, 96, 220);     // --origin (magenta)
 
     /// <summary>Distance wording identical to grid-viewer.html's fmtDist.</summary>
     public static string FmtDist(double d)
@@ -461,7 +468,9 @@ public static class ViewerRenderer
             }
 
             // Grid label: distance from player, at the grid center (as in the page).
-            if (toggles.ShowGrid && scene.HasBox)
+            // Skipped when no player was found (e.g. blueprint view) - the distance
+            // to the origin would be meaningless there.
+            if (toggles.ShowGrid && scene.HasBox && scene.HasPlayer)
             {
                 var v = ToView(scene.GridCenterScene.X, scene.GridCenterScene.Y, scene.GridCenterScene.Z, eye, right, up, fwd);
                 if (v.Z >= NearZ)
@@ -501,6 +510,29 @@ public static class ViewerRenderer
                     g.DrawString("Player (origin)", font, textBrush, op.X + 8, op.Y - 14);
                 }
             }
+
+            // Grid-origin attachment marker (blueprint view, issue #37 stage 3):
+            // tripod along the grid's own axes + dot + label, at the grid's world
+            // origin - the point a pasted blueprint lands on.
+            if (toggles.ShowOriginMarker && scene.OriginMarkerWorld.HasValue)
+            {
+                var om = scene.OriginMarkerWorld.Value;
+                var v = ToView(om.X, om.Y, om.Z, eye, right, up, fwd);
+                if (v.Z >= NearZ)
+                {
+                    double arm = Math.Max(2, scene.GridSpan * 0.12);
+                    DrawAxisArmFrom(g, om, AxisTip(om, scene.FaceNormals[0], arm), "X", AxisXColor,
+                        font, textBrush, focal, width, height, eye, right, up, fwd);
+                    DrawAxisArmFrom(g, om, AxisTip(om, scene.FaceNormals[2], arm), "Y", AxisYColor,
+                        font, textBrush, focal, width, height, eye, right, up, fwd);
+                    DrawAxisArmFrom(g, om, AxisTip(om, scene.FaceNormals[4], arm), "Z", AxisZColor,
+                        font, textBrush, focal, width, height, eye, right, up, fwd);
+                    var p = Project(v, focal, width, height);
+                    using var dot = new SolidBrush(OriginMarkerColor);
+                    g.FillEllipse(dot, p.X - 5, p.Y - 5, 10, 10);
+                    g.DrawString("grid origin (paste anchor)", font, textBrush, p.X + 8, p.Y - 14);
+                }
+            }
         }
         finally
         {
@@ -521,6 +553,30 @@ public static class ViewerRenderer
         if (tip.Z >= NearZ)
         {
             var p = Project(tip, focal, width, height);
+            g.DrawString(label, font, textBrush, p.X + 4, p.Y - 12);
+        }
+    }
+
+    /// <summary>Point at distance <paramref name="len"/> from <paramref name="from"/> along a unit axis.</summary>
+    private static WorldPos AxisTip(WorldPos from, double[] axis, double len) =>
+        new WorldPos(from.X + axis[0] * len, from.Y + axis[1] * len, from.Z + axis[2] * len);
+
+    /// <summary>
+    /// Axis arm between two arbitrary world points (the grid-origin marker sits away
+    /// from the scene origin, unlike the player tripod which is at the origin).
+    /// </summary>
+    private static void DrawAxisArmFrom(Graphics g, WorldPos from, WorldPos to, string label, Color color,
+        Font font, SolidBrush textBrush, double focal, int width, int height,
+        WorldPos eye, WorldPos right, WorldPos up, WorldPos fwd)
+    {
+        var a = ToView(from.X, from.Y, from.Z, eye, right, up, fwd);
+        var b = ToView(to.X, to.Y, to.Z, eye, right, up, fwd);
+        if (!ClipSegment(a, b, out var qa, out var qb)) return;
+        using var pen = new Pen(color) { Width = 1.5f };
+        g.DrawLine(pen, Project(qa, focal, width, height), Project(qb, focal, width, height));
+        if (b.Z >= NearZ)
+        {
+            var p = Project(b, focal, width, height);
             g.DrawString(label, font, textBrush, p.X + 4, p.Y - 12);
         }
     }
