@@ -789,6 +789,7 @@ internal sealed class MainForm : Form
                 item.SubItems.Add(r.Owner ?? "?");
                 item.SubItems.Add(r.IsPlayer ? "PLAYER" : "");
                 item.SubItems.Add(r.Blocks.ToString());
+                item.SubItems.Add(r.ProjectedBlocks.ToString());
                 item.SubItems.Add(r.Pcu.ToString());
                 item.SubItems.Add(r.Powered.HasValue ? (r.Powered.Value ? "on" : "off") : "?");
                 item.SubItems.Add(r.HasOreDetector ? "yes" : "");
@@ -819,9 +820,9 @@ internal sealed class MainForm : Form
     // ---------------------------------------------------------------- grid sorting
 
     private static readonly string[] GridColumnNames =
-        { "#", "Name", "Owner", "Player", "Blocks", "PCU", "Powered", "Detector", "Drills", "Damaged", "Dist (m)", "Position (x, y, z)" };
+        { "#", "Name", "Owner", "Player", "Blocks", "Projected", "PCU", "Powered", "Detector", "Drills", "Damaged", "Dist (m)", "Position (x, y, z)" };
     private static readonly int[] GridColumnWidths =
-        { 46, 240, 90, 60, 70, 70, 70, 70, 60, 60, 70, 220 };
+        { 46, 240, 90, 60, 70, 70, 70, 70, 70, 60, 60, 70, 220 };
 
     /// <summary>Column header click: sort by that column; repeat click toggles direction.</summary>
     private void LvGrids_ColumnClick(object sender, ColumnClickEventArgs e)
@@ -893,13 +894,14 @@ internal sealed class MainForm : Form
         2 => string.Compare(a.Owner ?? "", b.Owner ?? "", StringComparison.OrdinalIgnoreCase),
         3 => a.IsPlayer.CompareTo(b.IsPlayer),
         4 => a.Blocks.CompareTo(b.Blocks),
-        5 => a.Pcu.CompareTo(b.Pcu),
-        6 => CompareNullable(a.Powered, b.Powered),
-        7 => a.HasOreDetector.CompareTo(b.HasOreDetector),
-        8 => a.Drills.CompareTo(b.Drills),
-        9 => a.DamagedBlocks.CompareTo(b.DamagedBlocks),
-        10 => CompareNullable(a.Distance, b.Distance),
-        11 => ComparePosition(a.Position, b.Position),
+        5 => a.ProjectedBlocks.CompareTo(b.ProjectedBlocks),
+        6 => a.Pcu.CompareTo(b.Pcu),
+        7 => CompareNullable(a.Powered, b.Powered),
+        8 => a.HasOreDetector.CompareTo(b.HasOreDetector),
+        9 => a.Drills.CompareTo(b.Drills),
+        10 => a.DamagedBlocks.CompareTo(b.DamagedBlocks),
+        11 => CompareNullable(a.Distance, b.Distance),
+        12 => ComparePosition(a.Position, b.Position),
         _ => 0,
     };
 

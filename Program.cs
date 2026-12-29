@@ -388,14 +388,14 @@ internal static class Program
             : "player identity: NOT FOUND (mutating operations will be refused)");
         Console.WriteLine($"grids: {grids.Count}");
         Console.WriteLine();
-        Console.WriteLine($"{"ID",-6} {"NAME",-42} {"OWNER",-12} {"PLAYER",-7} {"POSITION (m)",-30} {"BLOCKS",-8} {"PCU",-8} {"POWER",-7} {"ORE-DET",-7} {"DRILLS",-7} {"DAMGD",-7} {"DIST(m)",-8}");
-        Console.WriteLine($"* ID = entity index (what 'blocks --grid' and '--id' accept). BLOCKS = block count. PCU = real per-grid PCU ({PcuTable.Route}). DRILLS = drill composites among child blocks. DAMGD = blocks not at a perfect state (damaged/destroyed fractures; subgrid content included). DIST = meters from player.");
+        Console.WriteLine($"{"ID",-6} {"NAME",-42} {"OWNER",-12} {"PLAYER",-7} {"POSITION (m)",-30} {"BLOCKS",-8} {"PROJECTED",-10} {"PCU",-8} {"POWER",-7} {"ORE-DET",-7} {"DRILLS",-7} {"DAMGD",-7} {"DIST(m)",-8}");
+        Console.WriteLine($"* ID = entity index (what 'blocks --grid' and '--id' accept). BLOCKS = block count. PROJECTED = projected (unwelded) blocks attached to the grid (#21). PCU = real per-grid PCU ({PcuTable.Route}). DRILLS = drill composites among child blocks. DAMGD = blocks not at a perfect state (damaged/destroyed fractures; subgrid content included). DIST = meters from player.");
         foreach (var g in grids)
         {
             string isPlayer = IsPlayerOwner(g.Owner, playerOwner) ? "yes" : "no";
             string dist = g.Position.HasValue && player.HasValue ? g.Position.Value.DistanceTo(player.Value).ToString("F0") : "-";
             Console.WriteLine($"{g.Index,-6} {Trunc(g.Name, 40),-42} {Trunc(g.Owner, 10),-12} {isPlayer,-7} {FmtPos(g.Position),-30} " +
-                $"{g.Blocks,-8} {g.Pcu,-8} {(g.Powered.HasValue ? (g.Powered.Value ? "on" : "off") : "?"),-7} {(g.HasOreDetector ? "yes" : "no"),-7} {g.Drills,-7} {g.DamagedBlocks,-7} {dist,-8}");
+                $"{g.Blocks,-8} {g.ProjectedBlocks,-10} {g.Pcu,-8} {(g.Powered.HasValue ? (g.Powered.Value ? "on" : "off") : "?"),-7} {(g.HasOreDetector ? "yes" : "no"),-7} {g.Drills,-7} {g.DamagedBlocks,-7} {dist,-8}");
         }
     }
 
@@ -2176,7 +2176,7 @@ SAVE
 
 EDIT COMMANDS (modify only the target file; a backup is taken first)
   subsaves                   List every sub-save target: current master, autosave slots, backups.
-  grids                      List grids (diagnostic): name | owner | player | position | blocks | PCU | power | ore-det | drills | damaged | distance.
+  grids                      List grids (diagnostic): name | owner | player | position | blocks | projected | PCU | power | ore-det | drills | damaged | distance.
   blocks                     Per-block breakdown of one grid: --grid <index|name> [--fields]. Read-only.
                              Summary line includes the count of blocks not at a perfect state.
   bbox                       Research probe (issue #17): dump a grid's absolute Position and every
@@ -2272,7 +2272,7 @@ DIAGNOSTIC MODES (legacy shape)
   types <dir>                Dump serialized type tables.
   identify <file.vrb>        Identify the [Main] chunk root type.
   read <dir>                 Deserialize savegame.vrb and dump the object graph.
-  grids <dir>                Grid table (name | owner | position | blocks | power | ore-det | drills | dist).
+  grids <dir>                Grid table (name | owner | position | blocks | projected | power | ore-det | drills | dist).
   investigate <dir>          Structural facts used by delete (roots/children/parallelism).
   write <dir>                Round-trip demo: flips one grid's power, writes savegame_edited.vrb.
   dumpchunk <f.vrb> <out>    Write the main chunk's decompressed bytes to <out> (for hex editors).
