@@ -182,6 +182,16 @@ keep the original folder as `.bak`; refuse UGC-subscribed blueprints
    lives in `ThrusterObjectBuilder` fields), or is a component-level edit needed?
 4. Does the game validate `.container-info` (BlockCount/PCU) against the bundle?
    If strict, metadata must be updated on every edit.
+   -> Offline evidence (issue #37 stage 1): NO strict validation. Stock vanilla
+   blueprints already disagree: "Keen - Blockade Runner - Armed Rocket" metadata
+   says 2341 blocks / 6408 PCU while its grid.json.vrb holds 235 blocks / 4494 PCU
+   (probe-verified: the bundle contains exactly 1 grid entity + 235 descendant
+   blocks; 33 KB file size rules out hidden content). Same pattern on Gladius
+   (1504 vs 204) and Ion 9 Driller (2839 vs 539 across 4 grids); "Grid 2" matches
+   (5 vs 5). Conclusion: the bundle is authoritative for loading/writing; the
+   metadata counts are informational and may be stale. `blueprints show` flags the
+   mismatch. Remaining in-game check: edited blueprints still load with untouched
+   metadata.
 
 ## 8. Probe pattern (how this was verified)
 
