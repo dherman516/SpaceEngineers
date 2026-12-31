@@ -12,7 +12,27 @@
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $sln  = Join-Path $root 'SE2SaveEditor.sln'
+$testProj = Join-Path $root 'Core.Tests\Core.Tests.csproj'
 $dist = Join-Path $root 'dist'
+
+Write-Host '== Running unit tests before build ==' -ForegroundColor Green
+if (Test-Path $testProj) {
+    Write-Host '  Restoring test dependencies...'
+    dotnet restore $testProj >$null 2>&1
+    
+    Write-Host '  Building and running tests...'
+    $result = dotnet test $testProj --verbosity normal --no-build --configuration Release
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host '====================================' -ForegroundColor Red
+        Write-Host '[FAILED] Tests failed. Aborting build.' -ForegroundColor Red
+        Write-Host '====================================' -ForegroundColor Red
+        throw 'Test run failed.'
+    } else {
+        Write-Host '  [PASSED] All tests passed.' -ForegroundColor Green
+    }
+} else {
+    Write-Host '  WARNING: Test project not found, skipping test validation.' -ForegroundColor Yellow
+}
 
 Write-Host '== Cleaning previous build artifacts =='
 $stale = Get-ChildItem $root -Recurse -Directory -Force |
