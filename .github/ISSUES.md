@@ -13,6 +13,36 @@
 
 ## Existing Issues
 
+### TICKET-52-DELETE-CORRUPTS-SAVE.md - Issue #52 (IN PROGRESS)
+**Title:** Grid delete corrupts save — ManagedWorldArea NRE on load
+**Goal:** Find the reference left dangling by the resequenced delete and fix grid deletion so the resulting save loads in-game (or refuse the delete when a load-breaking reference cannot be cleaned up).
+
+**Status:** 🚧 IN PROGRESS
+
+**Files Modified:**
+- `.github/TICKET-52-DELETE-CORRUPTS-SAVE.md` - Ticket for this issue
+- `Core/SaveEngine.cs` - `CmdDelete` / session rewrite / verify (exact fix TBD)
+
+**Implementation Progress:**
+- [x] Phase 1: Evidence & Reproduction
+  - [x] Locate suspect save + latest in-game log; parse load timeline and terminal exception
+  - [x] Identify pre-edit backup pair (08:12:44 UTC) and stage under `_tmp_preedit`
+  - [x] Diff `session-attrib` (pre-edit vs live) — 35/42, mostly renumbering
+  - [x] Diff `session-inspect 116` — header-only
+  - [ ] Confirm pre-edit backup loads in-game (restore test)
+  - [ ] Re-capture full `session-attrib` diff in ~100-line slices; isolate non-renumber changes
+  - [ ] First `OnSessionLoaded`/`Attach` occurrence in main log (excluding `UnrollInitFailure` noise)
+- [ ] Phase 2: Root Cause
+  - [ ] Review `SaveEngine.cs`: `CmdDelete` 1403–1803, session rewrite 2836+, `LoggingEntityProxy` 2684+, `SessionInspect` 3428+, `CollectEntityRefs` 3613+
+  - [ ] Determine which reference left dangling (`Blob`-embedded id vs `AttachedToGrid.ParentGrid` vs sector data)
+  - [ ] Add debug dump for hidden `Blobs` if inspect hides them
+- [ ] Phase 3: Fix
+  - [ ] Clean up or reject deletions leaving managed-area / entity / sector references dangling
+  - [ ] Strengthen post-write verify to cover `Blob`-embedded ids
+  - [ ] Retest: delete the same grid on a copy, reload in-game
+
+---
+
 ### TICKET-3D-VIEWER.md - Issue #51 (IN PROGRESS)
 **Title:** 3D Viewer Renderer Port (Vortice D3D12)
 **Goal:** Add Vortice.Direct3D12 integration for GPU rendering within 50ms startup budget
