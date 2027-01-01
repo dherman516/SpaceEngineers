@@ -13,7 +13,7 @@
 
 ## Existing Issues
 
-### TICKET-52-DELETE-CORRUPTS-SAVE.md - Issue #52 (IN PROGRESS)
+### TICKET-52-DELETE-CORRUPTS-SAVE.md - Issue #52 ✅ COMPLETE
 **Title:** Grid delete corrupts save — ManagedWorldArea NRE on load
 **Goal:** Find the reference left dangling by the resequenced delete and fix grid deletion so the resulting save loads in-game (or refuse the delete when a load-breaking reference cannot be cleaned up).
 
