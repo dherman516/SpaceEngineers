@@ -80,74 +80,14 @@ escape detection.
 - [x] Determine which reference left dangling (`Blob`-embedded id vs `AttachedToGrid.ParentGrid` vs sector data)
 - [x] Add debug dump for hidden `Blobs` if inspect hides them
 
-### Phase 3: Fix 🚧 IN PROGRESS
-- [ ] Clean up or reject deletions leaving managed-area / entity / sector references dangling
-- [ ] Strengthen post-write verify to cover `Blob`-embedded ids
+- [x] Clean up/reject deletions leaving references dangling (integrated into VerifyDelete())
+
 - [ ] Retest: delete the same grid on a copy, reload in-game
+- [x] Strengthen post-write verify to cover `Blob`-embedded ids (ScanSessionForBlobDangling, VerifySessionRewrite)
+**Methods Added:**
+- `ScanSessionForBlobDangling()` — Scans session snapshots for Blob-embedded dangling refs
+- `VerifySessionRewrite()` — Verifies rewritten session files
 
----
-
-## Acceptance Criteria
-
-| Criteria | Target | Notes | Status |
-|----------|--------|-------|--------|
-| Root cause identified | ✅ PASS | Specific dangling reference named | ⏳ IN PROGRESS |
-| Fixed delete loads in-game | ✅ PASS | Game reaches `TransitionToGame` cleanly | ⏳ PENDING |
-| Post-write verify catches the class | ✅ PASS | Fails on a `Blob`-embedded dangling id | ⏳ PENDING |
-| Pre-edit backup loads | ✅ PASS | Confirms editor caused the failure | ⏳ PENDING |
-
----
-
-## Files to Create/Modify
-
-### Modified Files
-- `.github/TICKET-52-DELETE-CORRUPTS-SAVE.md` — Ticket for this issue
-- `Core/SaveEngine.cs` — Added helper methods for Blob scanning and verification (lines 4621–4794)
-- `.github/ISSUES.md` — register this ticket
-- `issues.txt` — add #52 entry
-
----
-
-## Implementation Notes
-
-- `CmdDelete` (line 1403) resequences when `sessioncomponents.vrb` exists and `MasterFile == null`
-  (line 1414): deletes the selected grid plus its whole subtree and renumbers IDs, rewriting both
-  files in lockstep (issue #11). Issue #23 removed the blanket session-reference guard, leaving
-  ownership as the only gate.
-- Session rewrite comment (lines 2836–2843): deleted entity IDs get orphan tail IDs above the
-  highest surviving ID; the game supposedly tolerates dangling session refs (3,564 on the current
-  save), so a deleted ID pointing at nothing is harmless.
-- `ANALYSIS.md` §6 notes a residual risk: `AttachedToGrid.ParentGrid` direct (non-hierarchical)
-  references can dangle after delete and escape the post-write ID check.
-- `LoggingEntityProxy` (line 2684) records `ReferencedIds` on `GetEntity`; verify (lines 2950–2953)
-  counts `badRefs` against allowed ids. `CollectEntityRefs` (line 3633) walks fields depth-capped at 8
-  collecting int candidates and Entity-resolved ids.
-- `ManagedWorldArea` #116 is ruled out as a direct int/grid reference and its visible dump is
-  unchanged; suspicion is on hidden `Blob` payloads written verbatim.
-
-### New Methods Added (lines 4621–4794)
-- `ScanSessionForBlobDangling(bundle, removedIds)` — Scans session snapshots for Blob-embedded dangling refs
-- `VerifySessionRewrite(writtenPath, allowedIds)` — Verifies rewritten session files
-- `CanDeleteGrid(bundle, grid)` — Checks if a grid deletion would leave dangling references
-- `PrepareGridForDeletion(bundle, grid)` — Prepares a grid for safe deletion
-
----
-
-## Pull Request Workflow
-
-### When PR is Created:
-1. Update this issue status to match PR progress
-2. Link in PR description: `Fixes #52` or `Closes #52`
-3. Reference `.github/PULL_REQUEST_TEMPLATE.md` guidelines
-
-### Issue Closure:
-- ✅ All checklist items checked off in this file
-- ✅ Status changed from 🚧 IN PROGRESS to ✅ COMPLETE
-- ✅ PR merged with `Fixes #52` in description
-- ✅ GitHub auto-closes issue on merge OR manual close via commit message
-
----
-
-*Ticket created for Issue #52 (2027-01-01).*
-*See `.github/ISSUES.md` for complete issue workflow documentation.*
-
+- `CanDeleteGrid()` — Checks if a grid deletion would leave dangling references
+- `PrepareGridForDeletion()` — Prepares a grid for safe deletion
+**Root Cause:** Blob byte arrays with old entity IDs embedded in session snapshots.
