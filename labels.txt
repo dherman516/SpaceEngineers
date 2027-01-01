@@ -1,0 +1,12 @@
+bug	Something isn't working	#d73a4a
+documentation	Improvements or additions to documentation	#0075ca
+duplicate	This issue or pull request already exists	#cfd3d7
+enhancement	New feature or request	#a2eeef
+good first issue	Good for newcomers	#7057ff
+help wanted	Extra attention is needed	#008672
+invalid	This doesn't seem right	#e4e669
+question	Further information is requested	#d876e3
+wontfix	This will not be worked on	#ffffff
+waiting-for-recurrence	Held pending recurrence - could not reproduce	#FBCA04
+in-progress	Actively being worked on	#1f8feb
+deferred	Deferred - research cost too high, parked	#FBCA04

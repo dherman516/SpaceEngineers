@@ -1,0 +1,41 @@
+## Goal
+
+When the editor deletes a player-owned grid from `savegame.vrb`, also remove the references `sessioncomponents.vrb` holds to that grid. The game itself does exactly this on save ΓÇö the editor should mirror it, not blanket-refuse.
+
+## Verified findings (2026-12-24, in-game deletion test)
+
+- The player deleted "12 Driller Mk1" (builder#313, 107 blocks, PCU 180, ~4,029 km away) in-game and saved.
+- The game removed the grid from `savegame.vrb` (932,404 -> 928,875 bytes) AND removed its session references from `sessioncomponents.vrb`: catalog lookups 4,122 -> 4,120, protected ids 558 -> 556. "12 Driller Mk1" is gone from the session catalog; the live file has **zero dangling ids**.
+- Conclusion: session references to a deleted grid are safe to remove at save time; the game rewrites `sessioncomponents.vrb` accordingly. The blanket guard from #6 ("every session-referenced grid is protected") makes all grids undeletable and is too coarse.
+- Caveat: the game renumbers entity ids on save (e.g. backup "Base" builder#140 -> live entity id 171), so session-id catalogs from an older save go stale. The guard must resolve ids against the **current** `savegame.vrb`, never a cached catalog.
+- Blobs: `blobs\` (1,434 files, ~86 MB) is unchanged by the deletion, and blob GUIDs appear as no string/byte form in either .vrb. Per user direction, blobs are compiled shaders/planet data ΓÇö **do not touch**.
+
+## Plan
+
+1. Trace which session components reference a grid: enumerate `SessionComponentsSnapshot` components (168 ComponentInfo items) by type/name and attribute each protected entity id to its component.
+2. Classify references: a **mission/contract/event** that tracks a grid = hard guard (refuse delete; the edit would leave a dangling mission objective). All other bookkeeping references = safe to strip along with the grid.
+3. Implement "delete from both": on grid delete, remove the entity from `savegame.vrb` and strip/rewrite its references in `sessioncomponents.vrb`; verify the rewritten file reads back cleanly and loads in-game.
+4. Repeat the standing verification: backup compare, offline session probe, in-game load.
+
+## Attribution results (session-attrib, backup vs live)
+
+Ran the new `session-attrib` command on the backup (`.backups\261224-174315-290_0`) and the live save; diffed by component name + resolved grid names (ids renumber, so ids are not comparable across files).
+
+**Which component tracked the deleted grid:** component **#117 = `ProceduralGeneratorServerSessionComponentObjectBuilder`**. It is the only component that referenced "12 Driller Mk1" (backup entity id 100), and the live session has zero references to it. The game stripped that reference on delete ΓÇö confirming "delete from both places" is exactly what the game does.
+
+**Components that referenced any grid (backup):** only 5 of 168.
+- #117 ProceduralGeneratorServerSessionComponentObjectBuilder ΓÇö 26 grids (the procedural spawner's bookkeeping: Grasshopper, FTUE sites, Barn gates, drillers, Asteroid Base, etc.)
+- #49 ProceduralGenerationDataSessionComponentObjectBuilder ΓÇö 3 grids
+- #50 ProceduralVoxelGenerationDataProviderSessionComponentObjectBuilder ΓÇö 2 grids
+- #118 CargoShipEncounterSessionObjectBuilder ΓÇö 1 grid (Aquila)
+- #9 GameTimeSessionComponentObjectBuilder ΓÇö 1 grid (likely an int collision; GameTime does not track grids)
+
+**Mission/contract/event components reference ZERO grids in this save:** #154 MissionSessionObjectBuilder, #162 ContractSessionObjectBuilder, #164 SpaceContractsManagerSessionComponentObjectBuilder, #107 EncounterSessionObjectBuilder, #160 MissionEncounterSpawnerSessionComponentObjectBuilder, #147 NPCSpawnerSessionObjectBuilder. So the semantic guard has nothing to refuse here ΓÇö but the check must still run, because in a save with an active mission/contract those components can track grids.
+
+**Guard classification (per user rule):**
+- Procedural-generation components (#117/#49/#50) track spawned grids ΓåÆ safe to strip along with the grid; mirror the game's delete-from-both.
+- Mission/contract/event components (#154/#162/#164/#107/#160, and encounter types like #118) ΓåÆ if they track the grid, that is the hard-guard case; refuse (or the delete would leave a dangling mission objective).
+
+**Caveats:** entity ids renumber between saves, so id-level cross-file diffs are invalid; name-based diffs show a stable tracked core plus renumbering noise in the int-collision walk. Every grid id is looked up during session deserialization, so the "looked-up" marker does not by itself distinguish a real reference from an int collision ΓÇö component-type classification is the reliable signal.
+
+Related: #6 (closed blanket guard ΓÇö superseded approach), #5 (sessioncomponents.vrb also holds the internal save name ΓÇö same file, rename scope).

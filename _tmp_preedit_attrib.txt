@@ -1,0 +1,488 @@
+savegame.vrb: 2978 entity ids; 184/184 grids mapped to entity ids
+using existing singleton Instance (DefinitionManager)
+offline DefinitionManager built: 97 post-processors registered, 0 not instantiable
+sessioncomponents.vrb: 168 components; session catalog: 4429 id lookups
+[  0] component#0  ob=FixedLoadingPhaseObjectBuilder  intCands=1 exact=0
+        id 0*
+COMP|0|component#0|FixedLoadingPhaseObjectBuilder|1|0||0
+[  1] component#1  ob=null  intCands=0 exact=0
+COMP|1|component#1|-|0|0||
+[  2] component#2  ob=null  intCands=0 exact=0
+COMP|2|component#2|-|0|0||
+[  3] component#3  ob=null  intCands=0 exact=0
+COMP|3|component#3|-|0|0||
+[  4] component#4  ob=null  intCands=0 exact=0
+COMP|4|component#4|-|0|0||
+[  5] component#5  ob=null  intCands=0 exact=0
+COMP|5|component#5|-|0|0||
+[  6] component#6  ob=null  intCands=0 exact=0
+COMP|6|component#6|-|0|0||
+[  7] component#7  ob=null  intCands=0 exact=0
+COMP|7|component#7|-|0|0||
+[  8] component#8  ob=null  intCands=0 exact=0
+COMP|8|component#8|-|0|0||
+GRID|9|53|Grasshopper Depris|1
+GRID|9|211|Centerline-H2 Debris|1
+[  9] component#9  ob=GameTimeSessionComponentObjectBuilder  intCands=6 exact=0  grids: Centerline-H2 Debris; Grasshopper Depris
+        id 0*
+        id 2*
+        id 13*
+        id 28*
+        id 53*->Grasshopper Depris
+        id 211*->Centerline-H2 Debris
+COMP|9|component#9|GameTimeSessionComponentObjectBuilder|6|0|Centerline-H2 Debris;Grasshopper Depris|0;2;13;28
+[ 10] component#10  ob=SunSessionComponentObjectBuilder  intCands=3 exact=0
+        id 0*
+        id 2*
+        id 40*
+COMP|10|component#10|SunSessionComponentObjectBuilder|3|0||0;2;40
+[ 11] component#11  ob=null  intCands=0 exact=0
+COMP|11|component#11|-|0|0||
+[ 12] component#12  ob=null  intCands=0 exact=0
+COMP|12|component#12|-|0|0||
+[ 13] component#13  ob=null  intCands=0 exact=0
+COMP|13|component#13|-|0|0||
+[ 14] component#14  ob=null  intCands=0 exact=0
+COMP|14|component#14|-|0|0||
+[ 15] component#15  ob=null  intCands=0 exact=0
+COMP|15|component#15|-|0|0||
+[ 16] component#16  ob=null  intCands=0 exact=0
+COMP|16|component#16|-|0|0||
+[ 17] component#17  ob=null  intCands=0 exact=0
+COMP|17|component#17|-|0|0||
+[ 18] component#18  ob=null  intCands=0 exact=0
+COMP|18|component#18|-|0|0||
+[ 19] component#19  ob=null  intCands=0 exact=0
+COMP|19|component#19|-|0|0||
+[ 20] component#20  ob=null  intCands=0 exact=0
+COMP|20|component#20|-|0|0||
+[ 21] component#21  ob=null  intCands=0 exact=0
+COMP|21|component#21|-|0|0||
+[ 22] component#22  ob=null  intCands=0 exact=0
+COMP|22|component#22|-|0|0||
+[ 23] component#23  ob=null  intCands=0 exact=0
+COMP|23|component#23|-|0|0||
+[ 24] component#24  ob=null  intCands=0 exact=0
+COMP|24|component#24|-|0|0||
+[ 25] component#25  ob=null  intCands=0 exact=0
+COMP|25|component#25|-|0|0||
+[ 26] component#26  ob=null  intCands=0 exact=0
+COMP|26|component#26|-|0|0||
+[ 27] component#27  ob=null  intCands=0 exact=0
+COMP|27|component#27|-|0|0||
+[ 28] component#28  ob=null  intCands=0 exact=0
+COMP|28|component#28|-|0|0||
+[ 29] component#29  ob=null  intCands=0 exact=0
+COMP|29|component#29|-|0|0||
+[ 30] component#30  ob=null  intCands=0 exact=0
+COMP|30|component#30|-|0|0||
+[ 31] component#31  ob=WaterSessionComponentObjectBuilder  intCands=0 exact=0
+COMP|31|component#31|WaterSessionComponentObjectBuilder|0|0||
+[ 32] component#32  ob=null  intCands=0 exact=0
+COMP|32|component#32|-|0|0||
+[ 33] component#33  ob=null  intCands=0 exact=0
+COMP|33|component#33|-|0|0||
+[ 34] component#34  ob=null  intCands=0 exact=0
+COMP|34|component#34|-|0|0||
+[ 35] component#35  ob=null  intCands=0 exact=0
+COMP|35|component#35|-|0|0||
+[ 36] component#36  ob=null  intCands=0 exact=0
+COMP|36|component#36|-|0|0||
+[ 37] component#37  ob=null  intCands=0 exact=0
+COMP|37|component#37|-|0|0||
+[ 38] component#38  ob=null  intCands=0 exact=0
+COMP|38|component#38|-|0|0||
+[ 39] component#39  ob=null  intCands=0 exact=0
+COMP|39|component#39|-|0|0||
+[ 40] component#40  ob=null  intCands=0 exact=0
+COMP|40|component#40|-|0|0||
+[ 41] component#41  ob=GridConsistencyObjectBuilder  intCands=0 exact=0
+COMP|41|component#41|GridConsistencyObjectBuilder|0|0||
+[ 42] component#42  ob=null  intCands=0 exact=0
+COMP|42|component#42|-|0|0||
+[ 43] component#43  ob=null  intCands=0 exact=0
+COMP|43|component#43|-|0|0||
+[ 44] component#44  ob=SectorsSessionComponentObjectBuilder  intCands=2 exact=0
+        id 4*
+        id 9*
+COMP|44|component#44|SectorsSessionComponentObjectBuilder|2|0||4;9
+[ 45] component#45  ob=ColonizationSectorProceduralGenerationDataSessionObjectBuilder  intCands=2 exact=0
+        id 4*
+        id 9*
+COMP|45|component#45|ColonizationSectorProceduralGenerationDataSessionObjectBuilder|2|0||4;9
+[ 46] component#46  ob=GameSaveInfoSessionObjectBuilder  intCands=2 exact=0
+        id 4*
+        id 10*
+COMP|46|component#46|GameSaveInfoSessionObjectBuilder|2|0||4;10
+[ 47] component#47  ob=null  intCands=0 exact=0
+COMP|47|component#47|-|0|0||
+[ 48] component#48  ob=WorldSeedProviderSessionComponentObjectBuilder  intCands=0 exact=0
+COMP|48|component#48|WorldSeedProviderSessionComponentObjectBuilder|0|0||
+GRID|49|52|FTUE Mining Outpost B|1
+GRID|49|59|FTUE Mining Outpost A|1
+[ 49] component#49  ob=ProceduralGenerationDataSessionComponentObjectBuilder  intCands=31 exact=0  grids: FTUE Mining Outpost A; FTUE Mining Outpost B
+        id 0*
+        id 1*
+        id 2*
+        id 3*
+        id 4*
+        id 5*
+        id 6*
+        id 7*
+        id 8*
+        id 9*
+        id 10*
+        id 11*
+        ... (19 more ids)
+COMP|49|component#49|ProceduralGenerationDataSessionComponentObjectBuilder|31|0|FTUE Mining Outpost A;FTUE Mining Outpost B|0;1;2;3;4;5;6;7;8;9;10;11;12;13;14;16;19;21;31;33;34;35;36;39;45;47;49;50;400
+GRID|50|64|Grasshopper Debris|1
+GRID|50|128|Ion Roundabout|1
+GRID|50|256|Probing station MR-13 B|1
+[ 50] component#50  ob=ProceduralVoxelGenerationDataProviderSessionComponentObjectBuilder  intCands=22 exact=0  grids: Grasshopper Debris; Ion Roundabout; Probing station MR-13 B
+        id 0*
+        id 1*
+        id 2*
+        id 4*
+        id 5*
+        id 6*
+        id 7*
+        id 8*
+        id 9*
+        id 10*
+        id 11*
+        id 12*
+        ... (10 more ids)
+COMP|50|component#50|ProceduralVoxelGenerationDataProviderSessionComponentObjectBuilder|22|0|Grasshopper Debris;Ion Roundabout;Probing station MR-13 B|0;1;2;4;5;6;7;8;9;10;11;12;14;15;16;18;20;24;30
+[ 51] component#51  ob=null  intCands=0 exact=0
+COMP|51|component#51|-|0|0||
+[ 52] component#52  ob=null  intCands=0 exact=0
+COMP|52|component#52|-|0|0||
+[ 53] component#53  ob=null  intCands=0 exact=0
+COMP|53|component#53|-|0|0||
+[ 54] component#54  ob=null  intCands=0 exact=0
+COMP|54|component#54|-|0|0||
+[ 55] component#55  ob=null  intCands=0 exact=0
+COMP|55|component#55|-|0|0||
+[ 56] component#56  ob=InitialCameraSessionComponentObjectBuilder  intCands=0 exact=0
+COMP|56|component#56|InitialCameraSessionComponentObjectBuilder|0|0||
+[ 57] component#57  ob=null  intCands=0 exact=0
+COMP|57|component#57|-|0|0||
+[ 58] component#58  ob=null  intCands=0 exact=0
+COMP|58|component#58|-|0|0||
+[ 59] component#59  ob=null  intCands=0 exact=0
+COMP|59|component#59|-|0|0||
+[ 60] component#60  ob=null  intCands=0 exact=0
+COMP|60|component#60|-|0|0||
+[ 61] component#61  ob=null  intCands=0 exact=0
+COMP|61|component#61|-|0|0||
+[ 62] component#62  ob=null  intCands=0 exact=0
+COMP|62|component#62|-|0|0||
+[ 63] component#63  ob=null  intCands=0 exact=0
+COMP|63|component#63|-|0|0||
+[ 64] component#64  ob=null  intCands=0 exact=0
+COMP|64|component#64|-|0|0||
+[ 65] component#65  ob=null  intCands=0 exact=0
+COMP|65|component#65|-|0|0||
+[ 66] component#66  ob=IdentitiesSessionObjectBuilder  intCands=2 exact=0
+        id 5*
+        id 11*
+COMP|66|component#66|IdentitiesSessionObjectBuilder|2|0||5;11
+[ 67] component#67  ob=OwnershipSessionObjectBuilder  intCands=0 exact=0
+COMP|67|component#67|OwnershipSessionObjectBuilder|0|0||
+[ 68] component#68  ob=null  intCands=0 exact=0
+COMP|68|component#68|-|0|0||
+[ 69] component#69  ob=FactionsSessionComponentObjectBuilder  intCands=0 exact=0
+COMP|69|component#69|FactionsSessionComponentObjectBuilder|0|0||
+[ 70] component#70  ob=PCUSessionComponentObjectBuilder  intCands=0 exact=0
+COMP|70|component#70|PCUSessionComponentObjectBuilder|0|0||
+[ 71] component#71  ob=null  intCands=0 exact=0
+COMP|71|component#71|-|0|0||
+[ 72] component#72  ob=null  intCands=0 exact=0
+COMP|72|component#72|-|0|0||
+[ 73] component#73  ob=GameModeObjectBuilder  intCands=0 exact=0
+COMP|73|component#73|GameModeObjectBuilder|0|0||
+[ 74] component#74  ob=PerPlayerDataSessionComponentObjectBuilder  intCands=9 exact=0
+        id 0*
+        id 1*
+        id 2*
+        id 4*
+        id 7*
+        id 8*
+        id 9*
+        id 10*
+        id 11*
+COMP|74|component#74|PerPlayerDataSessionComponentObjectBuilder|9|0||0;1;2;4;7;8;9;10;11
+[ 75] component#75  ob=null  intCands=0 exact=0
+COMP|75|component#75|-|0|0||
+[ 76] component#76  ob=null  intCands=0 exact=0
+COMP|76|component#76|-|0|0||
+[ 77] component#77  ob=null  intCands=0 exact=0
+COMP|77|component#77|-|0|0||
+[ 78] component#78  ob=null  intCands=0 exact=0
+COMP|78|component#78|-|0|0||
+[ 79] component#79  ob=null  intCands=0 exact=0
+COMP|79|component#79|-|0|0||
+[ 80] component#80  ob=ProgressionObjectBuilder  intCands=0 exact=0
+COMP|80|component#80|ProgressionObjectBuilder|0|0||
+[ 81] component#81  ob=null  intCands=0 exact=0
+COMP|81|component#81|-|0|0||
+[ 82] component#82  ob=null  intCands=0 exact=0
+COMP|82|component#82|-|0|0||
+[ 83] component#83  ob=null  intCands=0 exact=0
+COMP|83|component#83|-|0|0||
+[ 84] component#84  ob=null  intCands=0 exact=0
+COMP|84|component#84|-|0|0||
+[ 85] component#85  ob=null  intCands=0 exact=0
+COMP|85|component#85|-|0|0||
+[ 86] component#86  ob=null  intCands=0 exact=0
+COMP|86|component#86|-|0|0||
+[ 87] component#87  ob=null  intCands=0 exact=0
+COMP|87|component#87|-|0|0||
+[ 88] component#88  ob=SaveSessionObjectBuilder  intCands=0 exact=0
+COMP|88|component#88|SaveSessionObjectBuilder|0|0||
+[ 89] component#89  ob=GridIdSessionComponentObjectBuilder  intCands=0 exact=0
+COMP|89|component#89|GridIdSessionComponentObjectBuilder|0|0||
+[ 90] component#90  ob=EntityNameSessionComponentObjectBuilder  intCands=0 exact=0
+COMP|90|component#90|EntityNameSessionComponentObjectBuilder|0|0||
+[ 91] component#91  ob=null  intCands=0 exact=0
+COMP|91|component#91|-|0|0||
+[ 92] component#92  ob=null  intCands=0 exact=0
+COMP|92|component#92|-|0|0||
+[ 93] component#93  ob=null  intCands=0 exact=0
+COMP|93|component#93|-|0|0||
+[ 94] component#94  ob=null  intCands=0 exact=0
+COMP|94|component#94|-|0|0||
+[ 95] component#95  ob=null  intCands=0 exact=0
+COMP|95|component#95|-|0|0||
+[ 96] component#96  ob=null  intCands=0 exact=0
+COMP|96|component#96|-|0|0||
+[ 97] component#97  ob=null  intCands=0 exact=0
+COMP|97|component#97|-|0|0||
+[ 98] component#98  ob=null  intCands=0 exact=0
+COMP|98|component#98|-|0|0||
+[ 99] component#99  ob=null  intCands=0 exact=0
+COMP|99|component#99|-|0|0||
+[100] component#100  ob=null  intCands=0 exact=0
+COMP|100|component#100|-|0|0||
+[101] component#101  ob=null  intCands=0 exact=0
+COMP|101|component#101|-|0|0||
+[102] component#102  ob=null  intCands=0 exact=0
+COMP|102|component#102|-|0|0||
+[103] component#103  ob=null  intCands=0 exact=0
+COMP|103|component#103|-|0|0||
+[104] component#104  ob=ColonizationProgressObjectBuilder  intCands=0 exact=0
+COMP|104|component#104|ColonizationProgressObjectBuilder|0|0||
+[105] component#105  ob=null  intCands=0 exact=0
+COMP|105|component#105|-|0|0||
+[106] component#106  ob=null  intCands=0 exact=0
+COMP|106|component#106|-|0|0||
+[107] component#107  ob=EncounterSessionObjectBuilder  intCands=0 exact=0
+COMP|107|component#107|EncounterSessionObjectBuilder|0|0||
+[108] component#108  ob=null  intCands=0 exact=0
+COMP|108|component#108|-|0|0||
+[109] component#109  ob=null  intCands=0 exact=0
+COMP|109|component#109|-|0|0||
+[110] component#110  ob=null  intCands=0 exact=0
+COMP|110|component#110|-|0|0||
+[111] component#111  ob=null  intCands=0 exact=0
+COMP|111|component#111|-|0|0||
+[112] component#112  ob=null  intCands=0 exact=0
+COMP|112|component#112|-|0|0||
+[113] component#113  ob=null  intCands=0 exact=0
+COMP|113|component#113|-|0|0||
+[114] component#114  ob=null  intCands=0 exact=0
+COMP|114|component#114|-|0|0||
+[115] component#115  ob=null  intCands=0 exact=0
+COMP|115|component#115|-|0|0||
+[116] component#116  ob=ManagedWorldAreaSessionComponentBuilder  intCands=5 exact=0
+        id 4*
+        id 8*
+        id 9*
+        id 10*
+        id 11*
+COMP|116|component#116|ManagedWorldAreaSessionComponentBuilder|5|0||4;8;9;10;11
+GRID|117|52|FTUE Mining Outpost B|1
+GRID|117|53|Grasshopper Depris|1
+GRID|117|54|Grasshopper Depris|1
+GRID|117|55|Grasshopper Depris|1
+GRID|117|56|Grasshopper Debris|1
+GRID|117|57|Grasshopper Depris|1
+GRID|117|58|FTUE Container|1
+GRID|117|59|FTUE Mining Outpost A|1
+GRID|117|60|FTUE Container|1
+GRID|117|61|FTUE Container|1
+GRID|117|63|Grasshopper|1
+GRID|117|65|Grasshopper Depris|1
+GRID|117|68|Colony Habitat 1|1
+GRID|117|72|FTUE Station|1
+GRID|117|73|Colony Medical Habitat|1
+GRID|117|74|AREV-E6|1
+GRID|117|75|Aquila|1
+GRID|117|76|The Barn - Gate 1|1
+GRID|117|77|The Barn - Gate 2|1
+GRID|117|78|The Barn - Elevator|1
+GRID|117|79|Colony Generic Container|1
+GRID|117|80|Colony Generic Container|1
+GRID|117|84|Keen - Blue Miner (atmospheric)|1
+GRID|117|95|Kemik Station|1
+GRID|117|96|Hydrogen Transport|1
+GRID|117|98|Vallis Reach|1
+GRID|117|113|{Loc:DefaultGridName}|1
+GRID|117|122|Ion Miner - 1|1
+GRID|117|129|Ion Miner|1
+GRID|117|130|Ion Miner|1
+GRID|117|139|Basic Base v2|1
+GRID|117|150|SixDrill Mk2|1
+GRID|117|190|Aquila|1
+GRID|117|202|Aquila|1
+GRID|117|215|Tiny Asteroid Base A|1
+GRID|117|223|Debris|1
+GRID|117|233|Pathfinder SP - Renegade Shipwreck|1
+GRID|117|259|Ransacked Station|1
+GRID|117|264|Crashed Containers (Bank)|1
+[117] component#117  ob=ProceduralGeneratorServerSessionComponentObjectBuilder  intCands=99 exact=0  grids: AREV-E6; Aquila; Basic Base v2; Colony Generic Container; Colony Habitat 1; Colony Medical Habitat; Crashed Containers (Bank); Debris; FTUE Container; FTUE Mining Outpost A; FTUE Mining Outpost B; FTUE Station; Grasshopper; Grasshopper Debris; Grasshopper Depris; Hydrogen Transport; Ion Miner; Ion Miner - 1; Keen - Blue Miner (atmospheric); Kemik Station; Pathfinder SP - Renegade Shipwreck; Ransacked Station; SixDrill Mk2; The Barn - Elevator; The Barn - Gate 1; The Barn - Gate 2; Tiny Asteroid Base A; Vallis Reach; {Loc:DefaultGridName}
+        id 0*
+        id 1*
+        id 2*
+        id 3*
+        id 4*
+        id 5*
+        id 6*
+        id 7*
+        id 8*
+        id 9*
+        id 10*
+        id 11*
+        ... (87 more ids)
+COMP|117|component#117|ProceduralGeneratorServerSessionComponentObjectBuilder|99|0|AREV-E6;Aquila;Basic Base v2;Colony Generic Container;Colony Habitat 1;Colony Medical Habitat;Crashed Containers (Bank);Debris;FTUE Container;FTUE Mining Outpost A;FTUE Mining Outpost B;FTUE Station;Grasshopper;Grasshopper Debris;Grasshopper Depris;Hydrogen Transport;Ion Miner;Ion Miner - 1;Keen - Blue Miner (atmospheric);Kemik Station;Pathfinder SP - Renegade Shipwreck;Ransacked Station;SixDrill Mk2;The Barn - Elevator;The Barn - Gate 1;The Barn - Gate 2;Tiny Asteroid Base A;Vallis Reach;{Loc:DefaultGridName}|0;1;2;3;4;5;6;7;8;9;10;11;12;13;14;15;16;17;18;19;20;21;22;23;24;25;26;27;28;29;30;31;32;33;34;35;36;38;39;40;41;42;43;44;45;46;47;48;49;50;51;82;93;104;127;134;137;138;855;1000
+[118] component#118  ob=CargoShipEncounterSessionObjectBuilder  intCands=3 exact=0
+        id 1*
+        id 4*
+        id 8*
+COMP|118|component#118|CargoShipEncounterSessionObjectBuilder|3|0||1;4;8
+[119] component#119  ob=WorldVariantsObjectBuilder  intCands=0 exact=0
+COMP|119|component#119|WorldVariantsObjectBuilder|0|0||
+[120] component#120  ob=null  intCands=0 exact=0
+COMP|120|component#120|-|0|0||
+[121] component#121  ob=null  intCands=0 exact=0
+COMP|121|component#121|-|0|0||
+[122] component#122  ob=null  intCands=0 exact=0
+COMP|122|component#122|-|0|0||
+[123] component#123  ob=null  intCands=0 exact=0
+COMP|123|component#123|-|0|0||
+[124] component#124  ob=null  intCands=0 exact=0
+COMP|124|component#124|-|0|0||
+[125] component#125  ob=null  intCands=0 exact=0
+COMP|125|component#125|-|0|0||
+[126] component#126  ob=null  intCands=0 exact=0
+COMP|126|component#126|-|0|0||
+[127] component#127  ob=null  intCands=0 exact=0
+COMP|127|component#127|-|0|0||
+[128] component#128  ob=null  intCands=0 exact=0
+COMP|128|component#128|-|0|0||
+[129] component#129  ob=null  intCands=0 exact=0
+COMP|129|component#129|-|0|0||
+[130] component#130  ob=RespawnSessionComponentObjectBuilder  intCands=0 exact=0
+COMP|130|component#130|RespawnSessionComponentObjectBuilder|0|0||
+[131] component#131  ob=null  intCands=0 exact=0
+COMP|131|component#131|-|0|0||
+[132] component#132  ob=null  intCands=0 exact=0
+COMP|132|component#132|-|0|0||
+[133] component#133  ob=null  intCands=0 exact=0
+COMP|133|component#133|-|0|0||
+[134] component#134  ob=null  intCands=0 exact=0
+COMP|134|component#134|-|0|0||
+[135] component#135  ob=null  intCands=0 exact=0
+COMP|135|component#135|-|0|0||
+[136] component#136  ob=null  intCands=0 exact=0
+COMP|136|component#136|-|0|0||
+[137] component#137  ob=null  intCands=0 exact=0
+COMP|137|component#137|-|0|0||
+[138] component#138  ob=null  intCands=0 exact=0
+COMP|138|component#138|-|0|0||
+[139] component#139  ob=null  intCands=0 exact=0
+COMP|139|component#139|-|0|0||
+[140] component#140  ob=null  intCands=0 exact=0
+COMP|140|component#140|-|0|0||
+[141] component#141  ob=null  intCands=0 exact=0
+COMP|141|component#141|-|0|0||
+[142] component#142  ob=null  intCands=0 exact=0
+COMP|142|component#142|-|0|0||
+[143] component#143  ob=null  intCands=0 exact=0
+COMP|143|component#143|-|0|0||
+[144] component#144  ob=null  intCands=0 exact=0
+COMP|144|component#144|-|0|0||
+[145] component#145  ob=ProjectileSystemSessionComponentObjectBuilder  intCands=0 exact=0
+COMP|145|component#145|ProjectileSystemSessionComponentObjectBuilder|0|0||
+[146] component#146  ob=null  intCands=0 exact=0
+COMP|146|component#146|-|0|0||
+[147] component#147  ob=NPCSpawnerSessionObjectBuilder  intCands=4 exact=0
+        id 1*
+        id 2*
+        id 3*
+        id 5*
+COMP|147|component#147|NPCSpawnerSessionObjectBuilder|4|0||1;2;3;5
+[148] component#148  ob=null  intCands=0 exact=0
+COMP|148|component#148|-|0|0||
+[149] component#149  ob=null  intCands=0 exact=0
+COMP|149|component#149|-|0|0||
+[150] component#150  ob=null  intCands=0 exact=0
+COMP|150|component#150|-|0|0||
+[151] component#151  ob=null  intCands=0 exact=0
+COMP|151|component#151|-|0|0||
+[152] component#152  ob=null  intCands=0 exact=0
+COMP|152|component#152|-|0|0||
+[153] component#153  ob=null  intCands=0 exact=0
+COMP|153|component#153|-|0|0||
+[154] component#154  ob=MissionSessionObjectBuilder  intCands=12 exact=0
+        id 0*
+        id 1*
+        id 2*
+        id 3*
+        id 4*
+        id 8*
+        id 9*
+        id 10*
+        id 11*
+        id 15*
+        id 2296*
+        id 2308*
+COMP|154|component#154|MissionSessionObjectBuilder|12|0||0;1;2;3;4;8;9;10;11;15;2296;2308
+[155] component#155  ob=null  intCands=0 exact=0
+COMP|155|component#155|-|0|0||
+[156] component#156  ob=null  intCands=0 exact=0
+COMP|156|component#156|-|0|0||
+[157] component#157  ob=null  intCands=0 exact=0
+COMP|157|component#157|-|0|0||
+[158] component#158  ob=null  intCands=0 exact=0
+COMP|158|component#158|-|0|0||
+[159] component#159  ob=null  intCands=0 exact=0
+COMP|159|component#159|-|0|0||
+[160] component#160  ob=MissionEncounterSpawnerSessionComponentObjectBuilder  intCands=0 exact=0
+COMP|160|component#160|MissionEncounterSpawnerSessionComponentObjectBuilder|0|0||
+[161] component#161  ob=null  intCands=0 exact=0
+COMP|161|component#161|-|0|0||
+[162] component#162  ob=ContractSessionObjectBuilder  intCands=6 exact=0
+        id 0*
+        id 4*
+        id 8*
+        id 9*
+        id 10*
+        id 11*
+COMP|162|component#162|ContractSessionObjectBuilder|6|0||0;4;8;9;10;11
+[163] component#163  ob=null  intCands=0 exact=0
+COMP|163|component#163|-|0|0||
+[164] component#164  ob=SpaceContractsManagerSessionComponentObjectBuilder  intCands=5 exact=0
+        id 4*
+        id 8*
+        id 9*
+        id 10*
+        id 11*
+COMP|164|component#164|SpaceContractsManagerSessionComponentObjectBuilder|5|0||4;8;9;10;11
+[165] component#165  ob=null  intCands=0 exact=0
+COMP|165|component#165|-|0|0||
+[166] component#166  ob=null  intCands=0 exact=0
+COMP|166|component#166|-|0|0||
+[167] component#167  ob=null  intCands=0 exact=0
+COMP|167|component#167|-|0|0||
+attribution coverage: 106 distinct ids attributed out of 4429 catalog lookups (unattributed ids were looked up during deserialization but not retained in component graphs, or live outside ObjectBuilders)

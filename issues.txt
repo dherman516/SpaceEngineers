@@ -1,0 +1,34 @@
+53 IN PROGRESS Code refactor - smaller chunks [] https://github.com/dherman516/SpaceEngineers/issues/53
+52 OPEN Grid delete corrupts save — ManagedWorldArea NRE on load [bug] https://github.com/dherman516/SpaceEngineers/issues/52
+  - Code changes: Added ScanSessionForBlobDangling, VerifySessionRewrite, CanDeleteGrid, PrepareGridForDeletion methods to SaveEngine.cs (lines 4621-4794)
+  - Phase 1: Evidence & Reproduction ✅ COMPLETE
+  - Phase 2: Root Cause ✅ COMPLETE  
+  - Phase 3: Fix 🚧 IN PROGRESS - Strengthening post-write verify for Blob-embedded dangling refs
+51 OPEN 3D viewer renderer port (Vortice D3D12): device + command layer [] https://github.com/dherman516/SpaceEngineers/issues/51
+45 CLOSED Grid Blocks count undercounts (CountBlockDescendants misses non-Breakable/Powerable blocks) [] https://github.com/dherman516/SpaceEngineers/issues/45
+43 OPEN 3D viewer: armor-block geometry reconstruction + block textures (follow-up to #33) [] https://github.com/dherman516/SpaceEngineers/issues/43
+37 CLOSED Implement Blueprint Helper (re-anchor, 3D view, thruster replacer) [] https://github.com/dherman516/SpaceEngineers/issues/37
+34 CLOSED Move placement should avoid colliding with nearby objects [] https://github.com/dherman516/SpaceEngineers/issues/34
+33 CLOSED Render extracted game assets (block models/textures) in the 3D viewer [] https://github.com/dherman516/SpaceEngineers/issues/33
+32 CLOSED Create a render in c# [] https://github.com/dherman516/SpaceEngineers/issues/32
+28 CLOSED Create a BluePrint Helper [] https://github.com/dherman516/SpaceEngineers/issues/28
+26 CLOSED deploy.ps1: full-clean bin/obj before building (stale-artifact prevention) [] https://github.com/dherman516/SpaceEngineers/issues/26
+25 CLOSED GUI refused connector-attached grids (Ion 8 Drill / Ion 9 Driller) - stale build predating #24 [] https://github.com/dherman516/SpaceEngineers/issues/25
+23 CLOSED Drop session-reference guard for move/power-off/detectors-off; add player-owned-only GUI filter [] https://github.com/dherman516/SpaceEngineers/issues/23
+21 CLOSED Understand how projected (unwelded) blocks are represented in the save [] https://github.com/dherman516/SpaceEngineers/issues/21
+19 CLOSED GUI crash when hiding a grid-list column (DisplayIndex = -1 throws ArgumentOutOfRangeException) [] https://github.com/dherman516/SpaceEngineers/issues/19
+17 CLOSED Determine the bounding box of a grid [] https://github.com/dherman516/SpaceEngineers/issues/17
+14 CLOSED Project Readme.md [] https://github.com/dherman516/SpaceEngineers/issues/14
+13 CLOSED Version tracking: binaries should report their version [] https://github.com/dherman516/SpaceEngineers/issues/13
+12 CLOSED Build and deploy all flavors together (solution + single deploy folder) [] https://github.com/dherman516/SpaceEngineers/issues/12
+11 CLOSED Investigate - Player owned grids [in-progress] https://github.com/dherman516/SpaceEngineers/issues/11
+10 CLOSED Delete's --debris exception can remove NON-player grids ΓÇö make the ownership rule hard coded [] https://github.com/dherman516/SpaceEngineers/issues/10
+9 CLOSED GUI issues [] https://github.com/dherman516/SpaceEngineers/issues/9
+8 OPEN Edited save fails to load in-game: unknown Composite (GrinderMk4) [bug,waiting-for-recurrence] https://github.com/dherman516/SpaceEngineers/issues/8
+7 CLOSED Add findstring + clone save tooling; enforce 40-byte save name limit [enhancement] https://github.com/dherman516/SpaceEngineers/issues/7
+6 CLOSED Deleting a mission-referenced grid can crash on load (dangling refs) [bug] https://github.com/dherman516/SpaceEngineers/issues/6
+5 CLOSED Save rename leaves internal name in sessioncomponents.vrb unchanged [bug,deferred] https://github.com/dherman516/SpaceEngineers/issues/5
+4 OPEN Fix my Grid Function [] https://github.com/dherman516/SpaceEngineers/issues/4
+3 CLOSED Grid Health Algo [] https://github.com/dherman516/SpaceEngineers/issues/3
+2 CLOSED Object ID as a valid reference [] https://github.com/dherman516/SpaceEngineers/issues/2
+1 CLOSED Grid list selectable [] https://github.com/dherman516/SpaceEngineers/issues/1

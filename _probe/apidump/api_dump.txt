@@ -1,0 +1,2849 @@
+Assembly: Vortice.Direct3D12, Version=3.9.0.0, Culture=neutral, PublicKeyToken=5431ec61a7e925da
+Total types: 1025
+TYPE <PrivateImplementationDetails>  kind=Object
+TYPE <PrivateImplementationDetails>+__StaticArrayInitTypeSize=16  kind=ValueType
+TYPE ModuleDataInitializer  kind=Object
+TYPE SharpGenModuleInitializer  kind=Object
+TYPE Vortice.Direct3D12.AlignedSubObjectType`1  kind=ValueType
+TYPE Vortice.Direct3D12.AutoBreadcrumbNode  kind=Object
+TYPE Vortice.Direct3D12.AutoBreadcrumbNode+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.AutoBreadcrumbNode1  kind=Object
+TYPE Vortice.Direct3D12.AutoBreadcrumbNode1+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.AutoBreadcrumbOp  kind=Enum
+TYPE Vortice.Direct3D12.AxisShadingRate  kind=Enum
+TYPE Vortice.Direct3D12.BackgroundProcessingMode  kind=Enum
+TYPE Vortice.Direct3D12.BarrierAccess  kind=Enum
+TYPE Vortice.Direct3D12.BarrierGroup  kind=Object
+TYPE Vortice.Direct3D12.BarrierGroup+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.BarrierGroup+Union  kind=ValueType
+TYPE Vortice.Direct3D12.BarrierLayout  kind=Enum
+TYPE Vortice.Direct3D12.BarrierSubresourceRange  kind=ValueType
+TYPE Vortice.Direct3D12.BarrierSync  kind=Enum
+TYPE Vortice.Direct3D12.BarrierType  kind=Enum
+TYPE Vortice.Direct3D12.Blend  kind=Enum
+TYPE Vortice.Direct3D12.BlendDescription  kind=ValueType
+TYPE Vortice.Direct3D12.BlendDescription+RenderTarget__FixedBuffer  kind=ValueType
+TYPE Vortice.Direct3D12.BlendOperation  kind=Enum
+TYPE Vortice.Direct3D12.BroadcastingLaunchOverrides  kind=ValueType
+TYPE Vortice.Direct3D12.BufferBarrier  kind=ValueType
+TYPE Vortice.Direct3D12.BufferBarrier+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.BufferRenderTargetView  kind=ValueType
+TYPE Vortice.Direct3D12.BufferShaderResourceView  kind=ValueType
+TYPE Vortice.Direct3D12.BufferShaderResourceViewFlags  kind=Enum
+TYPE Vortice.Direct3D12.BufferUnorderedAccessView  kind=ValueType
+TYPE Vortice.Direct3D12.BufferUnorderedAccessViewFlags  kind=Enum
+TYPE Vortice.Direct3D12.BuildRaytracingAccelerationStructureDescription  kind=ValueType
+TYPE Vortice.Direct3D12.BuildRaytracingAccelerationStructureDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.BuildRaytracingAccelerationStructureInputs  kind=Object
+TYPE Vortice.Direct3D12.BuildRaytracingAccelerationStructureInputs+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.BuildRaytracingAccelerationStructureInputs+Union  kind=ValueType
+TYPE Vortice.Direct3D12.BuildRaytracingAccelerationStructureToolsVisualizationHeader  kind=ValueType
+TYPE Vortice.Direct3D12.CachedPipelineState  kind=ValueType
+TYPE Vortice.Direct3D12.ClearFlags  kind=Enum
+TYPE Vortice.Direct3D12.ClearValue  kind=ValueType
+TYPE Vortice.Direct3D12.CoalescingLaunchOverrides  kind=ValueType
+TYPE Vortice.Direct3D12.ColorWriteEnable  kind=Enum
+TYPE Vortice.Direct3D12.CommandListFlags  kind=Enum
+TYPE Vortice.Direct3D12.CommandListSupportFlags  kind=Enum
+TYPE Vortice.Direct3D12.CommandListType  kind=Enum
+TYPE Vortice.Direct3D12.CommandPoolFlags  kind=Enum
+TYPE Vortice.Direct3D12.CommandQueueDescription  kind=ValueType
+TYPE Vortice.Direct3D12.CommandQueueFlags  kind=Enum
+TYPE Vortice.Direct3D12.CommandQueuePriority  kind=Enum
+TYPE Vortice.Direct3D12.CommandRecorderFlags  kind=Enum
+TYPE Vortice.Direct3D12.CommandSignatureDescription  kind=Object
+TYPE Vortice.Direct3D12.CommandSignatureDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.CommonComputeNodeOverrides  kind=ValueType
+TYPE Vortice.Direct3D12.ComparisonFunction  kind=Enum
+TYPE Vortice.Direct3D12.ComputePipelineStateDescription  kind=Object
+TYPE Vortice.Direct3D12.ComputePipelineStateDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.ConservativeRasterizationMode  kind=Enum
+TYPE Vortice.Direct3D12.ConservativeRasterizationTier  kind=Enum
+TYPE Vortice.Direct3D12.ConstantBufferViewDescription  kind=ValueType
+TYPE Vortice.Direct3D12.CpuDescriptorHandle  kind=ValueType
+TYPE Vortice.Direct3D12.CpuPageProperty  kind=Enum
+TYPE Vortice.Direct3D12.CrossNodeSharingTier  kind=Enum
+TYPE Vortice.Direct3D12.CullMode  kind=Enum
+TYPE Vortice.Direct3D12.D3D12  kind=Object
+TYPE Vortice.Direct3D12.Debug.DebugCommandListGpuBasedValidationSettings  kind=ValueType
+TYPE Vortice.Direct3D12.Debug.DebugCommandListParameterType  kind=Enum
+TYPE Vortice.Direct3D12.Debug.DebugDeviceBytecodeValidationMode  kind=Enum
+TYPE Vortice.Direct3D12.Debug.DebugDeviceGpuBasedValidationSettings  kind=ValueType
+TYPE Vortice.Direct3D12.Debug.DebugDeviceGpuSlowdownPerformanceFactor  kind=ValueType
+TYPE Vortice.Direct3D12.Debug.DebugDeviceParameterType  kind=Enum
+TYPE Vortice.Direct3D12.Debug.DebugFeature  kind=Enum
+TYPE Vortice.Direct3D12.Debug.GpuBasedValidationFlags  kind=Enum
+TYPE Vortice.Direct3D12.Debug.GpuBasedValidationPipelineStateCreateFlags  kind=Enum
+TYPE Vortice.Direct3D12.Debug.GpuBasedValidationShaderPatchMode  kind=Enum
+TYPE Vortice.Direct3D12.Debug.ID3D12Debug  kind=ComObject
+TYPE Vortice.Direct3D12.Debug.ID3D12Debug1  kind=ComObject
+TYPE Vortice.Direct3D12.Debug.ID3D12Debug2  kind=ComObject
+TYPE Vortice.Direct3D12.Debug.ID3D12Debug3  kind=ID3D12Debug
+TYPE Vortice.Direct3D12.Debug.ID3D12Debug4  kind=ID3D12Debug3
+TYPE Vortice.Direct3D12.Debug.ID3D12Debug5  kind=ID3D12Debug4
+TYPE Vortice.Direct3D12.Debug.ID3D12Debug6  kind=ID3D12Debug5
+TYPE Vortice.Direct3D12.Debug.ID3D12DebugCommandList  kind=ComObject
+TYPE Vortice.Direct3D12.Debug.ID3D12DebugCommandList1  kind=ComObject
+TYPE Vortice.Direct3D12.Debug.ID3D12DebugCommandList2  kind=ID3D12DebugCommandList
+TYPE Vortice.Direct3D12.Debug.ID3D12DebugCommandList3  kind=ID3D12DebugCommandList2
+TYPE Vortice.Direct3D12.Debug.ID3D12DebugCommandQueue  kind=ComObject
+TYPE Vortice.Direct3D12.Debug.ID3D12DebugCommandQueue1  kind=ID3D12DebugCommandQueue
+TYPE Vortice.Direct3D12.Debug.ID3D12DebugDevice  kind=ComObject
+TYPE Vortice.Direct3D12.Debug.ID3D12DebugDevice1  kind=ComObject
+TYPE Vortice.Direct3D12.Debug.ID3D12DebugDevice2  kind=ID3D12DebugDevice
+TYPE Vortice.Direct3D12.Debug.ID3D12InfoQueue  kind=ComObject
+TYPE Vortice.Direct3D12.Debug.ID3D12InfoQueue1  kind=ID3D12InfoQueue
+TYPE Vortice.Direct3D12.Debug.ID3D12InfoQueue1+MessageCallback  kind=MulticastDelegate
+TYPE Vortice.Direct3D12.Debug.ID3D12ManualWriteTrackingResource  kind=ComObject
+TYPE Vortice.Direct3D12.Debug.ID3D12SharingContract  kind=ComObject
+TYPE Vortice.Direct3D12.Debug.InfoQueueFilter  kind=Object
+TYPE Vortice.Direct3D12.Debug.InfoQueueFilter+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Debug.InfoQueueFilterDescription  kind=Object
+TYPE Vortice.Direct3D12.Debug.InfoQueueFilterDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Debug.Message  kind=ValueType
+TYPE Vortice.Direct3D12.Debug.Message+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Debug.MessageCallbackFlags  kind=Enum
+TYPE Vortice.Direct3D12.Debug.MessageCategory  kind=Enum
+TYPE Vortice.Direct3D12.Debug.MessageId  kind=Enum
+TYPE Vortice.Direct3D12.Debug.MessageSeverity  kind=Enum
+TYPE Vortice.Direct3D12.Debug.ReportLiveDeviceObjectFlags  kind=Enum
+TYPE Vortice.Direct3D12.DepthStencilDescription  kind=ValueType
+TYPE Vortice.Direct3D12.DepthStencilDescription1  kind=ValueType
+TYPE Vortice.Direct3D12.DepthStencilDescription2  kind=ValueType
+TYPE Vortice.Direct3D12.DepthStencilFormat  kind=ValueType
+TYPE Vortice.Direct3D12.DepthStencilOperationDescription  kind=ValueType
+TYPE Vortice.Direct3D12.DepthStencilOperationDescription1  kind=ValueType
+TYPE Vortice.Direct3D12.DepthStencilValue  kind=ValueType
+TYPE Vortice.Direct3D12.DepthStencilViewDescription  kind=ValueType
+TYPE Vortice.Direct3D12.DepthStencilViewDimension  kind=Enum
+TYPE Vortice.Direct3D12.DepthStencilViewFlags  kind=Enum
+TYPE Vortice.Direct3D12.DepthWriteMask  kind=Enum
+TYPE Vortice.Direct3D12.DescriptorHeapDescription  kind=ValueType
+TYPE Vortice.Direct3D12.DescriptorHeapFlags  kind=Enum
+TYPE Vortice.Direct3D12.DescriptorHeapType  kind=Enum
+TYPE Vortice.Direct3D12.DescriptorRange  kind=ValueType
+TYPE Vortice.Direct3D12.DescriptorRange1  kind=ValueType
+TYPE Vortice.Direct3D12.DescriptorRangeFlags  kind=Enum
+TYPE Vortice.Direct3D12.DescriptorRangeType  kind=Enum
+TYPE Vortice.Direct3D12.DeviceConfigurationDescription  kind=ValueType
+TYPE Vortice.Direct3D12.DeviceFactoryFlags  kind=Enum
+TYPE Vortice.Direct3D12.DeviceFlags  kind=Enum
+TYPE Vortice.Direct3D12.DeviceRemovedExtendedData  kind=ValueType
+TYPE Vortice.Direct3D12.DeviceRemovedExtendedData1  kind=ValueType
+TYPE Vortice.Direct3D12.DeviceRemovedExtendedData1+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.DeviceRemovedExtendedData2  kind=ValueType
+TYPE Vortice.Direct3D12.DeviceRemovedExtendedData2+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.DeviceRemovedExtendedData3  kind=ValueType
+TYPE Vortice.Direct3D12.DeviceRemovedExtendedData3+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.DiscardRegion  kind=ValueType
+TYPE Vortice.Direct3D12.DispatchArguments  kind=ValueType
+TYPE Vortice.Direct3D12.DispatchGraphDescription  kind=ValueType
+TYPE Vortice.Direct3D12.DispatchGraphDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.DispatchGraphDescription+_Anonymous_e__Union  kind=ValueType
+TYPE Vortice.Direct3D12.DispatchMeshArguments  kind=ValueType
+TYPE Vortice.Direct3D12.DispatchMode  kind=Enum
+TYPE Vortice.Direct3D12.DispatchRaysDescription  kind=ValueType
+TYPE Vortice.Direct3D12.DrawArguments  kind=ValueType
+TYPE Vortice.Direct3D12.DrawIndexedArguments  kind=ValueType
+TYPE Vortice.Direct3D12.DredAllocationNode  kind=Object
+TYPE Vortice.Direct3D12.DredAllocationNode+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.DredAllocationNode1  kind=Object
+TYPE Vortice.Direct3D12.DredAllocationNode1+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.DredAllocationType  kind=Enum
+TYPE Vortice.Direct3D12.DredAutoBreadcrumbsOutput  kind=Object
+TYPE Vortice.Direct3D12.DredAutoBreadcrumbsOutput+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.DredAutoBreadcrumbsOutput1  kind=Object
+TYPE Vortice.Direct3D12.DredAutoBreadcrumbsOutput1+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.DredBreadcrumbContext  kind=ValueType
+TYPE Vortice.Direct3D12.DredBreadcrumbContext+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.DredDeviceState  kind=Enum
+TYPE Vortice.Direct3D12.DredEnablement  kind=Enum
+TYPE Vortice.Direct3D12.DredFlags  kind=Enum
+TYPE Vortice.Direct3D12.DredPageFaultFlags  kind=Enum
+TYPE Vortice.Direct3D12.DredPageFaultOutput  kind=Object
+TYPE Vortice.Direct3D12.DredPageFaultOutput+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.DredPageFaultOutput1  kind=Object
+TYPE Vortice.Direct3D12.DredPageFaultOutput1+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.DredPageFaultOutput2  kind=ValueType
+TYPE Vortice.Direct3D12.DredVersion  kind=Enum
+TYPE Vortice.Direct3D12.DriverMatchingIdentifierStatus  kind=Enum
+TYPE Vortice.Direct3D12.DxilLibraryDescription  kind=Object
+TYPE Vortice.Direct3D12.DxilLibraryDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.DxilSubObjectToExportsAssociation  kind=Object
+TYPE Vortice.Direct3D12.DxilSubObjectToExportsAssociation+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.ElementsLayout  kind=Enum
+TYPE Vortice.Direct3D12.ExecuteIndirectTier  kind=Enum
+TYPE Vortice.Direct3D12.ExistingCollectionDescription  kind=Object
+TYPE Vortice.Direct3D12.ExistingCollectionDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.ExportDescription  kind=ValueType
+TYPE Vortice.Direct3D12.ExportDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.ExportFlags  kind=Enum
+TYPE Vortice.Direct3D12.Feature  kind=Enum
+TYPE Vortice.Direct3D12.FeatureDataArchitecture  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataArchitecture1  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataBytecodeBypassHashSupported  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataCommandQueuePriority  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataCrossNode  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options1  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options10  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options11  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options12  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options13  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options14  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options15  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options16  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options17  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options18  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options19  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options2  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options20  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options21  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options3  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options4  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options5  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options6  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options7  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options8  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataD3D12Options9  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataDisplayable  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataExistingHeaps  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataFeatureLevels  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataFormatInfo  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataFormatSupport  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataGpuVirtualAddressSupport  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataHardwareCopy  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataMultisampleQualityLevels  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataPlacedResourceSupportInfo  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataPredication  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataProtectedResourceSessionSupport  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataProtectedResourceSessionTypeCount  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataProtectedResourceSessionTypes  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataQueryMetaCommand  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataRootSignature  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataSerialization  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataShaderCache  kind=ValueType
+TYPE Vortice.Direct3D12.FeatureDataShaderModel  kind=ValueType
+TYPE Vortice.Direct3D12.FenceFlags  kind=Enum
+TYPE Vortice.Direct3D12.FillMode  kind=Enum
+TYPE Vortice.Direct3D12.Filter  kind=Enum
+TYPE Vortice.Direct3D12.FilterReductionType  kind=Enum
+TYPE Vortice.Direct3D12.FilterType  kind=Enum
+TYPE Vortice.Direct3D12.FormatSupport1  kind=Enum
+TYPE Vortice.Direct3D12.FormatSupport2  kind=Enum
+TYPE Vortice.Direct3D12.GenericProgramDescription  kind=ValueType
+TYPE Vortice.Direct3D12.GenericProgramDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.GlobalBarrier  kind=ValueType
+TYPE Vortice.Direct3D12.GlobalRootSignature  kind=ValueType
+TYPE Vortice.Direct3D12.GlobalRootSignature+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.GpuDescriptorHandle  kind=ValueType
+TYPE Vortice.Direct3D12.GpuVirtualAddressAndStride  kind=ValueType
+TYPE Vortice.Direct3D12.GpuVirtualAddressRange  kind=ValueType
+TYPE Vortice.Direct3D12.GpuVirtualAddressRangeAndStride  kind=ValueType
+TYPE Vortice.Direct3D12.GraphicsPipelineStateDescription  kind=Object
+TYPE Vortice.Direct3D12.GraphicsPipelineStateDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.GraphicsStates  kind=Enum
+TYPE Vortice.Direct3D12.HeapDescription  kind=ValueType
+TYPE Vortice.Direct3D12.HeapFlags  kind=Enum
+TYPE Vortice.Direct3D12.HeapProperties  kind=ValueType
+TYPE Vortice.Direct3D12.HeapSerializationTier  kind=Enum
+TYPE Vortice.Direct3D12.HeapType  kind=Enum
+TYPE Vortice.Direct3D12.HitGroupDescription  kind=ValueType
+TYPE Vortice.Direct3D12.HitGroupDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.HitGroupType  kind=Enum
+TYPE Vortice.Direct3D12.HitKind  kind=Enum
+TYPE Vortice.Direct3D12.IbStripCutValue  kind=ValueType
+TYPE Vortice.Direct3D12.ID3D12CommandAllocator  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.ID3D12CommandList  kind=ID3D12DeviceChild
+TYPE Vortice.Direct3D12.ID3D12CommandQueue  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.ID3D12CommandSignature  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.ID3D12DescriptorHeap  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.ID3D12Device  kind=ID3D12Object
+TYPE Vortice.Direct3D12.ID3D12Device1  kind=ID3D12Device
+TYPE Vortice.Direct3D12.ID3D12Device10  kind=ID3D12Device9
+TYPE Vortice.Direct3D12.ID3D12Device11  kind=ID3D12Device10
+TYPE Vortice.Direct3D12.ID3D12Device12  kind=ID3D12Device11
+TYPE Vortice.Direct3D12.ID3D12Device13  kind=ID3D12Device12
+TYPE Vortice.Direct3D12.ID3D12Device14  kind=ID3D12Device13
+TYPE Vortice.Direct3D12.ID3D12Device2  kind=ID3D12Device1
+TYPE Vortice.Direct3D12.ID3D12Device3  kind=ID3D12Device2
+TYPE Vortice.Direct3D12.ID3D12Device4  kind=ID3D12Device3
+TYPE Vortice.Direct3D12.ID3D12Device5  kind=ID3D12Device4
+TYPE Vortice.Direct3D12.ID3D12Device6  kind=ID3D12Device5
+TYPE Vortice.Direct3D12.ID3D12Device7  kind=ID3D12Device6
+TYPE Vortice.Direct3D12.ID3D12Device8  kind=ID3D12Device7
+TYPE Vortice.Direct3D12.ID3D12Device9  kind=ID3D12Device8
+TYPE Vortice.Direct3D12.ID3D12DeviceChild  kind=ID3D12Object
+TYPE Vortice.Direct3D12.ID3D12DeviceConfiguration  kind=ComObject
+TYPE Vortice.Direct3D12.ID3D12DeviceConfiguration1  kind=ID3D12DeviceConfiguration
+TYPE Vortice.Direct3D12.ID3D12DeviceFactory  kind=ComObject
+TYPE Vortice.Direct3D12.ID3D12DeviceRemovedExtendedData  kind=ComObject
+TYPE Vortice.Direct3D12.ID3D12DeviceRemovedExtendedData1  kind=ID3D12DeviceRemovedExtendedData
+TYPE Vortice.Direct3D12.ID3D12DeviceRemovedExtendedData2  kind=ID3D12DeviceRemovedExtendedData1
+TYPE Vortice.Direct3D12.ID3D12DeviceRemovedExtendedDataSettings  kind=ComObject
+TYPE Vortice.Direct3D12.ID3D12DeviceRemovedExtendedDataSettings1  kind=ID3D12DeviceRemovedExtendedDataSettings
+TYPE Vortice.Direct3D12.ID3D12DeviceRemovedExtendedDataSettings2  kind=ID3D12DeviceRemovedExtendedDataSettings1
+TYPE Vortice.Direct3D12.ID3D12DeviceTools  kind=ComObject
+TYPE Vortice.Direct3D12.ID3D12DSRDeviceFactory  kind=ComObject
+TYPE Vortice.Direct3D12.ID3D12Fence  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.ID3D12Fence1  kind=ID3D12Fence
+TYPE Vortice.Direct3D12.ID3D12GBVDiagnostics  kind=ComObject
+TYPE Vortice.Direct3D12.ID3D12GraphicsCommandList  kind=ID3D12CommandList
+TYPE Vortice.Direct3D12.ID3D12GraphicsCommandList+MemCpyDest  kind=ValueType
+TYPE Vortice.Direct3D12.ID3D12GraphicsCommandList1  kind=ID3D12GraphicsCommandList
+TYPE Vortice.Direct3D12.ID3D12GraphicsCommandList10  kind=ID3D12GraphicsCommandList9
+TYPE Vortice.Direct3D12.ID3D12GraphicsCommandList2  kind=ID3D12GraphicsCommandList1
+TYPE Vortice.Direct3D12.ID3D12GraphicsCommandList3  kind=ID3D12GraphicsCommandList2
+TYPE Vortice.Direct3D12.ID3D12GraphicsCommandList4  kind=ID3D12GraphicsCommandList3
+TYPE Vortice.Direct3D12.ID3D12GraphicsCommandList5  kind=ID3D12GraphicsCommandList4
+TYPE Vortice.Direct3D12.ID3D12GraphicsCommandList6  kind=ID3D12GraphicsCommandList5
+TYPE Vortice.Direct3D12.ID3D12GraphicsCommandList7  kind=ID3D12GraphicsCommandList6
+TYPE Vortice.Direct3D12.ID3D12GraphicsCommandList8  kind=ID3D12GraphicsCommandList7
+TYPE Vortice.Direct3D12.ID3D12GraphicsCommandList9  kind=ID3D12GraphicsCommandList8
+TYPE Vortice.Direct3D12.ID3D12Heap  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.ID3D12Heap1  kind=ID3D12Heap
+TYPE Vortice.Direct3D12.ID3D12LifetimeOwner  kind=ComObject
+TYPE Vortice.Direct3D12.ID3D12LifetimeTracker  kind=ID3D12DeviceChild
+TYPE Vortice.Direct3D12.ID3D12MetaCommand  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.ID3D12Object  kind=ComObject
+TYPE Vortice.Direct3D12.ID3D12Pageable  kind=ID3D12DeviceChild
+TYPE Vortice.Direct3D12.ID3D12PageableTools  kind=ComObject
+TYPE Vortice.Direct3D12.ID3D12PipelineLibrary  kind=ID3D12DeviceChild
+TYPE Vortice.Direct3D12.ID3D12PipelineLibrary1  kind=ID3D12PipelineLibrary
+TYPE Vortice.Direct3D12.ID3D12PipelineState  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.ID3D12ProtectedResourceSession  kind=ID3D12ProtectedSession
+TYPE Vortice.Direct3D12.ID3D12ProtectedResourceSession1  kind=ID3D12ProtectedResourceSession
+TYPE Vortice.Direct3D12.ID3D12ProtectedSession  kind=ID3D12DeviceChild
+TYPE Vortice.Direct3D12.ID3D12QueryHeap  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.ID3D12Resource  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.ID3D12Resource1  kind=ID3D12Resource
+TYPE Vortice.Direct3D12.ID3D12Resource2  kind=ID3D12Resource1
+TYPE Vortice.Direct3D12.ID3D12RootSignature  kind=ID3D12DeviceChild
+TYPE Vortice.Direct3D12.ID3D12RootSignatureDeserializer  kind=ComObject
+TYPE Vortice.Direct3D12.ID3D12SDKConfiguration  kind=ComObject
+TYPE Vortice.Direct3D12.ID3D12SDKConfiguration1  kind=ID3D12SDKConfiguration
+TYPE Vortice.Direct3D12.ID3D12ShaderCacheSession  kind=ID3D12DeviceChild
+TYPE Vortice.Direct3D12.ID3D12StateObject  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.ID3D12StateObjectProperties  kind=ComObject
+TYPE Vortice.Direct3D12.ID3D12StateObjectProperties1  kind=ID3D12StateObjectProperties
+TYPE Vortice.Direct3D12.ID3D12SwapChainAssistant  kind=ComObject
+TYPE Vortice.Direct3D12.ID3D12Tools  kind=ComObject
+TYPE Vortice.Direct3D12.ID3D12Tools1  kind=ID3D12Tools
+TYPE Vortice.Direct3D12.ID3D12VersionedRootSignatureDeserializer  kind=ComObject
+TYPE Vortice.Direct3D12.ID3D12VirtualizationGuestDevice  kind=ComObject
+TYPE Vortice.Direct3D12.ID3D12WorkGraphProperties  kind=ComObject
+TYPE Vortice.Direct3D12.IndexBufferStripCutValue  kind=Enum
+TYPE Vortice.Direct3D12.IndexBufferView  kind=ValueType
+TYPE Vortice.Direct3D12.IndirectArgumentDescription  kind=ValueType
+TYPE Vortice.Direct3D12.IndirectArgumentDescription+ConstantArgument  kind=ValueType
+TYPE Vortice.Direct3D12.IndirectArgumentDescription+ConstantBufferArgument  kind=ValueType
+TYPE Vortice.Direct3D12.IndirectArgumentDescription+IndirectArgumentDescriptionInner0Inner5  kind=ValueType
+TYPE Vortice.Direct3D12.IndirectArgumentDescription+ShaderResourceViewArgument  kind=ValueType
+TYPE Vortice.Direct3D12.IndirectArgumentDescription+UnorderedAccessViewArgument  kind=ValueType
+TYPE Vortice.Direct3D12.IndirectArgumentDescription+VertexBufferArgument  kind=ValueType
+TYPE Vortice.Direct3D12.IndirectArgumentType  kind=Enum
+TYPE Vortice.Direct3D12.InputClassification  kind=Enum
+TYPE Vortice.Direct3D12.InputElementDescription  kind=ValueType
+TYPE Vortice.Direct3D12.InputElementDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.InputLayoutDescription  kind=Object
+TYPE Vortice.Direct3D12.InputLayoutDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.IPipelineStateStreamSubObject  kind=-
+TYPE Vortice.Direct3D12.IStateSubObjectDescription  kind=-
+TYPE Vortice.Direct3D12.IStateSubObjectDescriptionMarshal  kind=-
+TYPE Vortice.Direct3D12.LifetimeState  kind=Enum
+TYPE Vortice.Direct3D12.LineRasterizationMode  kind=Enum
+TYPE Vortice.Direct3D12.LocalRootSignature  kind=ValueType
+TYPE Vortice.Direct3D12.LocalRootSignature+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.LogicOp  kind=Enum
+TYPE Vortice.Direct3D12.MeasurementsAction  kind=Enum
+TYPE Vortice.Direct3D12.MemoryPool  kind=Enum
+TYPE Vortice.Direct3D12.MeshShaderTier  kind=Enum
+TYPE Vortice.Direct3D12.MetaCommandDescription  kind=ValueType
+TYPE Vortice.Direct3D12.MetaCommandDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.MetaCommandParameterDescription  kind=ValueType
+TYPE Vortice.Direct3D12.MetaCommandParameterDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.MetaCommandParameterFlags  kind=Enum
+TYPE Vortice.Direct3D12.MetaCommandParameterStage  kind=Enum
+TYPE Vortice.Direct3D12.MetaCommandParameterType  kind=Enum
+TYPE Vortice.Direct3D12.MipRegion  kind=ValueType
+TYPE Vortice.Direct3D12.MultiNodeCpuInput  kind=ValueType
+TYPE Vortice.Direct3D12.MultiNodeGpuInput  kind=ValueType
+TYPE Vortice.Direct3D12.MultipleFenceWaitFlags  kind=Enum
+TYPE Vortice.Direct3D12.MultisampleQualityLevelFlags  kind=Enum
+TYPE Vortice.Direct3D12.Node  kind=ValueType
+TYPE Vortice.Direct3D12.Node+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.NodeCpuInput  kind=ValueType
+TYPE Vortice.Direct3D12.NodeGpuInput  kind=ValueType
+TYPE Vortice.Direct3D12.NodeId  kind=ValueType
+TYPE Vortice.Direct3D12.NodeId+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.NodeMask  kind=ValueType
+TYPE Vortice.Direct3D12.NodeOutputOverrides  kind=ValueType
+TYPE Vortice.Direct3D12.NodeOverridesType  kind=Enum
+TYPE Vortice.Direct3D12.NodeType  kind=Enum
+TYPE Vortice.Direct3D12.PackedMipInfo  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateFlags  kind=Enum
+TYPE Vortice.Direct3D12.PipelineStateStreamDescription  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateStreamFlags  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectType  kind=Enum
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeAmplificationShader  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeBlend  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeCachedPipelineState  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeComputeShader  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeDepthStencil  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeDepthStencil1  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeDepthStencil2  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeDepthStencilFormat  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeDomainShader  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeGeometryShader  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeHullShader  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeIndexBufferStripCutValue  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeInputLayout  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeMeshShader  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeNodeMask  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypePixelShader  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypePrimitiveTopology  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeRasterizer  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeRasterizer1  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeRasterizer2  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeRenderTargetFormats  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeRootSignature  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeSampleDescription  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeSampleMask  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeStreamOutput  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeVertexShader  kind=ValueType
+TYPE Vortice.Direct3D12.PipelineStateSubObjectTypeViewInstancing  kind=ValueType
+TYPE Vortice.Direct3D12.PixHelpers  kind=Object
+TYPE Vortice.Direct3D12.PixHelpers+PixEventType  kind=Enum
+TYPE Vortice.Direct3D12.PlacedSubresourceFootPrint  kind=ValueType
+TYPE Vortice.Direct3D12.PredicationOp  kind=Enum
+TYPE Vortice.Direct3D12.PrimitiveTopologyDescription  kind=ValueType
+TYPE Vortice.Direct3D12.PrimitiveTopologyType  kind=Enum
+TYPE Vortice.Direct3D12.ProgramIdentifier  kind=ValueType
+TYPE Vortice.Direct3D12.ProgramIdentifier+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.ProgrammableSamplePositionsTier  kind=Enum
+TYPE Vortice.Direct3D12.ProgramType  kind=Enum
+TYPE Vortice.Direct3D12.ProtectedResourceSessionDescription  kind=ValueType
+TYPE Vortice.Direct3D12.ProtectedResourceSessionDescription1  kind=ValueType
+TYPE Vortice.Direct3D12.ProtectedResourceSessionFlags  kind=Enum
+TYPE Vortice.Direct3D12.ProtectedResourceSessionSupportFlags  kind=Enum
+TYPE Vortice.Direct3D12.ProtectedSessionStatus  kind=Enum
+TYPE Vortice.Direct3D12.QueryDataPipelineStatistics  kind=ValueType
+TYPE Vortice.Direct3D12.QueryDataPipelineStatistics1  kind=ValueType
+TYPE Vortice.Direct3D12.QueryDataSoStatistics  kind=ValueType
+TYPE Vortice.Direct3D12.QueryHeapDescription  kind=ValueType
+TYPE Vortice.Direct3D12.QueryHeapType  kind=Enum
+TYPE Vortice.Direct3D12.QueryType  kind=Enum
+TYPE Vortice.Direct3D12.Range  kind=ValueType
+TYPE Vortice.Direct3D12.RangeUInt64  kind=ValueType
+TYPE Vortice.Direct3D12.RasterizerDescription  kind=ValueType
+TYPE Vortice.Direct3D12.RasterizerDescription1  kind=ValueType
+TYPE Vortice.Direct3D12.RasterizerDescription2  kind=ValueType
+TYPE Vortice.Direct3D12.RayFlags  kind=Enum
+TYPE Vortice.Direct3D12.RaytracingAabb  kind=ValueType
+TYPE Vortice.Direct3D12.RaytracingAccelerationStructureBuildFlags  kind=Enum
+TYPE Vortice.Direct3D12.RaytracingAccelerationStructureCopyMode  kind=Enum
+TYPE Vortice.Direct3D12.RaytracingAccelerationStructurePostBuildInfoCompactedSizeDescription  kind=ValueType
+TYPE Vortice.Direct3D12.RaytracingAccelerationStructurePostBuildInfoCurrentSizeDescription  kind=ValueType
+TYPE Vortice.Direct3D12.RaytracingAccelerationStructurePostBuildInfoDescription  kind=ValueType
+TYPE Vortice.Direct3D12.RaytracingAccelerationStructurePostBuildInfoSerializationDescription  kind=ValueType
+TYPE Vortice.Direct3D12.RaytracingAccelerationStructurePostBuildInfoToolsVisualizationDescription  kind=ValueType
+TYPE Vortice.Direct3D12.RaytracingAccelerationStructurePostBuildInfoType  kind=Enum
+TYPE Vortice.Direct3D12.RaytracingAccelerationStructurePrebuildInfo  kind=ValueType
+TYPE Vortice.Direct3D12.RaytracingAccelerationStructureShaderResourceView  kind=ValueType
+TYPE Vortice.Direct3D12.RaytracingAccelerationStructureType  kind=Enum
+TYPE Vortice.Direct3D12.RaytracingGeometryAabbsDescription  kind=ValueType
+TYPE Vortice.Direct3D12.RaytracingGeometryDescription  kind=ValueType
+TYPE Vortice.Direct3D12.RaytracingGeometryFlags  kind=Enum
+TYPE Vortice.Direct3D12.RaytracingGeometryTrianglesDescription  kind=ValueType
+TYPE Vortice.Direct3D12.RaytracingGeometryType  kind=Enum
+TYPE Vortice.Direct3D12.RaytracingInstanceDescription  kind=ValueType
+TYPE Vortice.Direct3D12.RaytracingInstanceFlags  kind=Enum
+TYPE Vortice.Direct3D12.RaytracingPipelineConfig  kind=ValueType
+TYPE Vortice.Direct3D12.RaytracingPipelineConfig1  kind=ValueType
+TYPE Vortice.Direct3D12.RaytracingPipelineFlags  kind=Enum
+TYPE Vortice.Direct3D12.RaytracingShaderConfig  kind=ValueType
+TYPE Vortice.Direct3D12.RaytracingTier  kind=Enum
+TYPE Vortice.Direct3D12.RecreateAtTier  kind=Enum
+TYPE Vortice.Direct3D12.RenderPassBeginningAccess  kind=ValueType
+TYPE Vortice.Direct3D12.RenderPassBeginningAccessClearParameters  kind=ValueType
+TYPE Vortice.Direct3D12.RenderPassBeginningAccessPreserveLocalParameters  kind=ValueType
+TYPE Vortice.Direct3D12.RenderPassBeginningAccessType  kind=Enum
+TYPE Vortice.Direct3D12.RenderPassDepthStencilDescription  kind=ValueType
+TYPE Vortice.Direct3D12.RenderPassDepthStencilDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.RenderPassEndingAccess  kind=ValueType
+TYPE Vortice.Direct3D12.RenderPassEndingAccess+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.RenderPassEndingAccessPreserveLocalParameters  kind=ValueType
+TYPE Vortice.Direct3D12.RenderPassEndingAccessResolveParameters  kind=Object
+TYPE Vortice.Direct3D12.RenderPassEndingAccessResolveParameters+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.RenderPassEndingAccessResolveSubresourceParameters  kind=ValueType
+TYPE Vortice.Direct3D12.RenderPassEndingAccessType  kind=Enum
+TYPE Vortice.Direct3D12.RenderPassFlags  kind=Enum
+TYPE Vortice.Direct3D12.RenderPassRenderTargetDescription  kind=ValueType
+TYPE Vortice.Direct3D12.RenderPassRenderTargetDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.RenderPassTier  kind=Enum
+TYPE Vortice.Direct3D12.RenderTargetBlendDescription  kind=ValueType
+TYPE Vortice.Direct3D12.RenderTargetViewDescription  kind=ValueType
+TYPE Vortice.Direct3D12.RenderTargetViewDimension  kind=Enum
+TYPE Vortice.Direct3D12.ResidencyFlags  kind=Enum
+TYPE Vortice.Direct3D12.ResidencyPriority  kind=Enum
+TYPE Vortice.Direct3D12.ResolveMode  kind=Enum
+TYPE Vortice.Direct3D12.ResourceAliasingBarrier  kind=ValueType
+TYPE Vortice.Direct3D12.ResourceAllocationInfo  kind=ValueType
+TYPE Vortice.Direct3D12.ResourceAllocationInfo1  kind=ValueType
+TYPE Vortice.Direct3D12.ResourceBarrier  kind=ValueType
+TYPE Vortice.Direct3D12.ResourceBarrier+Union  kind=ValueType
+TYPE Vortice.Direct3D12.ResourceBarrierFlags  kind=Enum
+TYPE Vortice.Direct3D12.ResourceBarrierType  kind=Enum
+TYPE Vortice.Direct3D12.ResourceBindingTier  kind=Enum
+TYPE Vortice.Direct3D12.ResourceDescription  kind=ValueType
+TYPE Vortice.Direct3D12.ResourceDescription1  kind=ValueType
+TYPE Vortice.Direct3D12.ResourceDimension  kind=Enum
+TYPE Vortice.Direct3D12.ResourceFlags  kind=Enum
+TYPE Vortice.Direct3D12.ResourceHeapTier  kind=Enum
+TYPE Vortice.Direct3D12.ResourceTransitionBarrier  kind=ValueType
+TYPE Vortice.Direct3D12.ResourceUnorderedAccessViewBarrier  kind=ValueType
+TYPE Vortice.Direct3D12.ResultCode  kind=Object
+TYPE Vortice.Direct3D12.RootConstants  kind=ValueType
+TYPE Vortice.Direct3D12.RootDescriptor  kind=ValueType
+TYPE Vortice.Direct3D12.RootDescriptor1  kind=ValueType
+TYPE Vortice.Direct3D12.RootDescriptorFlags  kind=Enum
+TYPE Vortice.Direct3D12.RootDescriptorTable  kind=Object
+TYPE Vortice.Direct3D12.RootDescriptorTable+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.RootDescriptorTable1  kind=Object
+TYPE Vortice.Direct3D12.RootDescriptorTable1+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.RootParameter  kind=ValueType
+TYPE Vortice.Direct3D12.RootParameter+Union  kind=ValueType
+TYPE Vortice.Direct3D12.RootParameter1  kind=ValueType
+TYPE Vortice.Direct3D12.RootParameter1+Union  kind=ValueType
+TYPE Vortice.Direct3D12.RootParameterType  kind=Enum
+TYPE Vortice.Direct3D12.RootSignatureDescription  kind=Object
+TYPE Vortice.Direct3D12.RootSignatureDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.RootSignatureDescription1  kind=Object
+TYPE Vortice.Direct3D12.RootSignatureDescription1+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.RootSignatureDescription2  kind=Object
+TYPE Vortice.Direct3D12.RootSignatureDescription2+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.RootSignatureFlags  kind=Enum
+TYPE Vortice.Direct3D12.RootSignatureVersion  kind=Enum
+TYPE Vortice.Direct3D12.RtFormatArray  kind=ValueType
+TYPE Vortice.Direct3D12.RtFormatArray+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.SampleMask  kind=ValueType
+TYPE Vortice.Direct3D12.SamplePosition  kind=ValueType
+TYPE Vortice.Direct3D12.SamplerDescription  kind=ValueType
+TYPE Vortice.Direct3D12.SamplerDescription2  kind=ValueType
+TYPE Vortice.Direct3D12.SamplerDescription2+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.SamplerFeedbackTier  kind=Enum
+TYPE Vortice.Direct3D12.SamplerFlags  kind=Enum
+TYPE Vortice.Direct3D12.SerializedDataDriverMatchingIdentifier  kind=ValueType
+TYPE Vortice.Direct3D12.SerializedDataDriverMatchingIdentifier+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.SerializedDataType  kind=Enum
+TYPE Vortice.Direct3D12.SerializedRaytracingAccelerationStructureHeader  kind=ValueType
+TYPE Vortice.Direct3D12.SerializedRaytracingAccelerationStructureHeader+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.SetGenericPipelineDescription  kind=ValueType
+TYPE Vortice.Direct3D12.SetGenericPipelineDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.SetProgramDescription  kind=ValueType
+TYPE Vortice.Direct3D12.SetProgramDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.SetRaytracingPipelineDescription  kind=ValueType
+TYPE Vortice.Direct3D12.SetRaytracingPipelineDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.SetWorkGraphDescription  kind=ValueType
+TYPE Vortice.Direct3D12.SetWorkGraphDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.SetWorkGraphFlags  kind=Enum
+TYPE Vortice.Direct3D12.Shader.ConstantBufferDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.ConstantBufferDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.FunctionDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.FunctionDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.ID3D12FunctionParameterReflection  kind=CppObject
+TYPE Vortice.Direct3D12.Shader.ID3D12FunctionReflection  kind=CppObject
+TYPE Vortice.Direct3D12.Shader.ID3D12LibraryReflection  kind=ComObject
+TYPE Vortice.Direct3D12.Shader.ID3D12ShaderReflection  kind=ComObject
+TYPE Vortice.Direct3D12.Shader.ID3D12ShaderReflectionConstantBuffer  kind=CppObject
+TYPE Vortice.Direct3D12.Shader.ID3D12ShaderReflectionType  kind=CppObject
+TYPE Vortice.Direct3D12.Shader.ID3D12ShaderReflectionVariable  kind=CppObject
+TYPE Vortice.Direct3D12.Shader.InputBindingDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.InputBindingDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.LibraryDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.LibraryDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.ParameterDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.ParameterDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.RegisterComponentMaskFlags  kind=Enum
+TYPE Vortice.Direct3D12.Shader.ShaderDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.ShaderDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.ShaderParameterDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.ShaderParameterDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.ShaderTypeDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.ShaderTypeDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.ShaderVariableDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.ShaderVariableDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Shader.ShaderVersionType  kind=Enum
+TYPE Vortice.Direct3D12.ShaderBytecode  kind=Object
+TYPE Vortice.Direct3D12.ShaderBytecode+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.ShaderCacheControlFlags  kind=Enum
+TYPE Vortice.Direct3D12.ShaderCacheFlags  kind=Enum
+TYPE Vortice.Direct3D12.ShaderCacheKindFlags  kind=Enum
+TYPE Vortice.Direct3D12.ShaderCacheMode  kind=Enum
+TYPE Vortice.Direct3D12.ShaderCacheSessionDescription  kind=ValueType
+TYPE Vortice.Direct3D12.ShaderCacheSupportFlags  kind=Enum
+TYPE Vortice.Direct3D12.ShaderComponentMapping  kind=Object
+TYPE Vortice.Direct3D12.ShaderComponentMappingSource  kind=Enum
+TYPE Vortice.Direct3D12.ShaderMinPrecisionSupport  kind=Enum
+TYPE Vortice.Direct3D12.ShaderModel  kind=Enum
+TYPE Vortice.Direct3D12.ShaderNode  kind=ValueType
+TYPE Vortice.Direct3D12.ShaderNode+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.ShaderNode+__Native+Union  kind=ValueType
+TYPE Vortice.Direct3D12.ShaderResourceViewDescription  kind=ValueType
+TYPE Vortice.Direct3D12.ShaderResourceViewDimension  kind=Enum
+TYPE Vortice.Direct3D12.ShaderVisibility  kind=Enum
+TYPE Vortice.Direct3D12.ShadingRate  kind=Enum
+TYPE Vortice.Direct3D12.ShadingRateCombiner  kind=Enum
+TYPE Vortice.Direct3D12.SharedResourceCompatibilityTier  kind=Enum
+TYPE Vortice.Direct3D12.StandardMultisampleQualityLevels  kind=Enum
+TYPE Vortice.Direct3D12.StateObjectConfig  kind=ValueType
+TYPE Vortice.Direct3D12.StateObjectDescription  kind=Object
+TYPE Vortice.Direct3D12.StateObjectDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.StateObjectFlags  kind=Enum
+TYPE Vortice.Direct3D12.StateObjectType  kind=Enum
+TYPE Vortice.Direct3D12.StateSubObject  kind=Object
+TYPE Vortice.Direct3D12.StateSubObject+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.StateSubObjectType  kind=Enum
+TYPE Vortice.Direct3D12.StaticBorderColor  kind=Enum
+TYPE Vortice.Direct3D12.StaticSamplerDescription  kind=ValueType
+TYPE Vortice.Direct3D12.StaticSamplerDescription1  kind=ValueType
+TYPE Vortice.Direct3D12.StencilOperation  kind=Enum
+TYPE Vortice.Direct3D12.StreamOutputBufferView  kind=ValueType
+TYPE Vortice.Direct3D12.StreamOutputDescription  kind=Object
+TYPE Vortice.Direct3D12.StreamOutputDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.StreamOutputElement  kind=ValueType
+TYPE Vortice.Direct3D12.StreamOutputElement+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.SubObjectToExportsAssociation  kind=Object
+TYPE Vortice.Direct3D12.SubObjectToExportsAssociation+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.SubresourceData  kind=ValueType
+TYPE Vortice.Direct3D12.SubresourceFootPrint  kind=ValueType
+TYPE Vortice.Direct3D12.SubresourceInfo  kind=ValueType
+TYPE Vortice.Direct3D12.SubresourceRangeUInt64  kind=ValueType
+TYPE Vortice.Direct3D12.SubresourceTiling  kind=ValueType
+TYPE Vortice.Direct3D12.Texture1DArrayDepthStencilView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture1DArrayRenderTargetView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture1DArrayShaderResourceView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture1DArrayUnorderedAccessView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture1DDepthStencilView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture1DRenderTargetView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture1DShaderResourceView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture1DUnorderedAccessView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture2DArrayDepthStencilView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture2DArrayRenderTargetView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture2DArrayShaderResourceView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture2DArrayUnorderedAccessView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture2DDepthStencilView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture2DMultisampledArrayDepthStencilView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture2DMultisampledArrayRenderTargetView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture2DMultisampledArrayShaderResourceView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture2DMultisampledArrayUnorderedAccessView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture2DMultisampledDepthStencilView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture2DMultisampledRenderTargetView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture2DMultisampledShaderResourceView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture2DMultisampledUnorderedAccessView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture2DRenderTargetView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture2DShaderResourceView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture2DUnorderedAccessView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture3DRenderTargetView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture3DShaderResourceView  kind=ValueType
+TYPE Vortice.Direct3D12.Texture3DUnorderedAccessView  kind=ValueType
+TYPE Vortice.Direct3D12.TextureAddressMode  kind=Enum
+TYPE Vortice.Direct3D12.TextureBarrier  kind=ValueType
+TYPE Vortice.Direct3D12.TextureBarrier+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.TextureBarrierFlags  kind=Enum
+TYPE Vortice.Direct3D12.TextureCopyLocation  kind=ValueType
+TYPE Vortice.Direct3D12.TextureCopyLocation+Union  kind=ValueType
+TYPE Vortice.Direct3D12.TextureCopyType  kind=Enum
+TYPE Vortice.Direct3D12.TextureCubeArrayShaderResourceView  kind=ValueType
+TYPE Vortice.Direct3D12.TextureCubeShaderResourceView  kind=ValueType
+TYPE Vortice.Direct3D12.TextureLayout  kind=Enum
+TYPE Vortice.Direct3D12.ThreadLaunchOverrides  kind=ValueType
+TYPE Vortice.Direct3D12.TileCopyFlags  kind=Enum
+TYPE Vortice.Direct3D12.TiledResourceCoordinate  kind=ValueType
+TYPE Vortice.Direct3D12.TiledResourcesTier  kind=Enum
+TYPE Vortice.Direct3D12.TileMappingFlags  kind=Enum
+TYPE Vortice.Direct3D12.TileRangeFlags  kind=Enum
+TYPE Vortice.Direct3D12.TileRegionSize  kind=ValueType
+TYPE Vortice.Direct3D12.TileShape  kind=ValueType
+TYPE Vortice.Direct3D12.TriState  kind=Enum
+TYPE Vortice.Direct3D12.UnorderedAccessViewDescription  kind=ValueType
+TYPE Vortice.Direct3D12.UnorderedAccessViewDimension  kind=Enum
+TYPE Vortice.Direct3D12.VariableShadingRateTier  kind=Enum
+TYPE Vortice.Direct3D12.VersionedRootSignatureDescription  kind=Object
+TYPE Vortice.Direct3D12.VersionedRootSignatureDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.VersionedRootSignatureDescription+Union  kind=ValueType
+TYPE Vortice.Direct3D12.VertexBufferView  kind=ValueType
+TYPE Vortice.Direct3D12.Video.BitstreamEncryptionType  kind=Enum
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoArchitecture  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoDecodeConversionSupport  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoDecodeFormatCount  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoDecodeFormats  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoDecodeHistogram  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoDecodeProfileCount  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoDecodeProfiles  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoDecodeProtectedResources  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoDecoderHeapSize  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoDecoderHeapSize1  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoDecodeSupport  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderCodec  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderCodecConfigurationSupport  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderCodecConfigurationSupport+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderCodecPictureControlSupport  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderCodecPictureControlSupport+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderFrameSubregionLayoutConfig  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderFrameSubregionLayoutConfig+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderFrameSubregionLayoutMode  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderFrameSubregionLayoutMode+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderHeapSize  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderHeapSize+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderInputFormat  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderInputFormat+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderIntraRefreshMode  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderIntraRefreshMode+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderOutputResolution  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderOutputResolutionRatiosCount  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderProfileLevel  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderProfileLevel+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderRateControlMode  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderResolutionSupportLimits  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderResourceRequirements  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderResourceRequirements+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderSupport  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderSupport+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderSupport1  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoEncoderSupport1+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoExtensionCommandCount  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoExtensionCommandParameterCount  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoExtensionCommandParameters  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoExtensionCommands  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoExtensionCommandSize  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoExtensionCommandSupport  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoFeatureAreaSupport  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoMotionEstimator  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoMotionEstimatorProtectedResources  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoMotionEstimatorSize  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoProcessMaxInputStreams  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoProcessorSize  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoProcessorSize1  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoProcessProtectedResources  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoProcessReferenceInfo  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoProcessSupport  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureDataVideoProcessSupport+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.FeatureVideo  kind=Enum
+TYPE Vortice.Direct3D12.Video.ID3D12VideoDecodeCommandList  kind=ID3D12CommandList
+TYPE Vortice.Direct3D12.Video.ID3D12VideoDecodeCommandList1  kind=ID3D12VideoDecodeCommandList
+TYPE Vortice.Direct3D12.Video.ID3D12VideoDecodeCommandList2  kind=ID3D12VideoDecodeCommandList1
+TYPE Vortice.Direct3D12.Video.ID3D12VideoDecodeCommandList3  kind=ID3D12VideoDecodeCommandList2
+TYPE Vortice.Direct3D12.Video.ID3D12VideoDecoder  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.Video.ID3D12VideoDecoder1  kind=ID3D12VideoDecoder
+TYPE Vortice.Direct3D12.Video.ID3D12VideoDecoderHeap  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.Video.ID3D12VideoDecoderHeap1  kind=ID3D12VideoDecoderHeap
+TYPE Vortice.Direct3D12.Video.ID3D12VideoDevice  kind=ComObject
+TYPE Vortice.Direct3D12.Video.ID3D12VideoDevice1  kind=ID3D12VideoDevice
+TYPE Vortice.Direct3D12.Video.ID3D12VideoDevice2  kind=ID3D12VideoDevice1
+TYPE Vortice.Direct3D12.Video.ID3D12VideoDevice3  kind=ID3D12VideoDevice2
+TYPE Vortice.Direct3D12.Video.ID3D12VideoEncodeCommandList  kind=ID3D12CommandList
+TYPE Vortice.Direct3D12.Video.ID3D12VideoEncodeCommandList1  kind=ID3D12VideoEncodeCommandList
+TYPE Vortice.Direct3D12.Video.ID3D12VideoEncodeCommandList2  kind=ID3D12VideoEncodeCommandList1
+TYPE Vortice.Direct3D12.Video.ID3D12VideoEncodeCommandList3  kind=ID3D12VideoEncodeCommandList2
+TYPE Vortice.Direct3D12.Video.ID3D12VideoEncoder  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.Video.ID3D12VideoEncoderHeap  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.Video.ID3D12VideoExtensionCommand  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.Video.ID3D12VideoMotionEstimator  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.Video.ID3D12VideoMotionVectorHeap  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.Video.ID3D12VideoProcessCommandList  kind=ID3D12CommandList
+TYPE Vortice.Direct3D12.Video.ID3D12VideoProcessCommandList1  kind=ID3D12VideoProcessCommandList
+TYPE Vortice.Direct3D12.Video.ID3D12VideoProcessCommandList2  kind=ID3D12VideoProcessCommandList1
+TYPE Vortice.Direct3D12.Video.ID3D12VideoProcessCommandList3  kind=ID3D12VideoProcessCommandList2
+TYPE Vortice.Direct3D12.Video.ID3D12VideoProcessor  kind=ID3D12Pageable
+TYPE Vortice.Direct3D12.Video.ID3D12VideoProcessor1  kind=ID3D12VideoProcessor
+TYPE Vortice.Direct3D12.Video.QueryDataVideoDecodeStatistics  kind=ValueType
+TYPE Vortice.Direct3D12.Video.ResolveVideoMotionVectorHeapInput  kind=ValueType
+TYPE Vortice.Direct3D12.Video.ResolveVideoMotionVectorHeapInput+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.ResolveVideoMotionVectorHeapOutput  kind=ValueType
+TYPE Vortice.Direct3D12.Video.ResolveVideoMotionVectorHeapOutput+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.ResourceCoordinate  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeArgumentType  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoDecodeCompressedBitstream  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeCompressedBitstream+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeConfiguration  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeConfigurationFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoDecodeConversionArguments  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeConversionArguments+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeConversionArguments1  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeConversionArguments1+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeConversionSupportFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoDecodeFrameArgument  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeHistogramComponent  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoDecodeHistogramComponentFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoDecodeInputStreamArguments  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeInputStreamArguments+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeOutputHistogram  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeOutputHistogram+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeOutputStreamArguments  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeOutputStreamArguments+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeOutputStreamArguments1  kind=Object
+TYPE Vortice.Direct3D12.Video.VideoDecodeOutputStreamArguments1+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecoderDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeReferenceFrames  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeReferenceFrames+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecoderHeapDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoDecodeStatus  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoDecodeSupportFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoDecodeTier  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1CdefConfig  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1CdefConfig+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1CodecConfiguration  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAV1CodecConfigurationSupport  kind=Object
+TYPE Vortice.Direct3D12.Video.VideoEncoderAV1CodecConfigurationSupport+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAV1CodecConfigurationSupport+__Native+<SupportedRestorationParams>e__FixedBuffer  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAV1CodecConfigurationSupport+__Native+<SupportedTxModes>e__FixedBuffer  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAV1CodecConfigurationSupport+SupportedRestorationParams__FixedBuffer  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAV1CodecConfigurationSupport+SupportedTxModes__FixedBuffer  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1CompPredictionType  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1FeatureFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1FrameSubregionLayoutConfigSupport  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1FrameSubregionLayoutConfigSupport+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1FrameSubregionLayoutConfigValidationFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1FrameType  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1FrameTypeFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1InterpolationFilters  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1InterpolationFiltersFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1Levels  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1LevelTierConstraints  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1PictureControlCodecData  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1PictureControlCodecData+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1PictureControlFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1PictureControlSubregionsLayoutDataTiles  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1PictureControlSubregionsLayoutDataTiles+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1PostEncodeValues  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1PostEncodeValues+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1PostEncodeValuesFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1Profile  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1ReferencePictureDescriptor  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1ReferencePictureWarpedMotionInfo  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1ReferencePictureWarpedMotionInfo+<TransformationMatrix>e__FixedBuffer  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1ReferenceWarpedMotionTransformation  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1ReferenceWarpedMotionTransformationFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1RestorationConfig  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1RestorationConfig+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1RestorationSupportFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1RestorationTilesize  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1RestorationType  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1SegmentationBlockSize  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1SegmentationConfig  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1SegmentationConfig+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1SegmentationMap  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1SegmentationMode  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1SegmentationModeFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1SegmentData  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1SegmentData+<FeatureValue>e__FixedBuffer  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1SequenceStructure  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1Tier  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1TxMode  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderAv1TxModeFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodec  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecAv1LoopFilterConfig  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecAv1LoopFilterConfig+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecAv1LoopFilterDeltaConfig  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecAv1PictureControlSupport  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecAv1QuantizationConfig  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecAv1QuantizationDeltaConfig  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfiguration  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfigurationH264  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfigurationH264DirectModes  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfigurationH264Flags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfigurationH264SlicesDeblockingModeFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfigurationH264SlicesDeblockingModes  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfigurationHevc  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfigurationHevcCusize  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfigurationHevcFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfigurationHevcTusize  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfigurationSupport  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfigurationSupportH264  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfigurationSupportH264Flags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfigurationSupportHevc  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfigurationSupportHevc1  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfigurationSupportHevc1+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfigurationSupportHevcFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecConfigurationSupportHevcFlags1  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecPictureControlSupport  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecPictureControlSupportH264  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCodecPictureControlSupportHevc  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCompressedBitstream  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderCompressedBitstream+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncodeReferenceFrames  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncodeReferenceFrames+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderEncodeErrorFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderEncodeframeInputArguments  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderEncodeframeInputArguments+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderEncodeframeOutputArguments  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderEncodeframeOutputArguments+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderEncodeOperationMetadataBuffer  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderEncodeOperationMetadataBuffer+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderFrameSubregionLayoutConfigSupport  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderFrameSubregionLayoutMode  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderFrameSubregionMetadata  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderFrameTypeH264  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderFrameTypeHevc  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderHeapDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderHeapDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderHeapFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderIntraRefresh  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderIntraRefreshMode  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderLevelSetting  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderLevelsH264  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderLevelsHevc  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderLevelTierConstraintsHevc  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderMotionEstimationPrecisionMode  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderOutputMetadata  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderOutputMetadataStatistics  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureControlCodecData  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureControlCodecDataH264  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureControlCodecDataH264+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureControlCodecDataH264Flags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureControlCodecDataH264ReferencePictureListModificationOperation  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureControlCodecDataH264ReferencePictureMarkingOperation  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureControlCodecDataHevc  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureControlCodecDataHevc+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureControlCodecDataHevc1  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureControlCodecDataHevc1+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureControlCodecDataHevcFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureControlDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureControlDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureControlFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureControlSubregionsLayoutData  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureControlSubregionsLayoutDataSlices  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureResolutionDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderPictureResolutionRatioDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderProfileDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderProfileDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderProfileH264  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderProfileHevc  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderRateControl  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderRateControlAbsoluteQpMap  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderRateControlCbr  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderRateControlCbr1  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderRateControlConfigurationParams  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderRateControlCqp  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderRateControlCqp1  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderRateControlFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderRateControlMode  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderRateControlQvbr  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderRateControlQvbr1  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderRateControlVbr  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderRateControlVbr1  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderReconstructedPicture  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderReconstructedPicture+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderReferencePictureDescriptorH264  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderReferencePictureDescriptorHevc  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderResolveMetadataInputArguments  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderResolveMetadataInputArguments+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderResolveMetadataOutputArguments  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderResolveMetadataOutputArguments+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderSequenceControlDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderSequenceControlFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderSequenceGopStructure  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderSequenceGopStructureH264  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderSequenceGopStructureHevc  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoEncoderSupportFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderTierHevc  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoEncoderValidationFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoExtensionCommandDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoExtensionCommandInfo  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoExtensionCommandInfo+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoExtensionCommandParameterFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoExtensionCommandParameterInfo  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoExtensionCommandParameterInfo+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoExtensionCommandParameterStage  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoExtensionCommandParameterType  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoFieldType  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoFormat  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoFrameCodedInterlaceType  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoFrameStereoFormat  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoMotionEstimatorDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoMotionEstimatorInput  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoMotionEstimatorInput+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoMotionEstimatorOutput  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoMotionEstimatorOutput+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoMotionEstimatorSearchBlockSize  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoMotionEstimatorSearchBlockSizeFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoMotionEstimatorVectorPrecision  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoMotionEstimatorVectorPrecisionFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoMotionVectorHeapDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessAlphaBlending  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessAlphaFillMode  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoProcessAutoProcessingFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoProcessDeinterlaceFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoProcessFeatureFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoProcessFilter  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoProcessFilterFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoProcessFilterRange  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessInputStream  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessInputStream+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessInputStreamArguments  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessInputStreamArguments+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessInputStreamArguments+__Native+<FilterLevels>e__FixedBuffer  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessInputStreamArguments+<FilterLevels>e__FixedBuffer  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessInputStreamArguments1  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessInputStreamArguments1+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessInputStreamArguments1+__Native+<FilterLevels>e__FixedBuffer  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessInputStreamArguments1+<FilterLevels>e__FixedBuffer  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessInputStreamDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessInputStreamFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoProcessInputStreamRate  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessLumaKey  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessOrientation  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoProcessOutputStream  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessOutputStream+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessOutputStreamArguments  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessOutputStreamArguments+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessOutputStreamDescription  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessOutputStreamDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessReferenceSet  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessReferenceSet+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProcessSupportFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoProcessTransform  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoProtectedResourceSupportFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoSample  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoScaleSupport  kind=ValueType
+TYPE Vortice.Direct3D12.Video.VideoScaleSupportFlags  kind=Enum
+TYPE Vortice.Direct3D12.Video.VideoSizeRange  kind=ValueType
+TYPE Vortice.Direct3D12.ViewInstanceLocation  kind=ValueType
+TYPE Vortice.Direct3D12.ViewInstancingDescription  kind=Object
+TYPE Vortice.Direct3D12.ViewInstancingDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.ViewInstancingFlags  kind=Enum
+TYPE Vortice.Direct3D12.ViewInstancingTier  kind=Enum
+TYPE Vortice.Direct3D12.WaveMmaTier  kind=Enum
+TYPE Vortice.Direct3D12.WorkGraphDescription  kind=ValueType
+TYPE Vortice.Direct3D12.WorkGraphDescription+__Native  kind=ValueType
+TYPE Vortice.Direct3D12.WorkGraphFlags  kind=Enum
+TYPE Vortice.Direct3D12.WorkGraphMemoryRequirements  kind=ValueType
+TYPE Vortice.Direct3D12.WorkGraphsTier  kind=Enum
+TYPE Vortice.Direct3D12.WriteBufferImmediateMode  kind=Enum
+TYPE Vortice.Direct3D12.WriteBufferImmediateParameter  kind=ValueType
+
+=== Vortice.Direct3D12.ID3D12Device ===
+  FeatureDataCommandQueuePriority CheckCommandQueuePriority(CommandListType commandListType)
+  T CheckFeatureSupport()
+  T CheckFeatureSupport(Feature feature)
+  Boolean CheckFeatureSupport(Feature feature, T& featureSupport)
+  Boolean CheckFormatSupport(Format format, FormatSupport1& formatSupport1, FormatSupport2& formatSupport2)
+  RootSignatureVersion CheckHighestRootSignatureVersion(RootSignatureVersion highestVersion)
+  ShaderModel CheckHighestShaderModel(ShaderModel highestShaderModel)
+  FeatureLevel CheckMaxSupportedFeatureLevel()
+  FeatureLevel CheckMaxSupportedFeatureLevel(FeatureLevel[] featureLevels)
+  UInt32 CheckMultisampleQualityLevels(Format format, UInt32 sampleCount, MultisampleQualityLevelFlags flags)
+  Void CopyDescriptors(UInt32 numDestDescriptorRanges, CpuDescriptorHandle[] destDescriptorRangeStarts, UInt32[] destDescriptorRangeSizes, UInt32 numSrcDescriptorRanges, CpuDescriptorHandle[] srcDescriptorRangeStarts, UInt32[] srcDescriptorRangeSizes, DescriptorHeapType descriptorHeapsType)
+  Void CopyDescriptors(UInt32 numDestDescriptorRanges, ReadOnlySpan`1 destDescriptorRangeStarts, ReadOnlySpan`1 destDescriptorRangeSizes, UInt32 numSrcDescriptorRanges, ReadOnlySpan`1 srcDescriptorRangeStarts, ReadOnlySpan`1 srcDescriptorRangeSizes, DescriptorHeapType descriptorHeapsType)
+  Void CopyDescriptorsSimple(UInt32 numDescriptors, CpuDescriptorHandle destDescriptorRangeStart, CpuDescriptorHandle srcDescriptorRangeStart, DescriptorHeapType descriptorHeapsType)
+  ID3D12CommandAllocator CreateCommandAllocator(CommandListType type)
+  Result CreateCommandAllocator(CommandListType type, ID3D12CommandAllocator& commandAllocator)
+  T CreateCommandAllocator(CommandListType type)
+  Result CreateCommandAllocator(CommandListType type, T& commandAllocator)
+  T CreateCommandList(CommandListType type, ID3D12CommandAllocator commandAllocator, ID3D12PipelineState initialState)
+  T CreateCommandList(UInt32 nodeMask, CommandListType type, ID3D12CommandAllocator commandAllocator, ID3D12PipelineState initialState)
+  Result CreateCommandList(UInt32 nodeMask, CommandListType type, ID3D12CommandAllocator commandAllocator, ID3D12PipelineState initialState, T& commandList)
+  Result CreateCommandQueue(CommandQueueDescription& description, T& commandQueue)
+  T CreateCommandQueue(CommandQueueDescription& description)
+  T CreateCommandQueue(CommandListType type, Int32 priority, CommandQueueFlags flags, UInt32 nodeMask)
+  T CreateCommandQueue(CommandListType type, CommandQueuePriority priority, CommandQueueFlags flags, UInt32 nodeMask)
+  Result CreateCommandQueue(CommandQueueDescription& description, ID3D12CommandQueue& commandQueue)
+  ID3D12CommandQueue CreateCommandQueue(CommandQueueDescription& description)
+  ID3D12CommandQueue CreateCommandQueue(CommandListType type, Int32 priority, CommandQueueFlags flags, UInt32 nodeMask)
+  ID3D12CommandQueue CreateCommandQueue(CommandListType type, CommandQueuePriority priority, CommandQueueFlags flags, UInt32 nodeMask)
+  T CreateCommandSignature(CommandSignatureDescription description, ID3D12RootSignature rootSignature)
+  Result CreateCommandSignature(CommandSignatureDescription description, ID3D12RootSignature rootSignature, T& commandSignature)
+  ID3D12Resource CreateCommittedResource(HeapType heapType, HeapFlags heapFlags, ResourceDescription description, ResourceStates initialResourceState, Nullable`1 optimizedClearValue)
+  ID3D12Resource CreateCommittedResource(HeapType heapType, ResourceDescription description, ResourceStates initialResourceState, Nullable`1 optimizedClearValue)
+  ID3D12Resource CreateCommittedResource(HeapProperties heapProperties, HeapFlags heapFlags, ResourceDescription description, ResourceStates initialResourceState, Nullable`1 optimizedClearValue)
+  Result CreateCommittedResource(HeapProperties heapProperties, HeapFlags heapFlags, ResourceDescription description, ResourceStates initialResourceState, ID3D12Resource& resource)
+  Result CreateCommittedResource(HeapProperties heapProperties, HeapFlags heapFlags, ResourceDescription description, ResourceStates initialResourceState, Nullable`1 optimizedClearValue, ID3D12Resource& resource)
+  T CreateCommittedResource(HeapProperties heapProperties, HeapFlags heapFlags, ResourceDescription description, ResourceStates initialResourceState, Nullable`1 optimizedClearValue)
+  Result CreateCommittedResource(HeapProperties heapProperties, HeapFlags heapFlags, ResourceDescription description, ResourceStates initialResourceState, T& resource)
+  Result CreateCommittedResource(HeapProperties heapProperties, HeapFlags heapFlags, ResourceDescription description, ResourceStates initialResourceState, Nullable`1 optimizedClearValue, T& resource)
+  T CreateComputePipelineState(ComputePipelineStateDescription description)
+  Result CreateComputePipelineState(ComputePipelineStateDescription description, T& pipelineState)
+  ID3D12PipelineState CreateComputePipelineState(ComputePipelineStateDescription description)
+  Result CreateComputePipelineState(ComputePipelineStateDescription description, ID3D12PipelineState& pipelineState)
+  Void CreateConstantBufferView(Nullable`1 desc, CpuDescriptorHandle destDescriptor)
+  Void CreateDepthStencilView(ID3D12Resource resource, Nullable`1 desc, CpuDescriptorHandle destDescriptor)
+  ID3D12DescriptorHeap CreateDescriptorHeap(DescriptorHeapDescription& description)
+  Result CreateDescriptorHeap(DescriptorHeapDescription& description, ID3D12DescriptorHeap& descriptorHeap)
+  T CreateDescriptorHeap(DescriptorHeapDescription& description)
+  Result CreateDescriptorHeap(DescriptorHeapDescription& description, T& descriptorHeap)
+  ID3D12Fence CreateFence(UInt64 initialValue, FenceFlags flags)
+  Result CreateFence(UInt64 initialValue, FenceFlags flags, ID3D12Fence& fence)
+  T CreateFence(UInt64 initialValue, FenceFlags flags)
+  Result CreateFence(UInt64 initialValue, FenceFlags flags, T& fence)
+  T CreateGraphicsPipelineState(GraphicsPipelineStateDescription description)
+  Result CreateGraphicsPipelineState(GraphicsPipelineStateDescription description, T& pipelineState)
+  ID3D12PipelineState CreateGraphicsPipelineState(GraphicsPipelineStateDescription description)
+  Result CreateGraphicsPipelineState(GraphicsPipelineStateDescription description, ID3D12PipelineState& pipelineState)
+  T CreateHeap(HeapDescription& description)
+  Result CreateHeap(HeapDescription& description, T& heap)
+  T CreatePlacedResource(ID3D12Heap heap, UInt64 heapOffset, ResourceDescription resourceDescription, ResourceStates initialState, Nullable`1 clearValue)
+  Result CreatePlacedResource(ID3D12Heap heap, UInt64 heapOffset, ResourceDescription resourceDescription, ResourceStates initialState, T& resource)
+  Result CreatePlacedResource(ID3D12Heap heap, UInt64 heapOffset, ResourceDescription resourceDescription, ResourceStates initialState, ClearValue& clearValue, T& resource)
+  T CreateQueryHeap(QueryHeapDescription description)
+  Result CreateQueryHeap(QueryHeapDescription& description, T& queryHeap)
+  Void CreateRenderTargetView(ID3D12Resource resource, Nullable`1 desc, CpuDescriptorHandle destDescriptor)
+  T CreateReservedResource(ResourceDescription resourceDescription, ResourceStates initialState, Nullable`1 clearValue)
+  Result CreateReservedResource(ResourceDescription resourceDescription, ResourceStates initialState, T& resource)
+  Result CreateReservedResource(ResourceDescription resourceDescription, ResourceStates initialState, ClearValue& clearValue, T& resource)
+  Result CreateRootSignature(UInt32 nodeMask, IntPtr blobWithRootSignature, UIntPtr blobLengthInBytes, ID3D12RootSignature& rootSignature)
+  Result CreateRootSignature(UInt32 nodeMask, Blob blob, ID3D12RootSignature& rootSignature)
+  Result CreateRootSignature(UInt32 nodeMask, Byte[] blobWithRootSignature, ID3D12RootSignature& rootSignature)
+  ID3D12RootSignature CreateRootSignature(UInt32 nodeMask, IntPtr blobWithRootSignature, UIntPtr blobLengthInBytes)
+  ID3D12RootSignature CreateRootSignature(UInt32 nodeMask, Blob blob)
+  ID3D12RootSignature CreateRootSignature(UInt32 nodeMask, Byte[] blobWithRootSignature)
+  ID3D12RootSignature CreateRootSignature(UInt32 nodeMask, Span`1 blobWithRootSignature)
+  ID3D12RootSignature CreateRootSignature(IntPtr blobWithRootSignature, UIntPtr blobLengthInBytes)
+  ID3D12RootSignature CreateRootSignature(Blob blob)
+  ID3D12RootSignature CreateRootSignature(Byte[] blobWithRootSignature)
+  ID3D12RootSignature CreateRootSignature(Span`1 blobWithRootSignature)
+  ID3D12RootSignature CreateRootSignature(RootSignatureDescription& description, RootSignatureVersion version)
+  ID3D12RootSignature CreateRootSignature(UInt32 nodeMask, RootSignatureDescription& description, RootSignatureVersion version)
+  Result CreateRootSignature(UInt32 nodeMask, RootSignatureDescription& description, RootSignatureVersion version, ID3D12RootSignature& rootSignature)
+  ID3D12RootSignature CreateRootSignature(RootSignatureDescription1& description)
+  ID3D12RootSignature CreateRootSignature(UInt32 nodeMask, RootSignatureDescription1& description)
+  ID3D12RootSignature CreateRootSignature(VersionedRootSignatureDescription& description)
+  ID3D12RootSignature CreateRootSignature(UInt32 nodeMask, VersionedRootSignatureDescription& description)
+  Result CreateRootSignature(RootSignatureDescription1& description, ID3D12RootSignature& rootSignature)
+  Result CreateRootSignature(UInt32 nodeMask, RootSignatureDescription1& description, ID3D12RootSignature& rootSignature)
+  Result CreateRootSignature(VersionedRootSignatureDescription& description, ID3D12RootSignature& rootSignature)
+  Result CreateRootSignature(UInt32 nodeMask, VersionedRootSignatureDescription& description, ID3D12RootSignature& rootSignature)
+  Void CreateSampler(SamplerDescription& desc, CpuDescriptorHandle destDescriptor)
+  Void CreateShaderResourceView(ID3D12Resource resource, Nullable`1 desc, CpuDescriptorHandle destDescriptor)
+  IntPtr CreateSharedHandle(ID3D12DeviceChild deviceChild, Nullable`1 attributes, String name)
+  Void CreateUnorderedAccessView(ID3D12Resource resource, ID3D12Resource counterResource, Nullable`1 desc, CpuDescriptorHandle destDescriptor)
+  Void Evict(ID3D12Pageable[] objects)
+  Int64 get_AdapterLuid()
+  FeatureDataArchitecture get_Architecture()
+  FeatureDataArchitecture1 get_Architecture1()
+  FeatureDataCrossNode get_CrossNode()
+  Result get_DeviceRemovedReason()
+  FeatureDataExistingHeaps get_ExistingHeaps()
+  FeatureDataGpuVirtualAddressSupport get_GpuVirtualAddressSupport()
+  RootSignatureVersion get_HighestRootSignatureVersion()
+  UInt32 get_NodeCount()
+  FeatureDataD3D12Options get_Options()
+  FeatureDataD3D12Options1 get_Options1()
+  FeatureDataD3D12Options10 get_Options10()
+  FeatureDataD3D12Options11 get_Options11()
+  FeatureDataD3D12Options12 get_Options12()
+  FeatureDataD3D12Options13 get_Options13()
+  FeatureDataD3D12Options14 get_Options14()
+  FeatureDataD3D12Options15 get_Options15()
+  FeatureDataD3D12Options16 get_Options16()
+  FeatureDataD3D12Options17 get_Options17()
+  FeatureDataD3D12Options18 get_Options18()
+  FeatureDataD3D12Options19 get_Options19()
+  FeatureDataD3D12Options2 get_Options2()
+  FeatureDataD3D12Options20 get_Options20()
+  FeatureDataD3D12Options21 get_Options21()
+  FeatureDataD3D12Options3 get_Options3()
+  FeatureDataD3D12Options4 get_Options4()
+  FeatureDataD3D12Options5 get_Options5()
+  FeatureDataD3D12Options6 get_Options6()
+  FeatureDataD3D12Options7 get_Options7()
+  FeatureDataD3D12Options8 get_Options8()
+  FeatureDataD3D12Options9 get_Options9()
+  FeatureDataProtectedResourceSessionSupport get_ProtectedResourceSessionSupport()
+  FeatureDataSerialization get_Serialization()
+  FeatureDataShaderCache get_ShaderCache()
+  Void GetCopyableFootprints(ResourceDescription resourceDesc, UInt32 firstSubresource, UInt32 numSubresources, UInt64 baseOffset, PlacedSubresourceFootPrint* pLayouts, UInt32* pNumRows, UInt64* pRowSizeInBytes, UInt64& totalBytes)
+  Void GetCopyableFootprints(ResourceDescription resourceDesc, UInt32 firstSubresource, UInt32 numSubresources, UInt64 baseOffset, UInt64& totalBytes)
+  Void GetCopyableFootprints(ResourceDescription resourceDesc, UInt32 firstSubresource, UInt32 numSubresources, UInt64 baseOffset, PlacedSubresourceFootPrint[] layouts, UInt32[] numRows, UInt64[] rowSizeInBytes, UInt64& totalBytes)
+  Void GetCopyableFootprints(ResourceDescription resourceDesc, UInt32 firstSubresource, UInt32 numSubresources, UInt64 baseOffset, Span`1 layouts, Span`1 numRows, Span`1 rowSizeInBytes, UInt64& totalBytes)
+  HeapProperties GetCustomHeapProperties(HeapType heapType)
+  HeapProperties GetCustomHeapProperties(UInt32 nodeMask, HeapType heapType)
+  UInt32 GetDescriptorHandleIncrementSize(DescriptorHeapType descriptorHeapType)
+  Byte GetFormatPlaneCount(Format format)
+  UInt64 GetRequiredIntermediateSize(ID3D12Resource resource, UInt32 firstSubresource, UInt32 numSubresources)
+  ResourceAllocationInfo GetResourceAllocationInfo(UInt32 visibleMask, ResourceDescription[] resourceDescriptions)
+  ResourceAllocationInfo GetResourceAllocationInfo(ResourceDescription[] resourceDescriptions)
+  Void GetResourceTiling(ID3D12Resource tiledResource, UInt32& numTilesForEntireResource, PackedMipInfo& packedMipDesc, TileShape& standardTileShapeForNonPackedMips, IntPtr numSubresourceTilings, UInt32 firstSubresourceTilingToGet, SubresourceTiling[] subresourceTilingsForNonPackedMips)
+  Void MakeResident(ID3D12Pageable[] objects)
+  static ID3D12Device op_Explicit(IntPtr nativePtr)
+  T OpenSharedHandle(IntPtr handle)
+  Result OpenSharedHandle(IntPtr handle, T& sharedHandle)
+  IntPtr OpenSharedHandleByName(String name)
+  Result SerializeRootSignature(VersionedRootSignatureDescription& description, Blob& signature, Blob& errorBlob)
+  Void SetStablePowerState(RawBool enable)
+  PROP Int64 AdapterLuid (canRead=True canWrite=False)
+  PROP FeatureDataArchitecture Architecture (canRead=True canWrite=False)
+  PROP FeatureDataArchitecture1 Architecture1 (canRead=True canWrite=False)
+  PROP FeatureDataCrossNode CrossNode (canRead=True canWrite=False)
+  PROP Result DeviceRemovedReason (canRead=True canWrite=False)
+  PROP FeatureDataExistingHeaps ExistingHeaps (canRead=True canWrite=False)
+  PROP FeatureDataGpuVirtualAddressSupport GpuVirtualAddressSupport (canRead=True canWrite=False)
+  PROP RootSignatureVersion HighestRootSignatureVersion (canRead=True canWrite=False)
+  PROP UInt32 NodeCount (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options Options (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options1 Options1 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options10 Options10 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options11 Options11 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options12 Options12 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options13 Options13 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options14 Options14 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options15 Options15 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options16 Options16 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options17 Options17 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options18 Options18 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options19 Options19 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options2 Options2 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options20 Options20 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options21 Options21 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options3 Options3 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options4 Options4 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options5 Options5 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options6 Options6 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options7 Options7 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options8 Options8 (canRead=True canWrite=False)
+  PROP FeatureDataD3D12Options9 Options9 (canRead=True canWrite=False)
+  PROP FeatureDataProtectedResourceSessionSupport ProtectedResourceSessionSupport (canRead=True canWrite=False)
+  PROP FeatureDataSerialization Serialization (canRead=True canWrite=False)
+  PROP FeatureDataShaderCache ShaderCache (canRead=True canWrite=False)
+  ctor(IntPtr nativePtr)
+
+=== Vortice.Direct3D12.D3D12 ===
+  static Result D3D12CreateDevice(IDXGIAdapter adapter, T& device)
+  static Result D3D12CreateDevice(IDXGIAdapter adapter, FeatureLevel minFeatureLevel, T& device)
+  static T D3D12CreateDevice(IDXGIAdapter adapter, FeatureLevel minFeatureLevel)
+  static Result D3D12CreateDevice(IntPtr adapterPtr, T& device)
+  static Result D3D12CreateDevice(IntPtr adapterPtr, FeatureLevel minFeatureLevel, T& device)
+  static T D3D12CreateDevice(IntPtr adapterPtr, FeatureLevel minFeatureLevel)
+  static Result D3D12CreateVersionedRootSignatureDeserializer(Byte[] signatureData, T& rootSignatureDeserializer)
+  static Result D3D12CreateVersionedRootSignatureDeserializer(Blob signatureData, T& rootSignatureDeserializer)
+  static T D3D12CreateVersionedRootSignatureDeserializer(Byte[] signatureData)
+  static T D3D12CreateVersionedRootSignatureDeserializer(Blob signatureData)
+  static Result D3D12CreateVersionedRootSignatureDeserializerFromSubobjectInLibrary(Span`1 srcData, String rootSignatureSubObjectName, T& rootSignatureDeserializer)
+  static Result D3D12CreateVersionedRootSignatureDeserializerFromSubobjectInLibrary(Blob srcData, String rootSignatureSubObjectName, T& rootSignatureDeserializer)
+  static T D3D12CreateVersionedRootSignatureDeserializerFromSubobjectInLibrary(Span`1 srcData, String rootSignatureSubObjectName)
+  static T D3D12CreateVersionedRootSignatureDeserializerFromSubobjectInLibrary(Blob signatureData, String rootSignatureSubObjectName)
+  static Result D3D12EnableExperimentalFeatures(UInt32 numFeatures, Span`1 features)
+  static Result D3D12EnableExperimentalFeatures(Span`1 features)
+  static Result D3D12EnableExperimentalFeatures(Span`1 features, Span`1 configurationStructs)
+  static Result D3D12GetDebugInterface(T& debugInterface)
+  static T D3D12GetDebugInterface()
+  static Result D3D12GetInterface(Guid classId, T& debugInterface)
+  static T D3D12GetInterface(Guid classId)
+  static String D3D12SerializeVersionedRootSignature(VersionedRootSignatureDescription description, Blob& blob)
+  static FeatureLevel GetMaxSupportedFeatureLevel(FeatureLevel minFeatureLevel)
+  static FeatureLevel GetMaxSupportedFeatureLevel(IDXGIAdapter adapter, FeatureLevel minFeatureLevel)
+  static FeatureLevel GetMaxSupportedFeatureLevel(IntPtr adapterPtr, FeatureLevel minFeatureLevel)
+  static Boolean IsSupported(FeatureLevel minFeatureLevel)
+  static Boolean IsSupported(IDXGIAdapter adapter, FeatureLevel minFeatureLevel)
+  static Boolean IsSupported(IntPtr adapterPtr, FeatureLevel minFeatureLevel)
+  FIELD FeatureLevel[] FeatureLevels
+  FIELD Guid ExperimentalShaderModels
+  FIELD Guid TiledResourceTier4
+  FIELD Guid MetaCommand
+  FIELD Guid ComputeOnlyDevices
+  FIELD Guid D3D12DebugClsId
+  FIELD Guid D3D12ToolsClsId
+  FIELD Guid D3D12DeviceRemovedExtendedDataClsId
+  FIELD Guid D3D12SDKConfigurationClsId
+  FIELD Guid D3D12DeviceFactoryClsId
+  FIELD Guid D3D12DSRDeviceFactory
+  FIELD Guid D3D12ExperimentalShaderModels
+  FIELD Guid D3D12TiledResourceTier4
+  FIELD Guid D3D12GPUUploadHeapsOnUnsupportedOS
+  FIELD Byte IndexStripCutValue8Bit
+  FIELD UInt16 IndexStripCutValue16Bit
+  FIELD UInt32 IndexStripCutValue32Bit
+  FIELD UInt32 AppendAlignedElement
+  FIELD Int32 ArrayAxisAddressRangeBitCount
+  FIELD Int32 ClipOrCullDistanceCount
+  FIELD Int32 ClipOrCullDistanceElementCount
+  FIELD Int32 CommonShaderConstantBufferApiSlotCount
+  FIELD Int32 CommonShaderConstantBufferComponents
+  FIELD Int32 CommonShaderConstantBufferComponentBitCount
+  FIELD Int32 CommonShaderConstantBufferHWSlotCount
+  FIELD Int32 CommonShaderConstantBufferPartialUpdateExtentsByteAlignment
+  FIELD Int32 CommonShaderConstantBufferRegisterComponents
+  FIELD Int32 CommonShaderConstantBufferRegisterCount
+  FIELD Int32 CommonShaderConstantBufferRegisterReadsPerInstance
+  FIELD Int32 CommonShaderConstant_BufferRegisterReadPorts
+  FIELD Int32 CommonShaderFlowControlNestingLimit
+  FIELD Int32 CommonShaderImmediateConstantBufferRegisterComponents
+  FIELD Int32 CommonShaderImmediateConstantBufferRegisterCount
+  FIELD Int32 CommonShaderImmediateConstantBufferRegisterReadsPerInstance
+  FIELD Int32 CommonShaderImmediateConstantBufferRegisterReadPorts
+  FIELD Int32 CommonShaderImmediateValueComponentBitCount
+  FIELD Int32 CommonShaderInputResourceRegisterComponents
+  FIELD Int32 CommonShaderInputResourceRegisterCount
+  FIELD Int32 CommonShaderInputResourceRegisterReadsPerInstance
+  FIELD Int32 CommonShaderInputResourceRegisterReadPorts
+  FIELD Int32 CommonShaderInputResourceSlotCount
+  FIELD Int32 CommonShaderSamplerRegisterComponents
+  FIELD Int32 CommonShaderSamplerRegisterCount
+  FIELD Int32 CommonShaderSamplerRegisterReadsPerInstance
+  FIELD Int32 CommonShaderSamplerRegisterReadPorts
+  FIELD Int32 CommonShaderSamplerSlotCount
+  FIELD Int32 CommonShaderSubroutineNestingLimit
+  FIELD Int32 CommonShaderTempRegisterComponents
+  FIELD Int32 CommonShaderTempRegisterComponentBitCount
+  FIELD Int32 CommonShaderTempRegisterCount
+  FIELD Int32 CommonShaderTempRegisterReadsPerInstance
+  FIELD Int32 CommonShaderTempRegisterReadPorts
+  FIELD Int32 CommonShaderTexcoordRangeReductionMax
+  FIELD Int32 CommonShaderTexcoordRangeReductionMin
+  FIELD Int32 CommonShaderTexelOffsetMaxNegative
+  FIELD Int32 CommonShaderTexelOffsetMaxPositive
+  FIELD Int32 ConstantBufferDataPlacementAlignment
+  FIELD Int32 ComputeShader4xBucket00MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket00MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket01MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket01MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket02MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket02MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket03MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket03MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket04MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket04MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket05MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket05MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket06MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket06MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket07MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket07MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket08MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket08MaxNumThreadsPerGroupP
+  FIELD Int32 ComputeShader4xBucket09MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket09MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket10MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket10MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket11MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket11MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket12MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket12MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket13MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket13MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket14MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket14MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket15MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket15MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xDispatchMaxThreadGroupsInZDimension
+  FIELD Int32 ComputeShader4xRawUnorderedAccessViewByteAlignment
+  FIELD Int32 ComputeShader4xThreadGroupMaxThreadsPerGroup
+  FIELD Int32 ComputeShader4xThreadGroupMaxX
+  FIELD Int32 ComputeShader4xThreadGroupMaxY
+  FIELD Int32 ComputeShader4xUnorderedAccessViewRegisterCount
+  FIELD Int32 ComputeShaderDispatchMaxThreadGroupsPerDimension
+  FIELD Int32 ComputeShaderTGSMRegisterCount
+  FIELD Int32 ComputeShaderTGSMRegisterReadsPerInstance
+  FIELD Int32 ComputeShaderTGSMResourceRegisterComponents
+  FIELD Int32 ComputeShaderTGSMResourceRegisterReadPorts
+  FIELD Int32 ComputeShaderThreadGroupIdRegisterComponents
+  FIELD Int32 ComputeShaderThreadGroupIdRegisterCount
+  FIELD Int32 ComputeShaderThreadIdInGroupFlattenedRegisterComponents
+  FIELD Int32 ComputeShaderThreadIdInGroupFlattenedRegisterCount
+  FIELD Int32 ComputeShaderThreadIdInGroupRegisterComponents
+  FIELD Int32 ComputeShaderThreadIdInGroupRegisterCount
+  FIELD Int32 ComputeShaderThreadIdRegisterComponents
+  FIELD Int32 ComputeShaderThreadIdRegisterCount
+  FIELD Int32 ComputeShaderThreadGroupMaxThreadsPerGroup
+  FIELD Int32 ComputeShaderThreadGroupMaxX
+  FIELD Int32 ComputeShaderThreadGroupMaxY
+  FIELD Int32 ComputeShaderThreadGroupMaxZ
+  FIELD Int32 ComputeShaderThreadGroupMinX
+  FIELD Int32 ComputeShaderThreadGroupMinY
+  FIELD Int32 ComputeShaderThreadGroupMinZ
+  FIELD Int32 ComputeShaderThreadLocalTempRegisterPool
+  FIELD Single DefaultBlendFactorAlpha
+  FIELD Single DefaultBlendFactorBlue
+  FIELD Single DefaultBlendFactorGreen
+  FIELD Single DefaultBlendFactorRed
+  FIELD Single DefaultBorderColorComponent
+  FIELD Int32 DefaultDepthBias
+  FIELD Single DefaultDepthBiasClamp
+  FIELD Int32 DefaultMaxAnisotropy
+  FIELD Single DefaultMipLodBias
+  FIELD UInt32 DefaultMsaaResourcePlacementAlignment
+  FIELD Int32 DefaultRenderTargetArrayIndex
+  FIELD Int32 DefaultResourcePlacementAlignment
+  FIELD UInt32 DefaultSampleMask
+  FIELD Int32 DefaultScissorEndX
+  FIELD Int32 DefaultScissorEndY
+  FIELD Int32 DefaultScissorStartX
+  FIELD Int32 DefaultScissorStartY
+  FIELD Single DefaultSlopeScaledDepthBias
+  FIELD Byte DefaultStencilReadMask
+  FIELD Byte DefaultStencilWriteMask
+  FIELD Int32 DefaultStencilReference
+  FIELD Int32 DefaultViewportAndScissorRectIndex
+  FIELD Int32 DefaultViewportHeight
+  FIELD Single DefaultViewportMaxDepth
+  FIELD Single DefaultViewportMinDepth
+  FIELD Int32 DefaultViewportTopLeftX
+  FIELD Int32 DefaultViewportTopLeftY
+  FIELD Int32 DefaultViewportWidth
+  FIELD UInt32 DescriptorRangeOffsetAppend
+  FIELD UInt32 DriverReservedRegisterSpaceValuesEnd
+  FIELD UInt32 DriverReservedRegisterSpaceValuesStart
+  FIELD Int32 DomainShaderInputControlPointsMaxTotalScalars
+  FIELD Int32 DomainShaderInputControlPointRegisterComponents
+  FIELD Int32 DomainShaderInputControlPointRegisterComponentBitCount
+  FIELD Int32 DomainShaderInputControlPointRegisterCount
+  FIELD Int32 DomainShaderInputControlPointRegisterReadsPerInstance
+  FIELD Int32 DomainShaderInputControlPointRegisterReadPorts
+  FIELD Int32 DomainShaderInputDomainPointRegisterComponents
+  FIELD Int32 DomainShaderInputDomainPointRegisterComponentBitCount
+  FIELD Int32 DomainShaderInputDomainPointRegisterCount
+  FIELD Int32 DomainShaderInputDomainPointRegisterReadsPerInstance
+  FIELD Int32 DomainShaderInputDomainPointRegisterReadPorts
+  FIELD Int32 DomainShaderInputPatchConstantRegisterComponents
+  FIELD Int32 DomainShaderInputPatchConstantRegisterComponentBitCount
+  FIELD Int32 DomainShaderInputPatchConstantRegisterCount
+  FIELD Int32 DomainShaderInputPatchConstant_RegisterReadsPerInstances
+  FIELD Int32 DomainShaderInputPatchConstant_RegisterReadPorts
+  FIELD Int32 DomainShaderInputPrimitiveIdRegisterComponents
+  FIELD Int32 DomainShaderInputPrimitiveIdRegisterComponentBitCount
+  FIELD Int32 DomainShaderInputPrimitiveIdRegisterCount
+  FIELD Int32 DomainShaderInputPrimitiveIdRegisterReadsPerInstances
+  FIELD Int32 DomainShaderInputPrimitiveIdRegisterReadPorts
+  FIELD Int32 DomainShaderOutputRegisterComponents
+  FIELD Int32 DomainShaderOutputRegisterComponentBitCount
+  FIELD Int32 DomainShaderOutputRegisterCount
+  FIELD Double Float16FusedToleranceInUlp
+  FIELD Single Float32Max
+  FIELD Single Float32ToIntegerToleranceInUlp
+  FIELD Single FloatToSrgbExponent_Denominator
+  FIELD Single FloatToSrgbExponent_Numerator
+  FIELD Single FloatToSrgbOffset
+  FIELD Single FloatToSrgbScale1
+  FIELD Single FloatToSrgbScale2
+  FIELD Single FloatToSrgbThreshold
+  FIELD Single FtoiInstructionMaxInput
+  FIELD Single FtoiInstructionMinInput
+  FIELD Single FtouInstructionMaxInput
+  FIELD Single FtouInstructionMinInput
+  FIELD Int32 GeometryShaderInputInstanceIdReadsPerInstance
+  FIELD Int32 GeometryShaderInputInstanceIdReadPorts
+  FIELD Int32 GeometryShaderInputInstanceIdRegisterComponents
+  FIELD Int32 GeometryShaderInputInstanceIdRegisterComponentBitCount
+  FIELD Int32 GeometryShaderInputInstanceIdRegisterCount
+  FIELD Int32 GeometryShaderInputPrimConstRegisterComponents
+  FIELD Int32 GeometryShaderInputPrimConstRegisterComponent_Bit_Count
+  FIELD Int32 GeometryShaderInputPrimConstRegisterCount
+  FIELD Int32 GeometryShaderInputPrimConstRegisterReadsPerInstance
+  FIELD Int32 GeometryShaderInputPrimConstRegisterReadPorts
+  FIELD Int32 GeometryShaderInputRegisterComponents
+  FIELD Int32 GeometryShaderInputRegisterComponentBitCount
+  FIELD Int32 GeometryShaderInputRegisterCount
+  FIELD Int32 GeometryShaderInputRegisterReadsPerInstance
+  FIELD Int32 GeometryShaderInputRegisterReadPorts
+  FIELD Int32 GeometryShaderInputRegisterVertices
+  FIELD Int32 GeometryShaderMaxInstanceCount
+  FIELD Int32 GeometryShaderMaxOutputVertexCountAcrossInstances
+  FIELD Int32 GeometryShaderOutputElements
+  FIELD Int32 GeometryShaderOutputRegisterComponents
+  FIELD Int32 GeometryShaderOutputRegisterComponentBitCount
+  FIELD Int32 GeometryShaderOutputRegisterCount
+  FIELD Int32 HullShaderControlPointPhaseInputRegister_Count
+  FIELD Int32 HullShaderControlPointPhaseOutputRegister_Count
+  FIELD Int32 HullShaderControlPointRegisterComponents
+  FIELD Int32 HullShaderControlPointRegisterComponentBitCount
+  FIELD Int32 HullShaderControlPointRegisterReadsPerInstance
+  FIELD Int32 HullShaderControlPointRegisterReadPorts
+  FIELD UInt32 HullShaderForkPhaseInstanceCountUpperBound
+  FIELD Int32 HullShaderInputForkInstanceIdRegisterComponents
+  FIELD Int32 HullShaderInputForkInstanceIdRegisterComponentBitCount
+  FIELD Int32 HullShaderInputForkInstanceIdRegisterCount
+  FIELD Int32 HullShaderInputForkInstanceIdRegisterReadsPerInstance
+  FIELD Int32 HullShaderInputForkInstanceIdRegisterReadPorts
+  FIELD Int32 HullShaderInputJoinInstanceIdRegisterComponents
+  FIELD Int32 HullShaderInputJoinInstanceIdRegisterComponentBitCount
+  FIELD Int32 HullShaderInputJoinInstanceIdRegisterCount
+  FIELD Int32 HullShaderInputJoinInstanceIdRegisterReadsPerInstance
+  FIELD Int32 HullShaderInputJoinInstanceIdRegisterReadPorts
+  FIELD Int32 HullShaderInputPrimitiveIdRegisterComponents
+  FIELD Int32 HullShaderInputPrimitiveIdRegisterComponent_Bit_Count
+  FIELD Int32 HullShaderInputPrimitiveIdRegisterCount
+  FIELD Int32 HullShaderInputPrimitiveIdRegisterReadsPerInstance
+  FIELD Int32 HullShaderInputPrimitiveIdRegisterReadPorts
+  FIELD UInt32 HullShaderJoinPhaseInstanceCountUpperBound
+  FIELD Single HullShaderMaxTessFactorLowerBound
+  FIELD Single HullShaderMaxTessFactorUpperBound
+  FIELD Int32 HullShaderOutputControlPointsMaxTotalScalars
+  FIELD Int32 HullShaderOutputControlPointIdRegisterComponents
+  FIELD Int32 HullShaderOutputControlPointIdRegisterComponentBitCount
+  FIELD Int32 HullShaderOutputControlPointIdRegisterCount
+  FIELD Int32 HullShaderOutputControlPointIdRegisterReadsPerInstance
+  FIELD Int32 HullShaderOutputControlPointIdRegisterReadPorts
+  FIELD Int32 HullShaderOutputPatchConstantRegisterComponents
+  FIELD Int32 HullShaderOutputPatchConstantRegisterComponentBitCount
+  FIELD Int32 HullShaderOutputPatchConstantRegisterCount
+  FIELD Int32 HullShaderOutputPatchConstantRegisterReadsPerInstance
+  FIELD Int32 HullShaderOutputPatchConstantRegisterReadPorts
+  FIELD Int32 HullShaderOutputPatchConstantRegisterScalarComponents
+  FIELD Int32 InputAssemblerDefaultIndexBufferOffsetInBytes
+  FIELD Int32 InputAssemblerDefaultPrimitiveTopology
+  FIELD Int32 InputAssemblerDefaultVertexBufferOffsetInBytes
+  FIELD Int32 InputAssemblerIndexInputResourceSlot_Count
+  FIELD Int32 InputAssemblerInstanceIdBitCount
+  FIELD Int32 InputAssemblerIntegerArithmeticBitCount
+  FIELD Int32 InputAssemblerPatchMaxControlPointCount
+  FIELD Int32 InputAssemblerPrimitiveIdBitCount
+  FIELD Int32 InputAssemblerVertexIdBitCount
+  FIELD Int32 InputAssemblerVertexInputResourceSlotCount
+  FIELD Int32 InputAssemblerVertexInputStructureElementsComponents
+  FIELD Int32 InputAssemblerVertexInputStructureElementCount
+  FIELD UInt32 IntegerDivideByZeroQuotient
+  FIELD UInt32 IntegerDivideByZeroRemained
+  FIELD UInt32 KeepRenderTargetsAndDepthStencil
+  FIELD UInt32 KeepUnorderedAccessViews
+  FIELD Single LinearGamma
+  FIELD Int32 MajorVersion
+  FIELD Single MaxBorderColorComponent
+  FIELD Single MaxDepth
+  FIELD Int32 MaxLiveStaticSamplers
+  FIELD Int32 MaxMaxAnisotropy
+  FIELD Int32 MaxMultisampleSampleCount
+  FIELD Single MaxPositionValue
+  FIELD Int32 MaxRootCost
+  FIELD Int32 MaxShaderVisibleDescriptorHeapSizeTier1
+  FIELD Int32 MaxShaderVisibleDescriptorHeapSizeTier2
+  FIELD Int32 MaxShaderVisibleSamplerHeapSize
+  FIELD Int32 MaxTextureDimension2ToExp
+  FIELD Int32 MaxViewInstanceCount
+  FIELD Int32 MinorVersion
+  FIELD Single MinBorderColorComponent
+  FIELD Single MinDepth
+  FIELD Int32 MinMaxAnisotropy
+  FIELD Single MipLodBiasMax
+  FIELD Single MipLodBiasMin
+  FIELD Int32 MipLodFractionalBitCount
+  FIELD Int32 MipLodRangeBitCount
+  FIELD Single MultisampleAntialiasLineWidth
+  FIELD Int32 NonSampleFetchOutOfRangeAccessResult
+  FIELD UInt32 PackedTile
+  FIELD Int32 PixelAddressRangeBit_Count
+  FIELD Int32 PreScissorPixelAddressRangeBitCount
+  FIELD Int32 PixelShaderComputeShaderUnorderedAccessViewRegisterComponents
+  FIELD Int32 PixelShaderComputeShaderUnorderedAccessViewRegisterCount
+  FIELD Int32 PixelShaderComputeShaderUnorderedAccessViewRegisterReadsPerInstance
+  FIELD Int32 PixelShaderComputeShaderUnorderedAccessViewRegisterReadPorts
+  FIELD UInt32 PixelShaderFrontFacingDefaultValue
+  FIELD UInt32 PixelShaderFrontFacingFalseValue
+  FIELD UInt32 PixelShaderFrontFacingTrueValue
+  FIELD Int32 PixelShaderInputRegisterComponents
+  FIELD Int32 PixelShaderInputRegisterComponentBitCount
+  FIELD Int32 PixelShaderInputRegisterCount
+  FIELD Int32 PixelShaderInputRegisterReadsPerInstance
+  FIELD Int32 PixelShaderInputRegisterReadPorts
+  FIELD Single PixelShaderLegacyPixelCenterFractionalComponent
+  FIELD Int32 PixelShaderOutputDepthRegisterComponents
+  FIELD Int32 PixelShaderOutputDepthRegisterComponentBitCount
+  FIELD Int32 PixelShaderOutputDepthRegisterCount
+  FIELD Int32 PixelShaderOutputMaskRegisterComponents
+  FIELD Int32 PixelShaderOutputMaskRegisterComponentBitCount
+  FIELD Int32 PixelShaderOutputMaskRegisterCount
+  FIELD Int32 PixelShaderOutputRegisterComponents
+  FIELD Int32 PixelShaderOutputRegisterComponentBitCount
+  FIELD Int32 PixelShaderOutputRegisterCount
+  FIELD Single PixelShaderPixelCenterFractionalComponent
+  FIELD Int32 RawUnorderedAccessViewShaderResourceViewByteAlignment
+  FIELD Int32 RaytracingAABBByteAlignment
+  FIELD Int32 RaytracingAccelerationStructureByteAlignment
+  FIELD Int32 RaytracingInstanceDescByteAlignment
+  FIELD Int32 RaytracingMaxAttributeSizeInBytes
+  FIELD Int32 RaytracingMaxDeclarableTraceRecursionDepth
+  FIELD Int32 RaytracingMaxGeometriesPerBottomLevelAccelerationStructure
+  FIELD Int32 RaytracingMaxInstancesPerTopLevelAccelerationStructure
+  FIELD Int32 RaytracingMaxPrimitivesPerBottomLevelAccelerationStructure
+  FIELD Int32 RaytracingMaxrRayGenerationShaderThreads
+  FIELD Int32 RaytracingMaxShaderRecordStride
+  FIELD Int32 RaytracingShaderRecordByteAlignment
+  FIELD Int32 RaytracingShaderTableByteAlignment
+  FIELD Int32 RaytracingTransform3x4ByteAlignment
+  FIELD Int32 RequestBlendObjectCountPerDevice
+  FIELD Int32 RequestBufferResourceTexelCount2ToExp
+  FIELD Int32 RequestConstantBufferElementCount
+  FIELD Int32 RequestDepthStencilObjectCountPerDevice
+  FIELD Int32 RequestDrawIndexedIndexCount2ToExp
+  FIELD Int32 RequestDrawVertexCount2ToExp
+  FIELD Int32 RequestFilteringHardwareAddressableResourceDimension
+  FIELD Int32 RequestGeometryShaderInvocation32BitOutputComponentLimit
+  FIELD Int32 RequestImmediateConstantBufferElementCount
+  FIELD Int32 RequestMaxAnisotropy
+  FIELD Int32 RequestMipLevels
+  FIELD Int32 RequestMultiElementStructureSizeInBytes
+  FIELD Int32 RequestRasterizerObjectCountPerDevice
+  FIELD Int32 RequestRenderToBufferWindowWidth
+  FIELD Int32 RequestResourceSizeInMegaBytesExpressionATerm
+  FIELD Single RequestResourceSizeInMegaBytesExpressionBTerm
+  FIELD Int32 RequestResourceSizeInMegaBytesExpressionCTerm
+  FIELD Int32 RequestResourceViewCountPerDevice2ToExp
+  FIELD Int32 RequestSamplerObjectCountPerDevice
+  FIELD Int32 RequestSubResources
+  FIELD Int32 RequestTexture1DArrayAxisDimension
+  FIELD Int32 RequestTexture1DUDimension
+  FIELD Int32 RequestTexture2DArrayAxisDimension
+  FIELD Int32 RequestTexture2DUOrVDimension
+  FIELD Int32 RequestTexture3DUVOrWDimension
+  FIELD Int32 RequestTextureCubeDimension
+  FIELD Int32 ResInfoInstructionMissingComponentReturnValue
+  FIELD UInt32 ResourceBarrierAllSubResources
+  FIELD Int32 RSSetShadingRateCombinerCount
+  FIELD UInt32 ShaderIdentifierSizeInBytes
+  FIELD Int32 ShaderMajorVersion
+  FIELD Int32 ShaderMaxInstances
+  FIELD Int32 ShaderMaxInterfaces
+  FIELD Int32 ShaderMaxInterfaceCallSites
+  FIELD Int32 ShaderMaxTypes
+  FIELD Int32 ShaderMinorVersion
+  FIELD Int32 ShiftInstructionPadValue
+  FIELD Int32 ShiftInstructionShiftValueBitCount
+  FIELD Int32 SimultaneousRenderTargetCount
+  FIELD UInt32 SmallMsaaResourcePlacementAlignment
+  FIELD UInt32 SmallResourcePlacementAlignment
+  FIELD Int32 StreamOutputBufferMaxStrideInBytes
+  FIELD Int32 StreamOutputBufferMaxWriteWindowInBytes
+  FIELD Int32 StreamOutputBufferSlotCount
+  FIELD UInt32 StreamOutputDdiRegisterIndexDenotingGap
+  FIELD UInt32 StreamOutputNoRasterizedStream
+  FIELD Int32 StreamOutputOutputComponentCount
+  FIELD Int32 StreamOutputStreamCount
+  FIELD Int32 SpecDateDay
+  FIELD Int32 SpecDateMonth
+  FIELD Int32 SpecDateYes
+  FIELD Single SpecVersion
+  FIELD Single SrgbGamma
+  FIELD Single SrgbToFloatDenominator1
+  FIELD Single SrgbToFloatDenominator2
+  FIELD Single SrgbToFloatExponent
+  FIELD Single SrgbToFloatOffset
+  FIELD Single SrgbToFloatThreshold
+  FIELD Single SrgbToFloatToleranceInUlp
+  FIELD Int32 StandardComponentBitCount
+  FIELD Int32 StandardComponentBitCountDoubled
+  FIELD Int32 StandardMaximumElementAlignmentByteMultiple
+  FIELD Int32 StandardPixelComponentCount
+  FIELD Int32 StandardPixelElementCount
+  FIELD Int32 StandardVectorSize
+  FIELD Int32 StandardVertexElementCount
+  FIELD Int32 StandardVertexTotalComponentCount
+  FIELD Int32 SubpixelFractionalBitCount
+  FIELD Int32 SubtexelFractionalBitCount
+  FIELD UInt32 SystemReservedRegisterSpaceValuesEnd
+  FIELD UInt32 SystemReservedRegisterSpaceValuesStart
+  FIELD Int32 TessellatorMaxEvenTessellationFactor
+  FIELD Int32 TessellatorMaxIsolineDensityTessellationFactor
+  FIELD Int32 TessellatorMaxOddTessellationFactor
+  FIELD Int32 TessellatorMaxTessellationFactor
+  FIELD Int32 TessellatorMinEvenTessellationFactor
+  FIELD Int32 TessellatorMinIsolineDensityTessellationFactor
+  FIELD Int32 TessellatorMinOddTessellationFactor
+  FIELD Int32 TexelAddressRangeBitCount
+  FIELD Int32 TextureDataPitchAlignment
+  FIELD Int32 TextureDataPlacementAlignment
+  FIELD Int32 TiledResourceTileSizeBytes
+  FIELD Int32 TrackedWorkloadMaxInstances
+  FIELD Int32 UnorderedAccessViewCounterPlacementAlignment
+  FIELD Int32 UnorderedAccessViewSlotCount
+  FIELD Int32 UnboundMemoryAccessResult
+  FIELD Int32 VideoDecodeMaxArguments
+  FIELD Int32 VideoDecodeMaxHistogramComponents
+  FIELD Int32 VideoDecodeMinBitStreamOffsetAlignment
+  FIELD Int32 VideoDecodeMinHistogramOffsetAlignment
+  FIELD UInt32 VideoDecodeStatusMacroblocksAffectedUnknown
+  FIELD Int32 VideoProcessMaxFilter
+  FIELD Int32 VideoProcessStereoViews
+  FIELD Int32 ViewportAndScissorRectMaxIndex
+  FIELD Int32 ViewportAndScissorRectObjectCountPerPipeline
+  FIELD Int32 ViewportBoundsMax
+  FIELD Int32 ViewportBoundsMin
+  FIELD Int32 VertexShaderInputRegisterComponents
+  FIELD Int32 VertexShaderInputRegisterComponentBitCount
+  FIELD Int32 VertexShaderInputRegisterCount
+  FIELD Int32 VertexShaderInputRegisterReadsPerInstances
+  FIELD Int32 VertexShaderInputRegisterReadPorts
+  FIELD Int32 VertexShaderOutputRegisterComponent
+  FIELD Int32 VertexShaderOutputRegisterComponentBitCount
+  FIELD Int32 VertexShaderOutputRegisterCount
+  FIELD Int32 WhqlContextCountForResourceLimit
+  FIELD Int32 WhqlDrawIndexedIndexCount2ToExp
+  FIELD Int32 WhqlDrawVertexCount2ToExp
+  FIELD Int32 PreviewSdkVersion
+
+=== Vortice.Direct3D12.D3D12CommandQueue MISSING ===
+
+=== Vortice.Direct3D12.D3D12CommandAllocator MISSING ===
+
+=== Vortice.Direct3D12.D3D12CommandList MISSING ===
+
+=== Vortice.Direct3D12.ID3D12GraphicsCommandList ===
+  Void BeginEvent(String name)
+  Void BeginQuery(ID3D12QueryHeap queryHeap, QueryType type, UInt32 index)
+  Void ClearDepthStencilView(CpuDescriptorHandle depthStencilView, ClearFlags clearFlags, Single depth, Byte stencil)
+  Void ClearDepthStencilView(CpuDescriptorHandle depthStencilView, ClearFlags clearFlags, Single depth, Byte stencil, RawRect[] rects)
+  Void ClearDepthStencilView(CpuDescriptorHandle depthStencilView, ClearFlags clearFlags, Single depth, Byte stencil, UInt32 rectsCount, RawRect[] rects)
+  Void ClearRenderTargetView(CpuDescriptorHandle renderTargetView, Color4 color)
+  Void ClearRenderTargetView(CpuDescriptorHandle renderTargetView, Color4 color, RawRect[] rects)
+  Void ClearRenderTargetView(CpuDescriptorHandle renderTargetView, Color4 color, UInt32 rectsCount, RawRect[] rects)
+  Void ClearState(ID3D12PipelineState pipelineState)
+  Void ClearUnorderedAccessViewFloat(GpuDescriptorHandle viewGpuHandleInCurrentHeap, CpuDescriptorHandle viewCpuHandle, ID3D12Resource resource, Color4 clearValue)
+  Void ClearUnorderedAccessViewFloat(GpuDescriptorHandle viewGpuHandleInCurrentHeap, CpuDescriptorHandle viewCpuHandle, ID3D12Resource resource, Color4 clearValue, RawRect[] rects)
+  Void ClearUnorderedAccessViewFloat(GpuDescriptorHandle viewGpuHandleInCurrentHeap, CpuDescriptorHandle viewCpuHandle, ID3D12Resource resource, Color4 clearValue, UInt32 rectCount, RawRect[] rects)
+  Void ClearUnorderedAccessViewUint(GpuDescriptorHandle viewGpuHandleInCurrentHeap, CpuDescriptorHandle viewCpuHandle, ID3D12Resource resource, Int4 clearValue)
+  Void ClearUnorderedAccessViewUint(GpuDescriptorHandle viewGpuHandleInCurrentHeap, CpuDescriptorHandle viewCpuHandle, ID3D12Resource resource, Int4 clearValue, RawRect[] rectangles)
+  Void Close()
+  Void CopyBufferRegion(ID3D12Resource dstBuffer, UInt64 dstOffset, ID3D12Resource srcBuffer, UInt64 srcOffset, UInt64 numBytes)
+  Void CopyResource(ID3D12Resource dstResource, ID3D12Resource srcResource)
+  Void CopyTextureRegion(TextureCopyLocation destination, UInt32 destinationX, UInt32 destinationY, UInt32 destinationZ, TextureCopyLocation source, Nullable`1 sourceBox)
+  Void CopyTextureRegion(TextureCopyLocation destination, Int3 destinationCoordinate, TextureCopyLocation source, Nullable`1 sourceBox)
+  Void CopyTiles(ID3D12Resource tiledResource, TiledResourceCoordinate tileRegionStartCoordinate, TileRegionSize tileRegionSize, ID3D12Resource buffer, UInt64 bufferStartOffsetInBytes, TileCopyFlags flags)
+  Void DiscardResource(ID3D12Resource resource)
+  Void DiscardResource(ID3D12Resource resource, UInt32 firstSubresource, UInt32 numSubresources)
+  Void DiscardResource(ID3D12Resource resource, UInt32 rectCount, RawRect[] rects, UInt32 firstSubresource, UInt32 numSubresources)
+  Void DiscardResource(ID3D12Resource resource, RawRect[] rects, UInt32 firstSubresource, UInt32 numSubresources)
+  Void Dispatch(UInt32 threadGroupCountX, UInt32 threadGroupCountY, UInt32 threadGroupCountZ)
+  Void DrawIndexedInstanced(UInt32 indexCountPerInstance, UInt32 instanceCount, UInt32 startIndexLocation, Int32 baseVertexLocation, UInt32 startInstanceLocation)
+  Void DrawInstanced(UInt32 vertexCountPerInstance, UInt32 instanceCount, UInt32 startVertexLocation, UInt32 startInstanceLocation)
+  Void EndEvent()
+  Void EndQuery(ID3D12QueryHeap queryHeap, QueryType type, UInt32 index)
+  Void ExecuteBundle(ID3D12GraphicsCommandList commandList)
+  Void ExecuteIndirect(ID3D12CommandSignature commandSignature, UInt32 maxCommandCount, ID3D12Resource argumentBuffer, UInt64 argumentBufferOffset, ID3D12Resource countBuffer, UInt64 countBufferOffset)
+  Void IASetIndexBuffer(IndexBufferView* view)
+  Void IASetIndexBuffer(UInt64 bufferLocation, UInt32 sizeInBytes, Format format)
+  Void IASetIndexBuffer(UInt64 bufferLocation, UInt32 sizeInBytes, Boolean is32Bit)
+  Void IASetIndexBuffer(Nullable`1 view)
+  Void IASetPrimitiveTopology(PrimitiveTopology primitiveTopology)
+  Void IASetVertexBuffers(UInt32 slot, VertexBufferView vertexBufferView)
+  Void IASetVertexBuffers(UInt32 startSlot, Span`1 vertexBufferViews)
+  Void IASetVertexBuffers(UInt32 startSlot, VertexBufferView[] vertexBufferViews)
+  Void IASetVertexBuffers(UInt32 startSlot, UInt32 viewsCount, VertexBufferView[] vertexBufferViews)
+  Void IASetVertexBuffers(UInt32 startSlot, UInt32 viewsCount, VertexBufferView* vertexBufferViews)
+  Void OMSetBlendFactor(Color4 blendFactor)
+  Void OMSetBlendFactor(Single red, Single green, Single blue, Single alpha)
+  Void OMSetBlendFactor(Single[] color)
+  Void OMSetBlendFactor(ReadOnlySpan`1 color)
+  Void OMSetRenderTargets(CpuDescriptorHandle renderTargetDescriptor, Nullable`1 depthStencilDescriptor)
+  Void OMSetRenderTargets(CpuDescriptorHandle[] renderTargetDescriptors, Nullable`1 depthStencilDescriptor)
+  Void OMSetRenderTargets(ReadOnlySpan`1 renderTargetDescriptors, Nullable`1 depthStencilDescriptor)
+  Void OMSetRenderTargets(UInt32 numRenderTargetDescriptors, CpuDescriptorHandle firstRenderTargetDescriptor, Nullable`1 depthStencilDescriptor)
+  Void OMSetRenderTargets(UInt32 numRenderTargetDescriptors, ReadOnlySpan`1 renderTargetDescriptors, Boolean RTsSingleHandleToDescriptorRange, Nullable`1 depthStencilDescriptor)
+  Void OMSetRenderTargets(UInt32 numRenderTargetDescriptors, CpuDescriptorHandle* renderTargetDescriptors, Boolean RTsSingleHandleToDescriptorRange, Nullable`1 depthStencilDescriptor)
+  Void OMSetStencilRef(UInt32 stencilRef)
+  static ID3D12GraphicsCommandList op_Explicit(IntPtr nativePtr)
+  Void Reset(ID3D12CommandAllocator commandAllocator)
+  Void Reset(ID3D12CommandAllocator allocator, ID3D12PipelineState initialState)
+  Void ResolveQueryData(ID3D12QueryHeap queryHeap, QueryType type, UInt32 startIndex, UInt32 numQueries, ID3D12Resource destinationBuffer, UInt64 alignedDestinationBufferOffset)
+  Void ResolveSubresource(ID3D12Resource dstResource, UInt32 dstSubresource, ID3D12Resource srcResource, UInt32 srcSubresource, Format format)
+  Void ResourceBarrier(ResourceBarrier barrier)
+  Void ResourceBarrier(ResourceBarrier[] barriers)
+  Void ResourceBarrier(UInt32 barriersCount, ResourceBarrier[] barriers)
+  Void ResourceBarrier(Span`1 barriers)
+  Void ResourceBarrierAliasing(ID3D12Resource resourceBefore, ID3D12Resource resourceAfter)
+  Void ResourceBarrierTransition(ID3D12Resource resource, ResourceStates stateBefore, ResourceStates stateAfter, UInt32 subresource, ResourceBarrierFlags flags)
+  Void ResourceBarrierUnorderedAccessView(ID3D12Resource resource)
+  Void RSSetScissorRect(Int32 width, Int32 height)
+  Void RSSetScissorRect(RectI& rectangle)
+  Void RSSetScissorRect(RawRect rectangle)
+  Void RSSetScissorRects(RawRect[] rects)
+  Void RSSetScissorRects(UInt32 count, RawRect[] rects)
+  Void RSSetScissorRects(Span`1 rects)
+  Void RSSetScissorRects(UInt32 count, Span`1 rects)
+  Void RSSetViewport(Single x, Single y, Single width, Single height, Single minDepth, Single maxDepth)
+  Void RSSetViewport(Viewport viewport)
+  Void RSSetViewport(T viewport)
+  Void RSSetViewports(Viewport[] viewports)
+  Void RSSetViewports(UInt32 count, Viewport[] viewports)
+  Void RSSetViewports(Span`1 viewports)
+  Void RSSetViewports(UInt32 count, Span`1 viewports)
+  Void RSSetViewports(T[] viewports)
+  Void RSSetViewports(UInt32 count, T[] viewports)
+  Void RSSetViewports(UInt32 count, Span`1 viewports)
+  Void SetComputeRoot32BitConstant(UInt32 rootParameterIndex, Single srcData, UInt32 destOffsetIn32BitValues)
+  Void SetComputeRoot32BitConstant(UInt32 rootParameterIndex, Int32 srcData, UInt32 destOffsetIn32BitValues)
+  Void SetComputeRoot32BitConstant(UInt32 rootParameterIndex, UInt32 srcData, UInt32 destOffsetIn32BitValues)
+  Void SetComputeRoot32BitConstants(UInt32 rootParameterIndex, UInt32 num32BitValuesToSet, IntPtr srcData, UInt32 destOffsetIn32BitValues)
+  Void SetComputeRoot32BitConstants(UInt32 rootParameterIndex, T[] srcData, UInt32 destOffset)
+  Void SetComputeRoot32BitConstants(UInt32 rootParameterIndex, ReadOnlySpan`1 source, UInt32 destOffset)
+  Void SetComputeRoot32BitConstants(UInt32 rootParameterIndex, T& srcData, UInt32 destOffset)
+  Void SetComputeRoot32BitConstants(UInt32 rootParameterIndex, T srcData, UInt32 destOffsetIn32BitValues)
+  Void SetComputeRoot32BitConstants(UInt32 rootParameterIndex, UInt32 num32BitValuesToSet, Void* srcData, UInt32 destOffsetIn32BitValues)
+  Void SetComputeRootConstantBufferView(UInt32 rootParameterIndex, UInt64 bufferLocation)
+  Void SetComputeRootDescriptorTable(UInt32 rootParameterIndex, GpuDescriptorHandle baseDescriptor)
+  Void SetComputeRootShaderResourceView(UInt32 rootParameterIndex, UInt64 bufferLocation)
+  Void SetComputeRootSignature(ID3D12RootSignature rootSignature)
+  Void SetComputeRootUnorderedAccessView(UInt32 rootParameterIndex, UInt64 bufferLocation)
+  Void SetDescriptorHeaps(ID3D12DescriptorHeap heap)
+  Void SetDescriptorHeaps(ID3D12DescriptorHeap[] descriptorHeaps)
+  Void SetDescriptorHeaps(Int32 numDescriptorHeaps, ID3D12DescriptorHeap[] descriptorHeaps)
+  Void SetDescriptorHeaps(ReadOnlySpan`1 descriptorHeaps)
+  Void SetDescriptorHeaps(Int32 numDescriptorHeaps, ReadOnlySpan`1 descriptorHeaps)
+  Void SetGraphicsRoot32BitConstant(UInt32 rootParameterIndex, Single srcData, UInt32 destOffsetIn32BitValues)
+  Void SetGraphicsRoot32BitConstant(UInt32 rootParameterIndex, UInt32 srcData, UInt32 destOffsetIn32BitValues)
+  Void SetGraphicsRoot32BitConstants(UInt32 rootParameterIndex, UInt32 num32BitValuesToSet, IntPtr srcData, UInt32 destOffsetIn32BitValues)
+  Void SetGraphicsRoot32BitConstants(UInt32 rootParameterIndex, T[] srcData, UInt32 destOffset)
+  Void SetGraphicsRoot32BitConstants(UInt32 rootParameterIndex, ReadOnlySpan`1 source, UInt32 destOffset)
+  Void SetGraphicsRoot32BitConstants(UInt32 rootParameterIndex, T& srcData, UInt32 destOffset)
+  Void SetGraphicsRoot32BitConstants(UInt32 rootParameterIndex, T srcData, UInt32 destOffsetIn32BitValues)
+  Void SetGraphicsRoot32BitConstants(UInt32 rootParameterIndex, UInt32 num32BitValuesToSet, Void* srcData, UInt32 destOffsetIn32BitValues)
+  Void SetGraphicsRootConstantBufferView(UInt32 rootParameterIndex, UInt64 bufferLocation)
+  Void SetGraphicsRootDescriptorTable(UInt32 rootParameterIndex, GpuDescriptorHandle baseDescriptor)
+  Void SetGraphicsRootShaderResourceView(UInt32 rootParameterIndex, UInt64 bufferLocation)
+  Void SetGraphicsRootSignature(ID3D12RootSignature rootSignature)
+  Void SetGraphicsRootUnorderedAccessView(UInt32 rootParameterIndex, UInt64 bufferLocation)
+  Void SetMarker(String name)
+  Void SetPipelineState(ID3D12PipelineState pipelineState)
+  Void SetPredication(ID3D12Resource buffer, UInt64 alignedBufferOffset, PredicationOp operation)
+  Void SOSetTargets(UInt32 startSlot, UInt32 numViews, StreamOutputBufferView[] views)
+  Void UnsetDescriptorHeaps()
+  Void UnsetRenderTargets()
+  UInt64 UpdateSubresources(ID3D12Resource destinationResource, ID3D12Resource intermediate, UInt32 firstSubresource, UInt32 numSubresources, UInt64 requiredSize, PlacedSubresourceFootPrint* pLayouts, UInt32* pNumRows, UInt64* pRowSizesInBytes, SubresourceData* pSrcData)
+  UInt64 UpdateSubresources(ID3D12Resource destinationResource, ID3D12Resource intermediate, UInt32 firstSubresource, UInt32 numSubresources, UInt64 requiredSize, PlacedSubresourceFootPrint* pLayouts, UInt32* pNumRows, UInt64* pRowSizesInBytes, Void* pResourceData, SubresourceInfo* pSrcData)
+  UInt64 UpdateSubresources(ID3D12Resource destinationResource, ID3D12Resource intermediate, UInt64 intermediateOffset, UInt32 firstSubresource, UInt32 numSubresources, SubresourceData* pSrcData)
+  UInt64 UpdateSubresources(ID3D12Resource destinationResource, ID3D12Resource intermediate, UInt32 firstSubresource, UInt32 numSubresources, UInt64 requiredSize, ReadOnlySpan`1 layouts, ReadOnlySpan`1 numRows, ReadOnlySpan`1 rowSizesInBytes, SubresourceData* pSrcData)
+  UInt64 UpdateSubresources(ID3D12Resource destinationResource, ID3D12Resource intermediate, UInt32 firstSubresource, UInt32 numSubresources, UInt64 requiredSize, ReadOnlySpan`1 layouts, ReadOnlySpan`1 numRows, ReadOnlySpan`1 rowSizesInBytes, Void* resourceData, SubresourceInfo* pSrcData)
+  ctor(IntPtr nativePtr)
+
+=== Vortice.Direct3D12.D3D12CommandQueueDesc MISSING ===
+
+=== Vortice.Direct3D12.D3D12CommandListType MISSING ===
+
+=== Vortice.Direct3D12.CommandQueuePriority ===
+  enum Normal = 0
+  enum High = 100
+  enum GlobalRealtime = 10000
+
+=== Vortice.Direct3D12.D3D12 ===
+  static Result D3D12CreateDevice(IDXGIAdapter adapter, T& device)
+  static Result D3D12CreateDevice(IDXGIAdapter adapter, FeatureLevel minFeatureLevel, T& device)
+  static T D3D12CreateDevice(IDXGIAdapter adapter, FeatureLevel minFeatureLevel)
+  static Result D3D12CreateDevice(IntPtr adapterPtr, T& device)
+  static Result D3D12CreateDevice(IntPtr adapterPtr, FeatureLevel minFeatureLevel, T& device)
+  static T D3D12CreateDevice(IntPtr adapterPtr, FeatureLevel minFeatureLevel)
+  static Result D3D12CreateVersionedRootSignatureDeserializer(Byte[] signatureData, T& rootSignatureDeserializer)
+  static Result D3D12CreateVersionedRootSignatureDeserializer(Blob signatureData, T& rootSignatureDeserializer)
+  static T D3D12CreateVersionedRootSignatureDeserializer(Byte[] signatureData)
+  static T D3D12CreateVersionedRootSignatureDeserializer(Blob signatureData)
+  static Result D3D12CreateVersionedRootSignatureDeserializerFromSubobjectInLibrary(Span`1 srcData, String rootSignatureSubObjectName, T& rootSignatureDeserializer)
+  static Result D3D12CreateVersionedRootSignatureDeserializerFromSubobjectInLibrary(Blob srcData, String rootSignatureSubObjectName, T& rootSignatureDeserializer)
+  static T D3D12CreateVersionedRootSignatureDeserializerFromSubobjectInLibrary(Span`1 srcData, String rootSignatureSubObjectName)
+  static T D3D12CreateVersionedRootSignatureDeserializerFromSubobjectInLibrary(Blob signatureData, String rootSignatureSubObjectName)
+  static Result D3D12EnableExperimentalFeatures(UInt32 numFeatures, Span`1 features)
+  static Result D3D12EnableExperimentalFeatures(Span`1 features)
+  static Result D3D12EnableExperimentalFeatures(Span`1 features, Span`1 configurationStructs)
+  static Result D3D12GetDebugInterface(T& debugInterface)
+  static T D3D12GetDebugInterface()
+  static Result D3D12GetInterface(Guid classId, T& debugInterface)
+  static T D3D12GetInterface(Guid classId)
+  static String D3D12SerializeVersionedRootSignature(VersionedRootSignatureDescription description, Blob& blob)
+  static FeatureLevel GetMaxSupportedFeatureLevel(FeatureLevel minFeatureLevel)
+  static FeatureLevel GetMaxSupportedFeatureLevel(IDXGIAdapter adapter, FeatureLevel minFeatureLevel)
+  static FeatureLevel GetMaxSupportedFeatureLevel(IntPtr adapterPtr, FeatureLevel minFeatureLevel)
+  static Boolean IsSupported(FeatureLevel minFeatureLevel)
+  static Boolean IsSupported(IDXGIAdapter adapter, FeatureLevel minFeatureLevel)
+  static Boolean IsSupported(IntPtr adapterPtr, FeatureLevel minFeatureLevel)
+  FIELD FeatureLevel[] FeatureLevels
+  FIELD Guid ExperimentalShaderModels
+  FIELD Guid TiledResourceTier4
+  FIELD Guid MetaCommand
+  FIELD Guid ComputeOnlyDevices
+  FIELD Guid D3D12DebugClsId
+  FIELD Guid D3D12ToolsClsId
+  FIELD Guid D3D12DeviceRemovedExtendedDataClsId
+  FIELD Guid D3D12SDKConfigurationClsId
+  FIELD Guid D3D12DeviceFactoryClsId
+  FIELD Guid D3D12DSRDeviceFactory
+  FIELD Guid D3D12ExperimentalShaderModels
+  FIELD Guid D3D12TiledResourceTier4
+  FIELD Guid D3D12GPUUploadHeapsOnUnsupportedOS
+  FIELD Byte IndexStripCutValue8Bit
+  FIELD UInt16 IndexStripCutValue16Bit
+  FIELD UInt32 IndexStripCutValue32Bit
+  FIELD UInt32 AppendAlignedElement
+  FIELD Int32 ArrayAxisAddressRangeBitCount
+  FIELD Int32 ClipOrCullDistanceCount
+  FIELD Int32 ClipOrCullDistanceElementCount
+  FIELD Int32 CommonShaderConstantBufferApiSlotCount
+  FIELD Int32 CommonShaderConstantBufferComponents
+  FIELD Int32 CommonShaderConstantBufferComponentBitCount
+  FIELD Int32 CommonShaderConstantBufferHWSlotCount
+  FIELD Int32 CommonShaderConstantBufferPartialUpdateExtentsByteAlignment
+  FIELD Int32 CommonShaderConstantBufferRegisterComponents
+  FIELD Int32 CommonShaderConstantBufferRegisterCount
+  FIELD Int32 CommonShaderConstantBufferRegisterReadsPerInstance
+  FIELD Int32 CommonShaderConstant_BufferRegisterReadPorts
+  FIELD Int32 CommonShaderFlowControlNestingLimit
+  FIELD Int32 CommonShaderImmediateConstantBufferRegisterComponents
+  FIELD Int32 CommonShaderImmediateConstantBufferRegisterCount
+  FIELD Int32 CommonShaderImmediateConstantBufferRegisterReadsPerInstance
+  FIELD Int32 CommonShaderImmediateConstantBufferRegisterReadPorts
+  FIELD Int32 CommonShaderImmediateValueComponentBitCount
+  FIELD Int32 CommonShaderInputResourceRegisterComponents
+  FIELD Int32 CommonShaderInputResourceRegisterCount
+  FIELD Int32 CommonShaderInputResourceRegisterReadsPerInstance
+  FIELD Int32 CommonShaderInputResourceRegisterReadPorts
+  FIELD Int32 CommonShaderInputResourceSlotCount
+  FIELD Int32 CommonShaderSamplerRegisterComponents
+  FIELD Int32 CommonShaderSamplerRegisterCount
+  FIELD Int32 CommonShaderSamplerRegisterReadsPerInstance
+  FIELD Int32 CommonShaderSamplerRegisterReadPorts
+  FIELD Int32 CommonShaderSamplerSlotCount
+  FIELD Int32 CommonShaderSubroutineNestingLimit
+  FIELD Int32 CommonShaderTempRegisterComponents
+  FIELD Int32 CommonShaderTempRegisterComponentBitCount
+  FIELD Int32 CommonShaderTempRegisterCount
+  FIELD Int32 CommonShaderTempRegisterReadsPerInstance
+  FIELD Int32 CommonShaderTempRegisterReadPorts
+  FIELD Int32 CommonShaderTexcoordRangeReductionMax
+  FIELD Int32 CommonShaderTexcoordRangeReductionMin
+  FIELD Int32 CommonShaderTexelOffsetMaxNegative
+  FIELD Int32 CommonShaderTexelOffsetMaxPositive
+  FIELD Int32 ConstantBufferDataPlacementAlignment
+  FIELD Int32 ComputeShader4xBucket00MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket00MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket01MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket01MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket02MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket02MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket03MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket03MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket04MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket04MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket05MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket05MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket06MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket06MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket07MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket07MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket08MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket08MaxNumThreadsPerGroupP
+  FIELD Int32 ComputeShader4xBucket09MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket09MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket10MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket10MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket11MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket11MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket12MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket12MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket13MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket13MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket14MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket14MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xBucket15MaxBytesTGSMWriteablePerThread
+  FIELD Int32 ComputeShader4xBucket15MaxNumThreadsPerGroup
+  FIELD Int32 ComputeShader4xDispatchMaxThreadGroupsInZDimension
+  FIELD Int32 ComputeShader4xRawUnorderedAccessViewByteAlignment
+  FIELD Int32 ComputeShader4xThreadGroupMaxThreadsPerGroup
+  FIELD Int32 ComputeShader4xThreadGroupMaxX
+  FIELD Int32 ComputeShader4xThreadGroupMaxY
+  FIELD Int32 ComputeShader4xUnorderedAccessViewRegisterCount
+  FIELD Int32 ComputeShaderDispatchMaxThreadGroupsPerDimension
+  FIELD Int32 ComputeShaderTGSMRegisterCount
+  FIELD Int32 ComputeShaderTGSMRegisterReadsPerInstance
+  FIELD Int32 ComputeShaderTGSMResourceRegisterComponents
+  FIELD Int32 ComputeShaderTGSMResourceRegisterReadPorts
+  FIELD Int32 ComputeShaderThreadGroupIdRegisterComponents
+  FIELD Int32 ComputeShaderThreadGroupIdRegisterCount
+  FIELD Int32 ComputeShaderThreadIdInGroupFlattenedRegisterComponents
+  FIELD Int32 ComputeShaderThreadIdInGroupFlattenedRegisterCount
+  FIELD Int32 ComputeShaderThreadIdInGroupRegisterComponents
+  FIELD Int32 ComputeShaderThreadIdInGroupRegisterCount
+  FIELD Int32 ComputeShaderThreadIdRegisterComponents
+  FIELD Int32 ComputeShaderThreadIdRegisterCount
+  FIELD Int32 ComputeShaderThreadGroupMaxThreadsPerGroup
+  FIELD Int32 ComputeShaderThreadGroupMaxX
+  FIELD Int32 ComputeShaderThreadGroupMaxY
+  FIELD Int32 ComputeShaderThreadGroupMaxZ
+  FIELD Int32 ComputeShaderThreadGroupMinX
+  FIELD Int32 ComputeShaderThreadGroupMinY
+  FIELD Int32 ComputeShaderThreadGroupMinZ
+  FIELD Int32 ComputeShaderThreadLocalTempRegisterPool
+  FIELD Single DefaultBlendFactorAlpha
+  FIELD Single DefaultBlendFactorBlue
+  FIELD Single DefaultBlendFactorGreen
+  FIELD Single DefaultBlendFactorRed
+  FIELD Single DefaultBorderColorComponent
+  FIELD Int32 DefaultDepthBias
+  FIELD Single DefaultDepthBiasClamp
+  FIELD Int32 DefaultMaxAnisotropy
+  FIELD Single DefaultMipLodBias
+  FIELD UInt32 DefaultMsaaResourcePlacementAlignment
+  FIELD Int32 DefaultRenderTargetArrayIndex
+  FIELD Int32 DefaultResourcePlacementAlignment
+  FIELD UInt32 DefaultSampleMask
+  FIELD Int32 DefaultScissorEndX
+  FIELD Int32 DefaultScissorEndY
+  FIELD Int32 DefaultScissorStartX
+  FIELD Int32 DefaultScissorStartY
+  FIELD Single DefaultSlopeScaledDepthBias
+  FIELD Byte DefaultStencilReadMask
+  FIELD Byte DefaultStencilWriteMask
+  FIELD Int32 DefaultStencilReference
+  FIELD Int32 DefaultViewportAndScissorRectIndex
+  FIELD Int32 DefaultViewportHeight
+  FIELD Single DefaultViewportMaxDepth
+  FIELD Single DefaultViewportMinDepth
+  FIELD Int32 DefaultViewportTopLeftX
+  FIELD Int32 DefaultViewportTopLeftY
+  FIELD Int32 DefaultViewportWidth
+  FIELD UInt32 DescriptorRangeOffsetAppend
+  FIELD UInt32 DriverReservedRegisterSpaceValuesEnd
+  FIELD UInt32 DriverReservedRegisterSpaceValuesStart
+  FIELD Int32 DomainShaderInputControlPointsMaxTotalScalars
+  FIELD Int32 DomainShaderInputControlPointRegisterComponents
+  FIELD Int32 DomainShaderInputControlPointRegisterComponentBitCount
+  FIELD Int32 DomainShaderInputControlPointRegisterCount
+  FIELD Int32 DomainShaderInputControlPointRegisterReadsPerInstance
+  FIELD Int32 DomainShaderInputControlPointRegisterReadPorts
+  FIELD Int32 DomainShaderInputDomainPointRegisterComponents
+  FIELD Int32 DomainShaderInputDomainPointRegisterComponentBitCount
+  FIELD Int32 DomainShaderInputDomainPointRegisterCount
+  FIELD Int32 DomainShaderInputDomainPointRegisterReadsPerInstance
+  FIELD Int32 DomainShaderInputDomainPointRegisterReadPorts
+  FIELD Int32 DomainShaderInputPatchConstantRegisterComponents
+  FIELD Int32 DomainShaderInputPatchConstantRegisterComponentBitCount
+  FIELD Int32 DomainShaderInputPatchConstantRegisterCount
+  FIELD Int32 DomainShaderInputPatchConstant_RegisterReadsPerInstances
+  FIELD Int32 DomainShaderInputPatchConstant_RegisterReadPorts
+  FIELD Int32 DomainShaderInputPrimitiveIdRegisterComponents
+  FIELD Int32 DomainShaderInputPrimitiveIdRegisterComponentBitCount
+  FIELD Int32 DomainShaderInputPrimitiveIdRegisterCount
+  FIELD Int32 DomainShaderInputPrimitiveIdRegisterReadsPerInstances
+  FIELD Int32 DomainShaderInputPrimitiveIdRegisterReadPorts
+  FIELD Int32 DomainShaderOutputRegisterComponents
+  FIELD Int32 DomainShaderOutputRegisterComponentBitCount
+  FIELD Int32 DomainShaderOutputRegisterCount
+  FIELD Double Float16FusedToleranceInUlp
+  FIELD Single Float32Max
+  FIELD Single Float32ToIntegerToleranceInUlp
+  FIELD Single FloatToSrgbExponent_Denominator
+  FIELD Single FloatToSrgbExponent_Numerator
+  FIELD Single FloatToSrgbOffset
+  FIELD Single FloatToSrgbScale1
+  FIELD Single FloatToSrgbScale2
+  FIELD Single FloatToSrgbThreshold
+  FIELD Single FtoiInstructionMaxInput
+  FIELD Single FtoiInstructionMinInput
+  FIELD Single FtouInstructionMaxInput
+  FIELD Single FtouInstructionMinInput
+  FIELD Int32 GeometryShaderInputInstanceIdReadsPerInstance
+  FIELD Int32 GeometryShaderInputInstanceIdReadPorts
+  FIELD Int32 GeometryShaderInputInstanceIdRegisterComponents
+  FIELD Int32 GeometryShaderInputInstanceIdRegisterComponentBitCount
+  FIELD Int32 GeometryShaderInputInstanceIdRegisterCount
+  FIELD Int32 GeometryShaderInputPrimConstRegisterComponents
+  FIELD Int32 GeometryShaderInputPrimConstRegisterComponent_Bit_Count
+  FIELD Int32 GeometryShaderInputPrimConstRegisterCount
+  FIELD Int32 GeometryShaderInputPrimConstRegisterReadsPerInstance
+  FIELD Int32 GeometryShaderInputPrimConstRegisterReadPorts
+  FIELD Int32 GeometryShaderInputRegisterComponents
+  FIELD Int32 GeometryShaderInputRegisterComponentBitCount
+  FIELD Int32 GeometryShaderInputRegisterCount
+  FIELD Int32 GeometryShaderInputRegisterReadsPerInstance
+  FIELD Int32 GeometryShaderInputRegisterReadPorts
+  FIELD Int32 GeometryShaderInputRegisterVertices
+  FIELD Int32 GeometryShaderMaxInstanceCount
+  FIELD Int32 GeometryShaderMaxOutputVertexCountAcrossInstances
+  FIELD Int32 GeometryShaderOutputElements
+  FIELD Int32 GeometryShaderOutputRegisterComponents
+  FIELD Int32 GeometryShaderOutputRegisterComponentBitCount
+  FIELD Int32 GeometryShaderOutputRegisterCount
+  FIELD Int32 HullShaderControlPointPhaseInputRegister_Count
+  FIELD Int32 HullShaderControlPointPhaseOutputRegister_Count
+  FIELD Int32 HullShaderControlPointRegisterComponents
+  FIELD Int32 HullShaderControlPointRegisterComponentBitCount
+  FIELD Int32 HullShaderControlPointRegisterReadsPerInstance
+  FIELD Int32 HullShaderControlPointRegisterReadPorts
+  FIELD UInt32 HullShaderForkPhaseInstanceCountUpperBound
+  FIELD Int32 HullShaderInputForkInstanceIdRegisterComponents
+  FIELD Int32 HullShaderInputForkInstanceIdRegisterComponentBitCount
+  FIELD Int32 HullShaderInputForkInstanceIdRegisterCount
+  FIELD Int32 HullShaderInputForkInstanceIdRegisterReadsPerInstance
+  FIELD Int32 HullShaderInputForkInstanceIdRegisterReadPorts
+  FIELD Int32 HullShaderInputJoinInstanceIdRegisterComponents
+  FIELD Int32 HullShaderInputJoinInstanceIdRegisterComponentBitCount
+  FIELD Int32 HullShaderInputJoinInstanceIdRegisterCount
+  FIELD Int32 HullShaderInputJoinInstanceIdRegisterReadsPerInstance
+  FIELD Int32 HullShaderInputJoinInstanceIdRegisterReadPorts
+  FIELD Int32 HullShaderInputPrimitiveIdRegisterComponents
+  FIELD Int32 HullShaderInputPrimitiveIdRegisterComponent_Bit_Count
+  FIELD Int32 HullShaderInputPrimitiveIdRegisterCount
+  FIELD Int32 HullShaderInputPrimitiveIdRegisterReadsPerInstance
+  FIELD Int32 HullShaderInputPrimitiveIdRegisterReadPorts
+  FIELD UInt32 HullShaderJoinPhaseInstanceCountUpperBound
+  FIELD Single HullShaderMaxTessFactorLowerBound
+  FIELD Single HullShaderMaxTessFactorUpperBound
+  FIELD Int32 HullShaderOutputControlPointsMaxTotalScalars
+  FIELD Int32 HullShaderOutputControlPointIdRegisterComponents
+  FIELD Int32 HullShaderOutputControlPointIdRegisterComponentBitCount
+  FIELD Int32 HullShaderOutputControlPointIdRegisterCount
+  FIELD Int32 HullShaderOutputControlPointIdRegisterReadsPerInstance
+  FIELD Int32 HullShaderOutputControlPointIdRegisterReadPorts
+  FIELD Int32 HullShaderOutputPatchConstantRegisterComponents
+  FIELD Int32 HullShaderOutputPatchConstantRegisterComponentBitCount
+  FIELD Int32 HullShaderOutputPatchConstantRegisterCount
+  FIELD Int32 HullShaderOutputPatchConstantRegisterReadsPerInstance
+  FIELD Int32 HullShaderOutputPatchConstantRegisterReadPorts
+  FIELD Int32 HullShaderOutputPatchConstantRegisterScalarComponents
+  FIELD Int32 InputAssemblerDefaultIndexBufferOffsetInBytes
+  FIELD Int32 InputAssemblerDefaultPrimitiveTopology
+  FIELD Int32 InputAssemblerDefaultVertexBufferOffsetInBytes
+  FIELD Int32 InputAssemblerIndexInputResourceSlot_Count
+  FIELD Int32 InputAssemblerInstanceIdBitCount
+  FIELD Int32 InputAssemblerIntegerArithmeticBitCount
+  FIELD Int32 InputAssemblerPatchMaxControlPointCount
+  FIELD Int32 InputAssemblerPrimitiveIdBitCount
+  FIELD Int32 InputAssemblerVertexIdBitCount
+  FIELD Int32 InputAssemblerVertexInputResourceSlotCount
+  FIELD Int32 InputAssemblerVertexInputStructureElementsComponents
+  FIELD Int32 InputAssemblerVertexInputStructureElementCount
+  FIELD UInt32 IntegerDivideByZeroQuotient
+  FIELD UInt32 IntegerDivideByZeroRemained
+  FIELD UInt32 KeepRenderTargetsAndDepthStencil
+  FIELD UInt32 KeepUnorderedAccessViews
+  FIELD Single LinearGamma
+  FIELD Int32 MajorVersion
+  FIELD Single MaxBorderColorComponent
+  FIELD Single MaxDepth
+  FIELD Int32 MaxLiveStaticSamplers
+  FIELD Int32 MaxMaxAnisotropy
+  FIELD Int32 MaxMultisampleSampleCount
+  FIELD Single MaxPositionValue
+  FIELD Int32 MaxRootCost
+  FIELD Int32 MaxShaderVisibleDescriptorHeapSizeTier1
+  FIELD Int32 MaxShaderVisibleDescriptorHeapSizeTier2
+  FIELD Int32 MaxShaderVisibleSamplerHeapSize
+  FIELD Int32 MaxTextureDimension2ToExp
+  FIELD Int32 MaxViewInstanceCount
+  FIELD Int32 MinorVersion
+  FIELD Single MinBorderColorComponent
+  FIELD Single MinDepth
+  FIELD Int32 MinMaxAnisotropy
+  FIELD Single MipLodBiasMax
+  FIELD Single MipLodBiasMin
+  FIELD Int32 MipLodFractionalBitCount
+  FIELD Int32 MipLodRangeBitCount
+  FIELD Single MultisampleAntialiasLineWidth
+  FIELD Int32 NonSampleFetchOutOfRangeAccessResult
+  FIELD UInt32 PackedTile
+  FIELD Int32 PixelAddressRangeBit_Count
+  FIELD Int32 PreScissorPixelAddressRangeBitCount
+  FIELD Int32 PixelShaderComputeShaderUnorderedAccessViewRegisterComponents
+  FIELD Int32 PixelShaderComputeShaderUnorderedAccessViewRegisterCount
+  FIELD Int32 PixelShaderComputeShaderUnorderedAccessViewRegisterReadsPerInstance
+  FIELD Int32 PixelShaderComputeShaderUnorderedAccessViewRegisterReadPorts
+  FIELD UInt32 PixelShaderFrontFacingDefaultValue
+  FIELD UInt32 PixelShaderFrontFacingFalseValue
+  FIELD UInt32 PixelShaderFrontFacingTrueValue
+  FIELD Int32 PixelShaderInputRegisterComponents
+  FIELD Int32 PixelShaderInputRegisterComponentBitCount
+  FIELD Int32 PixelShaderInputRegisterCount
+  FIELD Int32 PixelShaderInputRegisterReadsPerInstance
+  FIELD Int32 PixelShaderInputRegisterReadPorts
+  FIELD Single PixelShaderLegacyPixelCenterFractionalComponent
+  FIELD Int32 PixelShaderOutputDepthRegisterComponents
+  FIELD Int32 PixelShaderOutputDepthRegisterComponentBitCount
+  FIELD Int32 PixelShaderOutputDepthRegisterCount
+  FIELD Int32 PixelShaderOutputMaskRegisterComponents
+  FIELD Int32 PixelShaderOutputMaskRegisterComponentBitCount
+  FIELD Int32 PixelShaderOutputMaskRegisterCount
+  FIELD Int32 PixelShaderOutputRegisterComponents
+  FIELD Int32 PixelShaderOutputRegisterComponentBitCount
+  FIELD Int32 PixelShaderOutputRegisterCount
+  FIELD Single PixelShaderPixelCenterFractionalComponent
+  FIELD Int32 RawUnorderedAccessViewShaderResourceViewByteAlignment
+  FIELD Int32 RaytracingAABBByteAlignment
+  FIELD Int32 RaytracingAccelerationStructureByteAlignment
+  FIELD Int32 RaytracingInstanceDescByteAlignment
+  FIELD Int32 RaytracingMaxAttributeSizeInBytes
+  FIELD Int32 RaytracingMaxDeclarableTraceRecursionDepth
+  FIELD Int32 RaytracingMaxGeometriesPerBottomLevelAccelerationStructure
+  FIELD Int32 RaytracingMaxInstancesPerTopLevelAccelerationStructure
+  FIELD Int32 RaytracingMaxPrimitivesPerBottomLevelAccelerationStructure
+  FIELD Int32 RaytracingMaxrRayGenerationShaderThreads
+  FIELD Int32 RaytracingMaxShaderRecordStride
+  FIELD Int32 RaytracingShaderRecordByteAlignment
+  FIELD Int32 RaytracingShaderTableByteAlignment
+  FIELD Int32 RaytracingTransform3x4ByteAlignment
+  FIELD Int32 RequestBlendObjectCountPerDevice
+  FIELD Int32 RequestBufferResourceTexelCount2ToExp
+  FIELD Int32 RequestConstantBufferElementCount
+  FIELD Int32 RequestDepthStencilObjectCountPerDevice
+  FIELD Int32 RequestDrawIndexedIndexCount2ToExp
+  FIELD Int32 RequestDrawVertexCount2ToExp
+  FIELD Int32 RequestFilteringHardwareAddressableResourceDimension
+  FIELD Int32 RequestGeometryShaderInvocation32BitOutputComponentLimit
+  FIELD Int32 RequestImmediateConstantBufferElementCount
+  FIELD Int32 RequestMaxAnisotropy
+  FIELD Int32 RequestMipLevels
+  FIELD Int32 RequestMultiElementStructureSizeInBytes
+  FIELD Int32 RequestRasterizerObjectCountPerDevice
+  FIELD Int32 RequestRenderToBufferWindowWidth
+  FIELD Int32 RequestResourceSizeInMegaBytesExpressionATerm
+  FIELD Single RequestResourceSizeInMegaBytesExpressionBTerm
+  FIELD Int32 RequestResourceSizeInMegaBytesExpressionCTerm
+  FIELD Int32 RequestResourceViewCountPerDevice2ToExp
+  FIELD Int32 RequestSamplerObjectCountPerDevice
+  FIELD Int32 RequestSubResources
+  FIELD Int32 RequestTexture1DArrayAxisDimension
+  FIELD Int32 RequestTexture1DUDimension
+  FIELD Int32 RequestTexture2DArrayAxisDimension
+  FIELD Int32 RequestTexture2DUOrVDimension
+  FIELD Int32 RequestTexture3DUVOrWDimension
+  FIELD Int32 RequestTextureCubeDimension
+  FIELD Int32 ResInfoInstructionMissingComponentReturnValue
+  FIELD UInt32 ResourceBarrierAllSubResources
+  FIELD Int32 RSSetShadingRateCombinerCount
+  FIELD UInt32 ShaderIdentifierSizeInBytes
+  FIELD Int32 ShaderMajorVersion
+  FIELD Int32 ShaderMaxInstances
+  FIELD Int32 ShaderMaxInterfaces
+  FIELD Int32 ShaderMaxInterfaceCallSites
+  FIELD Int32 ShaderMaxTypes
+  FIELD Int32 ShaderMinorVersion
+  FIELD Int32 ShiftInstructionPadValue
+  FIELD Int32 ShiftInstructionShiftValueBitCount
+  FIELD Int32 SimultaneousRenderTargetCount
+  FIELD UInt32 SmallMsaaResourcePlacementAlignment
+  FIELD UInt32 SmallResourcePlacementAlignment
+  FIELD Int32 StreamOutputBufferMaxStrideInBytes
+  FIELD Int32 StreamOutputBufferMaxWriteWindowInBytes
+  FIELD Int32 StreamOutputBufferSlotCount
+  FIELD UInt32 StreamOutputDdiRegisterIndexDenotingGap
+  FIELD UInt32 StreamOutputNoRasterizedStream
+  FIELD Int32 StreamOutputOutputComponentCount
+  FIELD Int32 StreamOutputStreamCount
+  FIELD Int32 SpecDateDay
+  FIELD Int32 SpecDateMonth
+  FIELD Int32 SpecDateYes
+  FIELD Single SpecVersion
+  FIELD Single SrgbGamma
+  FIELD Single SrgbToFloatDenominator1
+  FIELD Single SrgbToFloatDenominator2
+  FIELD Single SrgbToFloatExponent
+  FIELD Single SrgbToFloatOffset
+  FIELD Single SrgbToFloatThreshold
+  FIELD Single SrgbToFloatToleranceInUlp
+  FIELD Int32 StandardComponentBitCount
+  FIELD Int32 StandardComponentBitCountDoubled
+  FIELD Int32 StandardMaximumElementAlignmentByteMultiple
+  FIELD Int32 StandardPixelComponentCount
+  FIELD Int32 StandardPixelElementCount
+  FIELD Int32 StandardVectorSize
+  FIELD Int32 StandardVertexElementCount
+  FIELD Int32 StandardVertexTotalComponentCount
+  FIELD Int32 SubpixelFractionalBitCount
+  FIELD Int32 SubtexelFractionalBitCount
+  FIELD UInt32 SystemReservedRegisterSpaceValuesEnd
+  FIELD UInt32 SystemReservedRegisterSpaceValuesStart
+  FIELD Int32 TessellatorMaxEvenTessellationFactor
+  FIELD Int32 TessellatorMaxIsolineDensityTessellationFactor
+  FIELD Int32 TessellatorMaxOddTessellationFactor
+  FIELD Int32 TessellatorMaxTessellationFactor
+  FIELD Int32 TessellatorMinEvenTessellationFactor
+  FIELD Int32 TessellatorMinIsolineDensityTessellationFactor
+  FIELD Int32 TessellatorMinOddTessellationFactor
+  FIELD Int32 TexelAddressRangeBitCount
+  FIELD Int32 TextureDataPitchAlignment
+  FIELD Int32 TextureDataPlacementAlignment
+  FIELD Int32 TiledResourceTileSizeBytes
+  FIELD Int32 TrackedWorkloadMaxInstances
+  FIELD Int32 UnorderedAccessViewCounterPlacementAlignment
+  FIELD Int32 UnorderedAccessViewSlotCount
+  FIELD Int32 UnboundMemoryAccessResult
+  FIELD Int32 VideoDecodeMaxArguments
+  FIELD Int32 VideoDecodeMaxHistogramComponents
+  FIELD Int32 VideoDecodeMinBitStreamOffsetAlignment
+  FIELD Int32 VideoDecodeMinHistogramOffsetAlignment
+  FIELD UInt32 VideoDecodeStatusMacroblocksAffectedUnknown
+  FIELD Int32 VideoProcessMaxFilter
+  FIELD Int32 VideoProcessStereoViews
+  FIELD Int32 ViewportAndScissorRectMaxIndex
+  FIELD Int32 ViewportAndScissorRectObjectCountPerPipeline
+  FIELD Int32 ViewportBoundsMax
+  FIELD Int32 ViewportBoundsMin
+  FIELD Int32 VertexShaderInputRegisterComponents
+  FIELD Int32 VertexShaderInputRegisterComponentBitCount
+  FIELD Int32 VertexShaderInputRegisterCount
+  FIELD Int32 VertexShaderInputRegisterReadsPerInstances
+  FIELD Int32 VertexShaderInputRegisterReadPorts
+  FIELD Int32 VertexShaderOutputRegisterComponent
+  FIELD Int32 VertexShaderOutputRegisterComponentBitCount
+  FIELD Int32 VertexShaderOutputRegisterCount
+  FIELD Int32 WhqlContextCountForResourceLimit
+  FIELD Int32 WhqlDrawIndexedIndexCount2ToExp
+  FIELD Int32 WhqlDrawVertexCount2ToExp
+  FIELD Int32 PreviewSdkVersion
+
+=== Vortice.Direct3D12.D3D12Fence MISSING ===
+
+=== Vortice.Direct3D12.D3D12ResourceDesc MISSING ===
+
+=== Vortice.Direct3D12.D3D12ResourceFlags MISSING ===
+
+=== DXGI assembly: Vortice.DXGI, Version=3.9.0.0, Culture=neutral, PublicKeyToken=5431ec61a7e925da ===
+
+-- Vortice.DXGI.AdapterDescription kind=struct base=ValueType
+  FIELD String Description
+  FIELD UInt32 VendorId
+  FIELD UInt32 DeviceId
+  FIELD UInt32 SubsystemId
+  FIELD UInt32 Revision
+  FIELD PointerUSize DedicatedVideoMemory
+  FIELD PointerUSize DedicatedSystemMemory
+  FIELD PointerUSize SharedSystemMemory
+  FIELD Luid Luid
+
+-- Vortice.DXGI.AdapterDescription1 kind=struct base=ValueType
+  FIELD String Description
+  FIELD UInt32 VendorId
+  FIELD UInt32 DeviceId
+  FIELD UInt32 SubsystemId
+  FIELD UInt32 Revision
+  FIELD PointerUSize DedicatedVideoMemory
+  FIELD PointerUSize DedicatedSystemMemory
+  FIELD PointerUSize SharedSystemMemory
+  FIELD Luid Luid
+  FIELD AdapterFlags Flags
+
+-- Vortice.DXGI.AdapterDescription2 kind=struct base=ValueType
+  FIELD String Description
+  FIELD UInt32 VendorId
+  FIELD UInt32 DeviceId
+  FIELD UInt32 SubsystemId
+  FIELD UInt32 Revision
+  FIELD PointerUSize DedicatedVideoMemory
+  FIELD PointerUSize DedicatedSystemMemory
+  FIELD PointerUSize SharedSystemMemory
+  FIELD Luid Luid
+  FIELD AdapterFlags Flags
+  FIELD GraphicsPreemptionGranularity GraphicsPreemptionGranularity
+  FIELD ComputePreemptionGranularity ComputePreemptionGranularity
+
+-- Vortice.DXGI.AdapterDescription3 kind=struct base=ValueType
+  FIELD String Description
+  FIELD UInt32 VendorId
+  FIELD UInt32 DeviceId
+  FIELD UInt32 SubsystemId
+  FIELD UInt32 Revision
+  FIELD PointerUSize DedicatedVideoMemory
+  FIELD PointerUSize DedicatedSystemMemory
+  FIELD PointerUSize SharedSystemMemory
+  FIELD Luid Luid
+  FIELD AdapterFlags3 Flags
+  FIELD GraphicsPreemptionGranularity GraphicsPreemptionGranularity
+  FIELD ComputePreemptionGranularity ComputePreemptionGranularity
+
+-- Vortice.DXGI.AdapterFlags kind=enum base=Enum
+  enum None = 0
+  enum Remote = 1
+  enum Software = 2
+
+-- Vortice.DXGI.AdapterFlags3 kind=enum base=Enum
+  enum None = 0
+  enum Remote = 1
+  enum Software = 2
+  enum AcgCompatible = 4
+  enum SupportMonitoredFences = 8
+  enum SupportNonMonitoredFences = 16
+  enum KeyedMutexConformance = 32
+
+-- Vortice.DXGI.Debug.IDXGIDebug kind=class base=ComObject
+  static IDXGIDebug op_Explicit(IntPtr nativePtr)
+  Void ReportLiveObjects(Guid apiid, ReportLiveObjectFlags flags)
+
+-- Vortice.DXGI.Debug.IDXGIDebug1 kind=class base=IDXGIDebug
+  Void DisableLeakTrackingForThread()
+  Void EnableLeakTrackingForThread()
+  RawBool get_IsLeakTrackingEnabledForThread()
+  static IDXGIDebug1 op_Explicit(IntPtr nativePtr)
+  PROP RawBool IsLeakTrackingEnabledForThread
+
+-- Vortice.DXGI.Debug.IDXGIInfoQueue kind=class base=ComObject
+  Void AddApplicationMessage(InfoQueueMessageSeverity severity, String description)
+  Void AddMessage(Guid producer, InfoQueueMessageCategory category, InfoQueueMessageSeverity severity, Int32 id, String description)
+  Void AddRetrievalFilterEntries(Guid producer, InfoQueueFilter filter)
+  Void AddStorageFilterEntries(Guid producer, InfoQueueFilter filter)
+  Void ClearRetrievalFilter(Guid producer)
+  Void ClearStorageFilter(Guid producer)
+  Void ClearStoredMessages(Guid producer)
+  RawBool GetBreakOnCategory(Guid producer, InfoQueueMessageCategory category)
+  RawBool GetBreakOnID(Guid producer, Int32 id)
+  RawBool GetBreakOnSeverity(Guid producer, InfoQueueMessageSeverity severity)
+  InfoQueueMessage GetMessage(Guid producer, UInt64 messageIndex)
+  UInt64 GetMessageCountLimit(Guid producer)
+  RawBool GetMuteDebugOutput(Guid producer)
+  UInt64 GetNumMessagesAllowedByStorageFilter(Guid producer)
+  UInt64 GetNumMessagesDeniedByStorageFilter(Guid producer)
+  UInt64 GetNumMessagesDiscardedByMessageCountLimit(Guid producer)
+  UInt64 GetNumStoredMessages(Guid producer)
+  UInt64 GetNumStoredMessagesAllowedByRetrievalFilters(Guid producer)
+  InfoQueueFilter GetRetrievalFilter(Guid producer)
+  UInt32 GetRetrievalFilterStackSize(Guid producer)
+  InfoQueueFilter GetStorageFilter(Guid producer)
+  UInt32 GetStorageFilterStackSize(Guid producer)
+  static IDXGIInfoQueue op_Explicit(IntPtr nativePtr)
+  Void PopRetrievalFilter(Guid producer)
+  Void PopStorageFilter(Guid producer)
+  Void PushCopyOfRetrievalFilter(Guid producer)
+  Void PushCopyOfStorageFilter(Guid producer)
+  Void PushDenyAllRetrievalFilter(Guid producer)
+  Void PushDenyAllStorageFilter(Guid producer)
+  Void PushEmptyRetrievalFilter(Guid producer)
+  Void PushEmptyStorageFilter(Guid producer)
+  Void PushRetrievalFilter(Guid producer, InfoQueueFilter filter)
+  Void PushStorageFilter(Guid producer, InfoQueueFilter filter)
+  Void SetBreakOnCategory(Guid producer, InfoQueueMessageCategory category, RawBool enable)
+  Void SetBreakOnID(Guid producer, Int32 id, RawBool enable)
+  Void SetBreakOnSeverity(Guid producer, InfoQueueMessageSeverity severity, RawBool enable)
+  Void SetMessageCountLimit(Guid producer, UInt64 messageCountLimit)
+  Void SetMuteDebugOutput(Guid producer, RawBool mute)
+
+-- Vortice.DXGI.DecodeSwapChainDescription kind=struct base=ValueType
+  FIELD SwapChainFlags Flags
+
+-- Vortice.DXGI.DXGI kind=class base=Object
+  static Result CreateDXGIFactory1(T& factory)
+  static T CreateDXGIFactory1()
+  static Result CreateDXGIFactory2(Boolean debug, T& factory)
+  static T CreateDXGIFactory2(Boolean debug)
+  static Result DXGIDeclareAdapterRemovalSupport()
+  static Result DXGIDisableVBlankVirtualization()
+  static Result DXGIGetDebugInterface1(T& debugInterface)
+  static T DXGIGetDebugInterface1()
+  FIELD Guid DebugAll
+  FIELD Guid DebugDx
+  FIELD Guid DebugDxgi
+  FIELD Guid DebugApp
+  FIELD Int32 CreateFactoryDebug
+
+-- Vortice.DXGI.IDXGIAdapter kind=class base=IDXGIObject
+  Boolean CheckInterfaceSupport()
+  Boolean CheckInterfaceSupport(Int64& userModeVersion)
+  Boolean CheckInterfaceSupport(Type type, Int64& userModeDriverVersion)
+  Result CheckInterfaceSupport(Guid interfaceName, Int64& uMDVersion)
+  Result EnumOutputs(UInt32 output, IDXGIOutput& outputOut)
+  AdapterDescription get_Description()
+  static IDXGIAdapter op_Explicit(IntPtr nativePtr)
+  PROP AdapterDescription Description
+
+-- Vortice.DXGI.IDXGIAdapter1 kind=class base=IDXGIAdapter
+  AdapterDescription1 get_Description1()
+  static IDXGIAdapter1 op_Explicit(IntPtr nativePtr)
+  PROP AdapterDescription1 Description1
+
+-- Vortice.DXGI.IDXGIAdapter2 kind=class base=IDXGIAdapter1
+  AdapterDescription2 get_Description2()
+  static IDXGIAdapter2 op_Explicit(IntPtr nativePtr)
+  PROP AdapterDescription2 Description2
+
+-- Vortice.DXGI.IDXGIAdapter3 kind=class base=IDXGIAdapter2
+  static IDXGIAdapter3 op_Explicit(IntPtr nativePtr)
+  QueryVideoMemoryInfo QueryVideoMemoryInfo(UInt32 nodeIndex, MemorySegmentGroup memorySegmentGroup)
+  Int32 RegisterHardwareContentProtectionTeardownStatusEvent(IntPtr event)
+  Int32 RegisterVideoMemoryBudgetChangeNotificationEvent(IntPtr event)
+  Void SetVideoMemoryReservation(UInt32 nodeIndex, MemorySegmentGroup memorySegmentGroup, UInt64 reservation)
+  Void UnregisterHardwareContentProtectionTeardownStatus(Int32 cookie)
+  Void UnregisterVideoMemoryBudgetChangeNotification(Int32 cookie)
+
+-- Vortice.DXGI.IDXGIAdapter4 kind=class base=IDXGIAdapter3
+  AdapterDescription3 get_Description3()
+  static IDXGIAdapter4 op_Explicit(IntPtr nativePtr)
+  PROP AdapterDescription3 Description3
+
+-- Vortice.DXGI.IDXGIDecodeSwapChain kind=class base=ComObject
+  MultiplaneOverlayYCbCrFlags get_ColorSpace()
+  SizeI get_DestSize()
+  RawRect get_SourceRect()
+  RawRect get_TargetRect()
+  Void GetDestSize(UInt32& width, UInt32& height)
+  static IDXGIDecodeSwapChain op_Explicit(IntPtr nativePtr)
+  Result PresentBuffer(UInt32 bufferToPresent, UInt32 syncInterval)
+  Result PresentBuffer(UInt32 bufferToPresent, UInt32 syncInterval, PresentFlags flags)
+  Void set_ColorSpace(MultiplaneOverlayYCbCrFlags value)
+  Void set_DestSize(SizeI value)
+  Void set_SourceRect(RawRect value)
+  Void set_TargetRect(RawRect value)
+  Void SetDestSize(UInt32 width, UInt32 height)
+  PROP MultiplaneOverlayYCbCrFlags ColorSpace
+  PROP SizeI DestSize
+  PROP RawRect SourceRect
+  PROP RawRect TargetRect
+
+-- Vortice.DXGI.IDXGIDevice kind=class base=IDXGIObject
+  IDXGISurface CreateSurface(IntPtr sharedResource)
+  IDXGISurface CreateSurface(SurfaceDescription description, UInt32 numSurfaces, Usage usage)
+  Int32 get_GPUThreadPriority()
+  IDXGIAdapter GetAdapter()
+  Result GetAdapter(IDXGIAdapter& adapter)
+  Result GetGPUThreadPriority(Int32& priority)
+  static IDXGIDevice op_Explicit(IntPtr nativePtr)
+  Result QueryResourceResidency(IUnknown[] resources, Residency[] residencyStatus)
+  Void set_GPUThreadPriority(Int32 value)
+  Result SetGPUThreadPriority(Int32 priority)
+  PROP Int32 GPUThreadPriority
+
+-- Vortice.DXGI.IDXGIDevice1 kind=class base=IDXGIDevice
+  UInt32 get_MaximumFrameLatency()
+  Result GetMaximumFrameLatency(UInt32& maxLatency)
+  static IDXGIDevice1 op_Explicit(IntPtr nativePtr)
+  Void set_MaximumFrameLatency(UInt32 value)
+  Result SetMaximumFrameLatency(UInt32 maxLatency)
+  PROP UInt32 MaximumFrameLatency
+
+-- Vortice.DXGI.IDXGIDevice2 kind=class base=IDXGIDevice1
+  Void EnqueueSetEvent(IntPtr event)
+  Void OfferResources(UInt32 numResources, IDXGIResource[] resources, OfferResourcePriority priority)
+  Void OfferResources(UInt32 numResources, InterfaceArray`1 resources, OfferResourcePriority priority)
+  static IDXGIDevice2 op_Explicit(IntPtr nativePtr)
+  Void ReclaimResources(UInt32 numResources, IDXGIResource[] resources, RawBool[] discarded)
+  Void ReclaimResources(UInt32 numResources, InterfaceArray`1 resources, RawBool[] discarded)
+
+-- Vortice.DXGI.IDXGIDevice3 kind=class base=IDXGIDevice2
+  static IDXGIDevice3 op_Explicit(IntPtr nativePtr)
+  Void Trim()
+
+-- Vortice.DXGI.IDXGIDevice4 kind=class base=IDXGIDevice3
+  Void OfferResources1(UInt32 numResources, IDXGIResource[] resources, OfferResourcePriority priority, UInt32 flags)
+  Void OfferResources1(UInt32 numResources, InterfaceArray`1 resources, OfferResourcePriority priority, UInt32 flags)
+  static IDXGIDevice4 op_Explicit(IntPtr nativePtr)
+  Void ReclaimResources1(UInt32 numResources, IDXGIResource[] resources, ReclaimResourceResults[] results)
+  Void ReclaimResources1(UInt32 numResources, InterfaceArray`1 resources, ReclaimResourceResults[] results)
+
+-- Vortice.DXGI.IDXGIDeviceSubObject kind=class base=IDXGIObject
+  T GetDevice()
+  Result GetDevice(T& device)
+  static IDXGIDeviceSubObject op_Explicit(IntPtr nativePtr)
+
+-- Vortice.DXGI.IDXGIDisplayControl kind=class base=ComObject
+  RawBool get_IsStereoEnabled()
+  static IDXGIDisplayControl op_Explicit(IntPtr nativePtr)
+  Void SetStereoEnabled(RawBool enabled)
+  PROP RawBool IsStereoEnabled
+
+-- Vortice.DXGI.IDXGIFactory kind=class base=IDXGIObject
+  IDXGIAdapter CreateSoftwareAdapter(IntPtr module)
+  IDXGISwapChain CreateSwapChain(IUnknown device, SwapChainDescription desc)
+  Result EnumAdapters(UInt32 adapter, IDXGIAdapter& adapterOut)
+  IntPtr GetWindowAssociation()
+  Result MakeWindowAssociation(IntPtr windowHandle, WindowAssociationFlags flags)
+  static IDXGIFactory op_Explicit(IntPtr nativePtr)
+
+-- Vortice.DXGI.IDXGIFactory1 kind=class base=IDXGIFactory
+  Result EnumAdapters1(UInt32 adapter, IDXGIAdapter1& adapterOut)
+  RawBool get_IsCurrent()
+  static IDXGIFactory1 op_Explicit(IntPtr nativePtr)
+  PROP RawBool IsCurrent
+
+-- Vortice.DXGI.IDXGIFactory2 kind=class base=IDXGIFactory1
+  IDXGISwapChain1 CreateSwapChainForComposition(IUnknown device, SwapChainDescription1 desc, IDXGIOutput restrictToOutput)
+  IDXGISwapChain1 CreateSwapChainForCoreWindow(IUnknown device, IUnknown window, SwapChainDescription1 desc, IDXGIOutput restrictToOutput)
+  IDXGISwapChain1 CreateSwapChainForHwnd(IUnknown device, IntPtr wnd, SwapChainDescription1 desc, Nullable`1 fullscreenDesc, IDXGIOutput restrictToOutput)
+  RawBool get_IsWindowedStereoEnabled()
+  Luid GetSharedResourceAdapterLuid(IntPtr resource)
+  static IDXGIFactory2 op_Explicit(IntPtr nativePtr)
+  Int32 RegisterOcclusionStatusEvent(WaitHandle waitHandle)
+  Int32 RegisterOcclusionStatusEvent(IntPtr event)
+  Int32 RegisterOcclusionStatusWindow(IntPtr windowHandle, UInt32 msg)
+  Int32 RegisterStereoStatusEvent(WaitHandle waitHandle)
+  Int32 RegisterStereoStatusEvent(IntPtr event)
+  Int32 RegisterStereoStatusWindow(IntPtr windowHandle, UInt32 msg)
+  Void UnregisterOcclusionStatus(Int32 cookie)
+  Void UnregisterStereoStatus(Int32 cookie)
+  PROP RawBool IsWindowedStereoEnabled
+
+-- Vortice.DXGI.IDXGIFactory3 kind=class base=IDXGIFactory2
+  UInt32 get_CreationFlags()
+  static IDXGIFactory3 op_Explicit(IntPtr nativePtr)
+  PROP UInt32 CreationFlags
+
+-- Vortice.DXGI.IDXGIFactory4 kind=class base=IDXGIFactory3
+  Result EnumAdapterByLuid(Luid adapterLuid, T& adapter)
+  T EnumAdapterByLuid(Luid adapterLuid)
+  Result EnumWarpAdapter(T& adapter)
+  T EnumWarpAdapter()
+  static IDXGIFactory4 op_Explicit(IntPtr nativePtr)
+
+-- Vortice.DXGI.IDXGIFactory5 kind=class base=IDXGIFactory4
+  Boolean CheckFeatureSupport(Feature feature, T featureSupport)
+  RawBool get_PresentAllowTearing()
+  static IDXGIFactory5 op_Explicit(IntPtr nativePtr)
+  PROP RawBool PresentAllowTearing
+
+-- Vortice.DXGI.IDXGIFactory6 kind=class base=IDXGIFactory5
+  Result EnumAdapterByGpuPreference(UInt32 index, GpuPreference gpuPreference, T& adapter)
+  T EnumAdapterByGpuPreference(UInt32 index, GpuPreference gpuPreference)
+  Int32 GetAdapterByGpuPreference(GpuPreference gpuPreference)
+  static IDXGIFactory6 op_Explicit(IntPtr nativePtr)
+
+-- Vortice.DXGI.IDXGIFactory7 kind=class base=IDXGIFactory6
+  static IDXGIFactory7 op_Explicit(IntPtr nativePtr)
+  Int32 RegisterAdaptersChangedEvent(WaitHandle waitHandle)
+  Int32 RegisterAdaptersChangedEvent(IntPtr event)
+  Void UnregisterAdaptersChangedEvent(Int32 cookie)
+
+-- Vortice.DXGI.IDXGIFactoryMedia kind=class base=ComObject
+  IDXGIDecodeSwapChain CreateDecodeSwapChainForCompositionSurfaceHandle(IUnknown device, IntPtr surface, IDXGIResource yuvDecodeBuffers)
+  IDXGIDecodeSwapChain CreateDecodeSwapChainForCompositionSurfaceHandle(IUnknown device, IntPtr surface, IDXGIResource yuvDecodeBuffers, IDXGIOutput restrictToOutput)
+  IDXGISwapChain1 CreateSwapChainForCompositionSurfaceHandle(IUnknown device, IntPtr surface, SwapChainDescription1 description)
+  IDXGISwapChain1 CreateSwapChainForCompositionSurfaceHandle(IUnknown device, IntPtr surface, SwapChainDescription1 description, IDXGIOutput restrictToOutput)
+  static IDXGIFactoryMedia op_Explicit(IntPtr nativePtr)
+
+-- Vortice.DXGI.IDXGIKeyedMutex kind=class base=IDXGIDeviceSubObject
+  Void AcquireSync(UInt64 key, Int32 milliseconds)
+  static IDXGIKeyedMutex op_Explicit(IntPtr nativePtr)
+  Void ReleaseSync(UInt64 key)
+
+-- Vortice.DXGI.IDXGIObject kind=class base=ComObject
+  String get_DebugName()
+  Result GetParent(T& object)
+  T GetParent()
+  Result GetPrivateData(Guid name, UInt32& dataSize, IntPtr data)
+  static IDXGIObject op_Explicit(IntPtr nativePtr)
+  Void set_DebugName(String value)
+  Result SetPrivateData(Guid name, UInt32 dataSize, IntPtr data)
+  Void SetPrivateDataInterface(Guid name, IUnknown unknown)
+  PROP String DebugName
+
+-- Vortice.DXGI.IDXGIOutput kind=class base=IDXGIObject
+  OutputDescription get_Description()
+  FrameStatistics get_FrameStatistics()
+  GammaControl get_GammaControl()
+  GammaControlCapabilities get_GammaControlCapabilities()
+  ModeDescription[] GetDisplayModeList(Format format, DisplayModeEnumerationFlags flags)
+  Void GetDisplaySurfaceData(IDXGISurface destination)
+  static IDXGIOutput op_Explicit(IntPtr nativePtr)
+  Void ReleaseOwnership()
+  Void set_GammaControl(GammaControl value)
+  Void SetDisplaySurface(IDXGISurface scanoutSurface)
+  Void TakeOwnership(IUnknown device, RawBool exclusive)
+  Void WaitForVBlank()
+  PROP OutputDescription Description
+  PROP FrameStatistics FrameStatistics
+  PROP GammaControl GammaControl
+  PROP GammaControlCapabilities GammaControlCapabilities
+
+-- Vortice.DXGI.IDXGIOutput1 kind=class base=IDXGIOutput
+  IDXGIOutputDuplication DuplicateOutput(IUnknown device)
+  ModeDescription1[] GetDisplayModeList1(Format format, DisplayModeEnumerationFlags flags)
+  Void GetDisplaySurfaceData1(IDXGIResource destination)
+  static IDXGIOutput1 op_Explicit(IntPtr nativePtr)
+
+-- Vortice.DXGI.IDXGIOutput2 kind=class base=IDXGIOutput1
+  static IDXGIOutput2 op_Explicit(IntPtr nativePtr)
+  RawBool SupportsOverlays()
+
+-- Vortice.DXGI.IDXGIOutput3 kind=class base=IDXGIOutput2
+  OverlaySupportFlags CheckOverlaySupport(Format format, IUnknown concernedDevice)
+  static IDXGIOutput3 op_Explicit(IntPtr nativePtr)
+
+-- Vortice.DXGI.IDXGIOutput4 kind=class base=IDXGIOutput3
+  OverlayColorSpaceSupportFlags CheckOverlayColorSpaceSupport(Format format, ColorSpaceType colorSpace, IUnknown concernedDevice)
+  static IDXGIOutput4 op_Explicit(IntPtr nativePtr)
+
+-- Vortice.DXGI.IDXGIOutput5 kind=class base=IDXGIOutput4
+  IDXGIOutputDuplication DuplicateOutput1(IUnknown device, Format[] supportedFormats)
+  IDXGIOutputDuplication DuplicateOutput1(IUnknown device, UInt32 supportedFormatsCount, Format[] supportedFormats)
+  IDXGIOutputDuplication DuplicateOutput1(IUnknown device, Span`1 supportedFormats)
+  IDXGIOutputDuplication DuplicateOutput1(IUnknown device, UInt32 supportedFormatsCount, Span`1 supportedFormats)
+  static IDXGIOutput5 op_Explicit(IntPtr nativePtr)
+
+-- Vortice.DXGI.IDXGIOutput6 kind=class base=IDXGIOutput5
+  HardwareCompositionSupportFlags CheckHardwareCompositionSupport()
+  OutputDescription1 get_Description1()
+  static IDXGIOutput6 op_Explicit(IntPtr nativePtr)
+  PROP OutputDescription1 Description1
+
+-- Vortice.DXGI.IDXGIOutputDuplication kind=class base=IDXGIObject
+  Result AcquireNextFrame(UInt32 timeoutInMilliseconds, OutduplFrameInfo& frameInfo, IDXGIResource& desktopResource)
+  OutduplDescription get_Description()
+  Result GetFrameDirtyRects(UInt32 dirtyRectsBufferSize, RawRect[] dirtyRectsBuffer, UInt32& dirtyRectsBufferSizeRequired)
+  Result GetFrameMoveRects(UInt32 moveRectsBufferSize, OutduplMoveRect[] moveRectBuffer, UInt32& moveRectsBufferSizeRequired)
+  Result GetFramePointerShape(UInt32 pointerShapeBufferSize, IntPtr pointerShapeBuffer, UInt32& pointerShapeBufferSizeRequired, OutduplPointerShapeInfo& pointerShapeInfo)
+  DataRectangle MapDesktopSurface()
+  static IDXGIOutputDuplication op_Explicit(IntPtr nativePtr)
+  Result ReleaseFrame()
+  Result UnMapDesktopSurface()
+  PROP OutduplDescription Description
+
+-- Vortice.DXGI.IDXGIResource kind=class base=IDXGIDeviceSubObject
+  UInt32 get_EvictionPriority()
+  IntPtr get_SharedHandle()
+  Usage get_Usage()
+  static IDXGIResource op_Explicit(IntPtr nativePtr)
+  Void set_EvictionPriority(UInt32 value)
+  PROP UInt32 EvictionPriority
+  PROP IntPtr SharedHandle
+  PROP Usage Usage
+
+-- Vortice.DXGI.IDXGIResource1 kind=class base=IDXGIResource
+  IntPtr CreateSharedHandle(Nullable`1 attributes, SharedResourceFlags access, String name)
+  IDXGISurface2 CreateSubresourceSurface(UInt32 index)
+  static IDXGIResource1 op_Explicit(IntPtr nativePtr)
+
+-- Vortice.DXGI.IDXGISurface kind=class base=IDXGIDeviceSubObject
+  SurfaceDescription get_Description()
+  DataRectangle Map(MapFlags flags)
+  DataStream MapDataStream(MapFlags flags)
+  static IDXGISurface op_Explicit(IntPtr nativePtr)
+  Result Unmap()
+  PROP SurfaceDescription Description
+
+-- Vortice.DXGI.IDXGISurface1 kind=class base=IDXGISurface
+  IntPtr GetDC(RawBool discard)
+  static IDXGISurface1 op_Explicit(IntPtr nativePtr)
+  Void ReleaseDC(Nullable`1 dirtyRect)
+
+-- Vortice.DXGI.IDXGISurface2 kind=class base=IDXGISurface1
+  T GetResource(UInt32& subresourceIndex)
+  Result GetResource(UInt32& subresourceIndex, T& parentResource)
+  static IDXGISurface2 op_Explicit(IntPtr nativePtr)
+
+-- Vortice.DXGI.IDXGISwapChain kind=class base=IDXGIDeviceSubObject
+  SwapChainDescription get_Description()
+  Boolean get_IsFullscreen()
+  UInt32 get_LastPresentCount()
+  T GetBuffer(UInt32 index)
+  Result GetBuffer(UInt32 index, T& surface)
+  IDXGIOutput GetContainingOutput()
+  Result GetContainingOutput(T& output)
+  Result GetContainingOutput(IDXGIOutput& output)
+  Result GetFrameStatistics(FrameStatistics& stats)
+  Result GetFullscreenState(RawBool& fullscreen)
+  Result GetFullscreenState(RawBool& fullscreen, IDXGIOutput& target)
+  static IDXGISwapChain op_Explicit(IntPtr nativePtr)
+  Result Present(UInt32 syncInterval)
+  Result Present(UInt32 syncInterval, PresentFlags flags)
+  Result ResizeBuffers(UInt32 bufferCount, UInt32 width, UInt32 height, Format newFormat)
+  Result ResizeBuffers(UInt32 bufferCount, UInt32 width, UInt32 height, Format newFormat, SwapChainFlags swapChainFlags)
+  Result ResizeTarget(ModeDescription newTargetParameters)
+  Result ResizeTarget(ModeDescription& newTargetParameters)
+  Result SetFullscreenState(Boolean fullscreen, IDXGIOutput target)
+  PROP SwapChainDescription Description
+  PROP Boolean IsFullscreen
+  PROP UInt32 LastPresentCount
+
+-- Vortice.DXGI.IDXGISwapChain1 kind=class base=IDXGISwapChain
+  Color4 get_BackgroundColor()
+  SwapChainDescription1 get_Description1()
+  SwapChainFullscreenDescription get_FullscreenDescription()
+  RawBool get_IsTemporaryMonoSupported()
+  IDXGIOutput get_RestrictToOutput()
+  ModeRotation get_Rotation()
+  T GetCoreWindow()
+  Result GetCoreWindow(T& coreWindow)
+  IntPtr GetHwnd()
+  Result GetHwnd(IntPtr& hwnd)
+  static IDXGISwapChain1 op_Explicit(IntPtr nativePtr)
+  Result Present1(UInt32 syncInterval, PresentFlags presentFlags, PresentParameters presentParameters)
+  Result Present1(UInt32 syncInterval, PresentFlags presentFlags, ReadOnlySpan`1 dirtyRectangles, Nullable`1 scrollRectangle, Nullable`1 scrollOffset)
+  Void set_BackgroundColor(Color4 value)
+  Void set_Rotation(ModeRotation value)
+  PROP Color4 BackgroundColor
+  PROP SwapChainDescription1 Description1
+  PROP SwapChainFullscreenDescription FullscreenDescription
+  PROP RawBool IsTemporaryMonoSupported
+  PROP IDXGIOutput RestrictToOutput
+  PROP ModeRotation Rotation
+
+-- Vortice.DXGI.IDXGISwapChain2 kind=class base=IDXGISwapChain1
+  IntPtr get_FrameLatencyWaitableObject()
+  Matrix3x2 get_MatrixTransform()
+  UInt32 get_MaximumFrameLatency()
+  SizeI get_SourceSize()
+  Void GetSourceSize(UInt32& width, UInt32& height)
+  static IDXGISwapChain2 op_Explicit(IntPtr nativePtr)
+  Void set_MatrixTransform(Matrix3x2 value)
+  Void set_MaximumFrameLatency(UInt32 value)
+  Void set_SourceSize(SizeI value)
+  Void SetSourceSize(UInt32 width, UInt32 height)
+  PROP IntPtr FrameLatencyWaitableObject
+  PROP Matrix3x2 MatrixTransform
+  PROP UInt32 MaximumFrameLatency
+  PROP SizeI SourceSize
+
+-- Vortice.DXGI.IDXGISwapChain3 kind=class base=IDXGISwapChain2
+  SwapChainColorSpaceSupportFlags CheckColorSpaceSupport(ColorSpaceType colorSpace)
+  UInt32 get_CurrentBackBufferIndex()
+  static IDXGISwapChain3 op_Explicit(IntPtr nativePtr)
+  Result ResizeBuffers1(UInt32 bufferCount, UInt32 width, UInt32 height, Format format, SwapChainFlags swapChainFlags)
+  Result ResizeBuffers1(UInt32 bufferCount, UInt32 width, UInt32 height, Format format, SwapChainFlags swapChainFlags, UInt32[] creationNodeMask, IUnknown[] presentQueue)
+  Void SetColorSpace1(ColorSpaceType colorSpace)
+  PROP UInt32 CurrentBackBufferIndex
+
+-- Vortice.DXGI.IDXGISwapChain4 kind=class base=IDXGISwapChain3
+  static IDXGISwapChain4 op_Explicit(IntPtr nativePtr)
+  Void SetHDRMetaData(HdrMetadataType type, T data)
+  Void SetHDRMetaData(HdrMetadataType type, T& data)
+  Void SetHDRMetaData(HdrMetadataType type, HdrMetadataHdr10& data)
+  Void SetHDRMetaData(HdrMetadataType type, UInt32 size, IntPtr metaData)
+
+-- Vortice.DXGI.IDXGISwapChainMedia kind=class base=ComObject
+  Void CheckPresentDurationSupport(UInt32 desiredPresentDuration, UInt32& closestSmallerPresentDuration, UInt32& closestLargerPresentDuration)
+  FrameStatisticsMedia get_FrameStatisticsMedia()
+  static IDXGISwapChainMedia op_Explicit(IntPtr nativePtr)
+  Void SetPresentDuration(UInt32 duration)
+  PROP FrameStatisticsMedia FrameStatisticsMedia
+
+-- Vortice.DXGI.ISwapChainBackgroundPanelNative kind=class base=ComObject
+  static ISwapChainBackgroundPanelNative op_Explicit(IntPtr nativePtr)
+  Result SetSwapChain(IDXGISwapChain swapChain)
+
+-- Vortice.DXGI.ISwapChainPanelNative kind=class base=ComObject
+  static ISwapChainPanelNative op_Explicit(IntPtr nativePtr)
+  Result SetSwapChain(IDXGISwapChain swapChain)
+
+-- Vortice.DXGI.ISwapChainPanelNative2 kind=class base=ISwapChainPanelNative
+  static ISwapChainPanelNative2 op_Explicit(IntPtr nativePtr)
+  Result SetSwapChainHandle(IntPtr swapChainHandle)
+
+-- Vortice.DXGI.SwapChainColorSpaceSupportFlags kind=enum base=Enum
+  enum None = 0
+  enum Present = 1
+  enum OverlayPresent = 2
+
+-- Vortice.DXGI.SwapChainDescription kind=struct base=ValueType
+  FIELD ModeDescription BufferDescription
+  FIELD SampleDescription SampleDescription
+  FIELD Usage BufferUsage
+  FIELD UInt32 BufferCount
+  FIELD IntPtr OutputWindow
+  FIELD RawBool Windowed
+  FIELD SwapEffect SwapEffect
+  FIELD SwapChainFlags Flags
+
+-- Vortice.DXGI.SwapChainDescription1 kind=struct base=ValueType
+  FIELD UInt32 Width
+  FIELD UInt32 Height
+  FIELD Format Format
+  FIELD RawBool Stereo
+  FIELD SampleDescription SampleDescription
+  FIELD Usage BufferUsage
+  FIELD UInt32 BufferCount
+  FIELD Scaling Scaling
+  FIELD SwapEffect SwapEffect
+  FIELD AlphaMode AlphaMode
+  FIELD SwapChainFlags Flags
+
+-- Vortice.DXGI.SwapChainFlags kind=enum base=Enum
+  enum None = 0
+  enum Nonprerotated = 1
+  enum AllowModeSwitch = 2
+  enum GdiCompatible = 4
+  enum RestrictedContent = 8
+  enum RestrictSharedResourceDriver = 16
+  enum DisplayOnly = 32
+  enum FrameLatencyWaitableObject = 64
+  enum ForegroundLayer = 128
+  enum FullscreenVideo = 256
+  enum YuvVideo = 512
+  enum HwProtected = 1024
+  enum AllowTearing = 2048
+  enum RestrictedToAllHolographicDisplays = 4096
+
+-- Vortice.DXGI.SwapChainFullscreenDescription kind=struct base=ValueType
+  FIELD Rational RefreshRate
+  FIELD ModeScanlineOrder ScanlineOrdering
+  FIELD ModeScaling Scaling
+  FIELD RawBool Windowed

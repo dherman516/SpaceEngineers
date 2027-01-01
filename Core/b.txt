@@ -1,0 +1,9 @@
+C:\Users\dherm\Documents\Strata\Workspace\SE2SaveEditor\Core\BlockSizes.cs(703,44): warning CS8669: The annotation for nullable reference types should only be used in code within a '#nullable' annotations context. Auto-generated code requires an explicit '#nullable' directive in source. [C:\Users\dherm\Documents\Strata\Workspace\SE2SaveEditor\Core\SE2SaveEditor.Core.csproj]
+
+Build succeeded.
+
+C:\Users\dherm\Documents\Strata\Workspace\SE2SaveEditor\Core\BlockSizes.cs(703,44): warning CS8669: The annotation for nullable reference types should only be used in code within a '#nullable' annotations context. Auto-generated code requires an explicit '#nullable' directive in source. [C:\Users\dherm\Documents\Strata\Workspace\SE2SaveEditor\Core\SE2SaveEditor.Core.csproj]
+    1 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:03.36

@@ -1,0 +1,13 @@
+Follow-up to #33 (baked `.vrm` block-model meshes now render in the 3D viewer). Two pieces of the asset-rendering scope were deliberately deferred:
+
+## 1. Armor-block geometry (`.armblock`)
+Most blocks in large grids are armor blocks, which ship as procedural `.armblock` models (root chunk `Keen.VRage.Game.Armor.Data.ArmorBlockModel`) with **no baked triangle mesh** ΓÇö only a ShapeCatalog of convex shapes. #33 falls these back to plain boxes (grid #151: 2112 of 2452 blocks). Reconstruct the geometry by evaluating the ShapeCatalog convex shapes (plus bevel/rounding) into triangle meshes, then render them through the same path as `.vrm`.
+
+## 2. Block textures (DDS / UV)
+`.vrm` meshes carry TexCoords (HalfVector2) and reference textures, but #33 renders flat-shaded geometry only. Extract the texture data (DDS) and UVs and bind them to triangles. Note: GDI+ has no cheap textured-triangle fill, so this may need per-triangle `ImageAttributes` mapping, a rasterized-triangle fallback, or reconsidering the rendering stack.
+
+## Acceptance
+- Armor blocks show their real silhouette (not a box) where the ShapeCatalog is available.
+- Textured blocks show their in-game texture where the asset provides one.
+- Graceful fallback to box / flat shading otherwise.
+- Keep < 100 ms/frame for ~2500-block grids.

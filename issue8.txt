@@ -1,0 +1,11 @@
+An edited save folder ("Quick Start Survival - Test") fails to load in-game.
+
+Symptom: BinarySerializationException at savegame.vrb:[Main]:0x2AD59F - "Could not deserialize type 'Keen.VRage.Library.Serialization.ISerializable'". Innermost message: "This is corrupted save. Contains unknown Composite. See SE2-14649 Vanilla\CharacterTools\HandGrinders\GrinderMk4\GrinderMk4_ServerComposition.def".
+
+Call chain: GameSessionLoader.LoadFromSavegame -> EntityObjectBuilder.OnAfterDeserialized -> EOBUpdateContext.Migrate.
+
+Notes:
+- The GrinderMk4 .def file exists on disk.
+- This is NOT the old BlockEntityIdWrapper NRE.
+- Root cause unresolved (the edit itself vs. mixed folder state).
+- Blocks in-game verification of the entity-ID preservation fix (db28665).

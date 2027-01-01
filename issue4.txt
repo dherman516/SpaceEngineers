@@ -1,0 +1,8 @@
+Develop a fix/complete my grid function for any specified/selected grid with imperfect blocks.
+
+Scope also includes **converting projected (unwelded) blocks to complete and healthy** ΓÇö i.e.
+completing grids whose blocks are missing (not yet welded), not only healing damaged/fractured ones.
+
+Blocked by #21 ΓÇö "Understand how projected (unwelded) blocks are represented in the save", which must
+land first (it also adds the `Projected Blocks` column documenting the number of blocks missing from
+the actual grid).

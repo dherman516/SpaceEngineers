@@ -29,5 +29,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="Core\SE2SaveEditor.Core.csproj" />
+    <ProjectReference Include="_probe\vvirt\vvirt.csproj" />
   </ItemGroup>
 </Project>

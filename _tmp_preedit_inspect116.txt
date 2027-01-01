@@ -1,0 +1,593 @@
+savegame.vrb: 2978 entity ids; 184/184 grids mapped to entity ids
+using existing singleton Instance (DefinitionManager)
+offline DefinitionManager built: 97 post-processors registered, 0 not instantiable
+sessioncomponents.vrb: 168 components; dumping component #116
+snapshot: Keen.Game2.Simulation.RuntimeSystems.Saves.SessionComponentsSnapshot
+  Components = <skipped>
+
+==== component #116  component#116  wrapper=ComponentInfo  ob=Keen.VRage.Core.Game.GameSystems.ManagedWorldAreas.ManagedWorldAreaSessionComponentBuilder ====
+  Areas : ManagedWorldAreaBuilder[] count=-1
+    [0] : ManagedWorldAreaBuilder
+      Name = Vallation Station : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = False : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0
+    [1] : ManagedWorldAreaBuilder
+      Name = Oblivara Station : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = True : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=1
+        [0] : Entity (depth cap)
+    [2] : ManagedWorldAreaBuilder
+      Name = Nadirae Station : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = False : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0
+    [3] : ManagedWorldAreaBuilder
+      Name = Helionis Station : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = False : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0
+    [4] : ManagedWorldAreaBuilder
+      Name = Kemik Station : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = True : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=1
+        [0] : Entity (depth cap)
+    [5] : ManagedWorldAreaBuilder
+      Name = Cygnark Station : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = False : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0
+    [6] : ManagedWorldAreaBuilder
+      Name = Zarkon Station : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = False : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0
+    [7] : ManagedWorldAreaBuilder
+      Name = Trinarc Station : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = False : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0
+    [8] : ManagedWorldAreaBuilder
+      Name = Pythera Station : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = False : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0
+    [9] : ManagedWorldAreaBuilder
+      Name = Tarnyx Station : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = False : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0
+    [10] : ManagedWorldAreaBuilder
+      Name = Byblos Station : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = False : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0
+    [11] : ManagedWorldAreaBuilder
+      Name = Axionis Station : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = False : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0
+    [12] : ManagedWorldAreaBuilder
+      Name = Vantaris Station : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = False : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0
+    [13] : ManagedWorldAreaBuilder
+      Name = Delfos Station : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = False : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0
+    [14] : ManagedWorldAreaBuilder
+      Name = Echelon Station : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=5
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = False : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0
+    [15] : ManagedWorldAreaBuilder
+      Name = Start Cave : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = True : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=6
+        [0] : Entity (depth cap)
+        [1] : Entity (depth cap)
+        [2] : Entity (depth cap)
+        [3] : Entity (depth cap)
+        [4] : Entity (depth cap)
+        [5] : Entity (depth cap)
+    [16] : ManagedWorldAreaBuilder
+      Name = Crashed Site : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = True : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=16
+        [0] : Entity (depth cap)
+        [1] : Entity (depth cap)
+        [2] : Entity (depth cap)
+        [3] : Entity (depth cap)
+        [4] : Entity (depth cap)
+        [5] : Entity (depth cap)
+        [6] : Entity (depth cap)
+        [7] : Entity (depth cap)
+        [8] : Entity (depth cap)
+        [9] : Entity (depth cap)
+        [10] : Entity (depth cap)
+        [11] : Entity (depth cap)
+        [12] : Entity (depth cap)
+        [13] : Entity (depth cap)
+        [14] : Entity (depth cap)
+        [15] : Entity (depth cap)
+    [17] : ManagedWorldAreaBuilder
+      Name = FTUE Outpost : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = True : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=7
+        [0] : Entity (depth cap)
+        [1] : Entity (depth cap)
+        [2] : Entity (depth cap)
+        [3] : Entity (depth cap)
+        [4] : Entity (depth cap)
+        [5] : Entity (depth cap)
+        [6] : Entity (depth cap)
+    [18] : ManagedWorldAreaBuilder
+      Name = Vallis Reach : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = True : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0
+    [19] : ManagedWorldAreaBuilder
+      Name = Dustspire Junction : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = True : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=1
+        [0] : Entity (depth cap)
+    [20] : ManagedWorldAreaBuilder
+      Name = Palatine Station : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=4
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = False : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0
+    [21] : ManagedWorldAreaBuilder
+      Name = Caligo Station : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=4
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = False : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0
+    [22] : ManagedWorldAreaBuilder
+      Name = CRF : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=7
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=7
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = False : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0
+    [23] : ManagedWorldAreaBuilder
+      Name = ClassicSurvivalStart : String
+      Bounds : BoundingBoxD
+        Min : Vector3D (depth cap)
+        Max : Vector3D (depth cap)
+      PositionOverride : Vector3D
+        X = 0 : Double
+        Y = 0 : Double
+        Z = 0 : Double
+      IsPositionOverrideApplied = False : Boolean
+      OriginalBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      CurrentBundle : ManagedWorldAreaSnapshot
+        Bundle : Blob (depth cap)
+        Blobs : HashSet<Blob> count=2
+          (depth cap)
+        Snapshot = null : EntityBundle
+      IsLoaded = False : Boolean
+      IsInitialized = True : Boolean
+      Entities : List<Entity> count=0

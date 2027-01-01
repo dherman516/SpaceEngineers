@@ -11,6 +11,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SE2SaveEditor.Core", "Core\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SE2SaveEditor.Gui", "Gui\SE2SaveEditor.Gui.csproj", "{B571B421-73AF-4098-BC52-361C93CB7D20}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "_probe", "_probe", "{7DC6B5AB-CAC3-11FD-25F0-B3971983755F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "vvirt", "_probe\vvirt\vvirt.csproj", "{ABE77EE9-8D06-4833-8F81-F4689BBB3F6A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -57,6 +61,18 @@ Global
 		{B571B421-73AF-4098-BC52-361C93CB7D20}.Release|x64.Build.0 = Release|Any CPU
 		{B571B421-73AF-4098-BC52-361C93CB7D20}.Release|x86.ActiveCfg = Release|Any CPU
 		{B571B421-73AF-4098-BC52-361C93CB7D20}.Release|x86.Build.0 = Release|Any CPU
+		{ABE77EE9-8D06-4833-8F81-F4689BBB3F6A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{ABE77EE9-8D06-4833-8F81-F4689BBB3F6A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{ABE77EE9-8D06-4833-8F81-F4689BBB3F6A}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{ABE77EE9-8D06-4833-8F81-F4689BBB3F6A}.Debug|x64.Build.0 = Debug|Any CPU
+		{ABE77EE9-8D06-4833-8F81-F4689BBB3F6A}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{ABE77EE9-8D06-4833-8F81-F4689BBB3F6A}.Debug|x86.Build.0 = Debug|Any CPU
+		{ABE77EE9-8D06-4833-8F81-F4689BBB3F6A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{ABE77EE9-8D06-4833-8F81-F4689BBB3F6A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{ABE77EE9-8D06-4833-8F81-F4689BBB3F6A}.Release|x64.ActiveCfg = Release|Any CPU
+		{ABE77EE9-8D06-4833-8F81-F4689BBB3F6A}.Release|x64.Build.0 = Release|Any CPU
+		{ABE77EE9-8D06-4833-8F81-F4689BBB3F6A}.Release|x86.ActiveCfg = Release|Any CPU
+		{ABE77EE9-8D06-4833-8F81-F4689BBB3F6A}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -64,5 +80,6 @@ Global
 	GlobalSection(NestedProjects) = preSolution
 		{EE03F237-97C5-42BF-AB98-4940DDF99EF1} = {FBF56CC3-7AE6-AD2D-3F14-7F97FD322CD6}
 		{B571B421-73AF-4098-BC52-361C93CB7D20} = {FBF56CC3-7AE6-AD2D-3F14-7F97FD322CD6}
+		{ABE77EE9-8D06-4833-8F81-F4689BBB3F6A} = {7DC6B5AB-CAC3-11FD-25F0-B3971983755F}
 	EndGlobalSection
 EndGlobal

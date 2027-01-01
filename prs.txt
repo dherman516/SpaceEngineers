@@ -1,0 +1,23 @@
+50 MERGED feat/43-texture-prepare->main feat(textures): resolve + cache block material DDS textures (#43 part 2, step 1) https://github.com/dherman516/SpaceEngineers/pull/50
+49 MERGED feat/issue-43-armor-silhouette->main feat(models): reconstruct armor block silhouettes for the 3D viewer (#43 part 1) https://github.com/dherman516/SpaceEngineers/pull/49
+48 MERGED fix/issue-45-block-count->main fix(grids): count GUID/CubeBlock-only descendants in Blocks column https://github.com/dherman516/SpaceEngineers/pull/48
+47 MERGED fix/issue-4-grid-fix->main feat(fix-grid): heal damaged blocks on selected player grids (issue #4 part 1) https://github.com/dherman516/SpaceEngineers/pull/47
+46 MERGED fix/issue-5-save-rename-internal-name->main fix(clone): update internal save name in sessioncomponents.vrb (issue #5) https://github.com/dherman516/SpaceEngineers/pull/46
+44 MERGED feature/issue-21-projected-blocks->main feat(grids): projected (unwelded) blocks ΓÇö representation research + Projected Blocks column (#21) https://github.com/dherman516/SpaceEngineers/pull/44
+42 MERGED feature/issue-33-block-models->main feat(viewer): render baked block-model meshes in the 3D viewer (issue #33) https://github.com/dherman516/SpaceEngineers/pull/42
+41 MERGED feature/issue-34-collision-safe-move->main feat(move): refuse placements that collide with nearby grids https://github.com/dherman516/SpaceEngineers/pull/41
+40 MERGED feature/issue-37-stage3-gui->main feat(gui): 3D blueprint viewer with paste-anchor marker (issue #37 stage 3) https://github.com/dherman516/SpaceEngineers/pull/40
+39 MERGED feature/issue-37-stage2-write->main feat(blueprints): reanchor and thruster-replacement write path (issue #37, stage 2) https://github.com/dherman516/SpaceEngineers/pull/39
+38 MERGED feature/issue-37-blueprint-engine->main feat: BlueprintEngine + read-only blueprints CLI (issue #37, stage 1) https://github.com/dherman516/SpaceEngineers/pull/38
+36 MERGED research/issue-28-blueprint-helper->main docs: blueprint helper recon (issue #28) https://github.com/dherman516/SpaceEngineers/pull/36
+35 MERGED feature/issue-32-csharp-renderer->main feat(gui): replace HTML move-preview viewer with native C# renderer https://github.com/dherman516/SpaceEngineers/pull/35
+31 MERGED research/graphics-extraction->main docs: graphics extraction recon for SE2 content formats https://github.com/dherman516/SpaceEngineers/pull/31
+30 MERGED feature/issue-17-viewer-export->main feat: geometry export command + offline move-preview viewer (issue #17 follow-up) https://github.com/dherman516/SpaceEngineers/pull/30
+29 MERGED feature/issue-17-grid-bbox->main feat(issue-17): grid bounding boxes and edge-based moves https://github.com/dherman516/SpaceEngineers/pull/29
+27 MERGED chore/issue-26-deploy-clean->main chore: full-clean bin/obj before building in deploy.ps1 https://github.com/dherman516/SpaceEngineers/pull/27
+24 MERGED fix/issue-23-drop-session-guard->main fix: drop session-reference guard; add player-owned-only filter https://github.com/dherman516/SpaceEngineers/pull/24
+22 MERGED docs/issue-14-readme->main Add project README https://github.com/dherman516/SpaceEngineers/pull/22
+20 MERGED fix/issue-19-hidden-column-crash->main fix(gui): hide grid columns via width-0, not DisplayIndex -1 https://github.com/dherman516/SpaceEngineers/pull/20
+18 MERGED feat/issue-3-grid-health->main feat(grids): add grid health (damaged block count) to grid listings https://github.com/dherman516/SpaceEngineers/pull/18
+16 MERGED fix/issue-9-frame-split->main fix(gui): rebalance main window layout (issue #9) https://github.com/dherman516/SpaceEngineers/pull/16
+15 MERGED chore/land-backlog->main chore: land pending backlog (delete resequencing, build/deploy, versioning, tools) https://github.com/dherman516/SpaceEngineers/pull/15

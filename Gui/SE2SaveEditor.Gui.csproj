@@ -12,7 +12,9 @@
     <RootNamespace>SE2SaveEditor.Gui</RootNamespace>
   </PropertyGroup>
   <!-- The GUI only uses Core's public surface; game DLLs are loaded at runtime from CoreEnv.GameDir. -->
+  <!-- Vortice.D3D12 for GPU rendering (Issue #51) -->
   <ItemGroup>
     <ProjectReference Include="..\Core\SE2SaveEditor.Core.csproj" />
+    <PackageReference Include="Vortice.Direct3D12" Version="3.9.0" />
   </ItemGroup>
 </Project>
